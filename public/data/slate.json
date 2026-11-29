@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T22:00:56Z",
+  "generated_at": "2026-11-29T22:31:01Z",
   "date": "2026-11-29",
   "timezone": "America/Chicago",
   "games": [
@@ -274,7 +274,7 @@
       "start_time": "2026-11-29T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "21",
@@ -337,10 +337,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": -3.5,
-          "home_odds": -119,
-          "away_odds": -102
+          "home_odds": -114,
+          "away_odds": -106
         }
       ]
     },
@@ -380,7 +380,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": -5.5,
           "home_odds": -115,
           "away_odds": -106
@@ -423,7 +423,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": 2.5,
           "home_odds": -112,
           "away_odds": -108
@@ -466,10 +466,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": -12.5,
-          "home_odds": -105,
-          "away_odds": -115
+          "home_odds": -108,
+          "away_odds": -112
         }
       ]
     },
@@ -509,7 +509,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": -3.5,
           "home_odds": -101,
           "away_odds": -120
@@ -552,7 +552,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-29T22:00:56Z",
+          "captured_at": "2026-11-29T22:31:01Z",
           "home_spread": 9.5,
           "home_odds": -112,
           "away_odds": -108
