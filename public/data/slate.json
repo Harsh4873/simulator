@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-28T23:51:54Z",
+  "generated_at": "2026-11-29T00:30:50Z",
   "date": "2026-11-28",
   "timezone": "America/Chicago",
   "games": [
@@ -373,8 +373,8 @@
       "start_time": "2026-11-28T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "19",
         "name": "Orlando Magic",
@@ -464,7 +464,17 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "DraftKings",
+          "captured_at": "2026-11-29T00:30:50Z",
+          "home_spread": 2.5,
+          "home_odds": -111,
+          "away_odds": -109
+        }
+      ]
     },
     {
       "event_id": "401910049",
@@ -502,10 +512,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-28T23:51:54Z",
-          "home_spread": 12.5,
-          "home_odds": -104,
-          "away_odds": -117
+          "captured_at": "2026-11-29T00:30:50Z",
+          "home_spread": 13.5,
+          "home_odds": -117,
+          "away_odds": -104
         }
       ]
     },
@@ -545,7 +555,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-28T23:51:54Z",
+          "captured_at": "2026-11-29T00:30:50Z",
           "home_spread": -13.5,
           "home_odds": -110,
           "away_odds": -110
