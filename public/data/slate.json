@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T23:12:56Z",
+  "generated_at": "2026-11-29T23:51:41Z",
   "date": "2026-11-29",
   "timezone": "America/Chicago",
   "games": [
@@ -208,8 +208,8 @@
       "start_time": "2026-11-29T21:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "13",
         "name": "Los Angeles Lakers",
@@ -241,8 +241,8 @@
       "start_time": "2026-11-29T21:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "2",
         "name": "Boston Celtics",
@@ -340,7 +340,7 @@
       "start_time": "2026-11-29T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "1",
@@ -373,7 +373,7 @@
       "start_time": "2026-11-29T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "7",
@@ -468,10 +468,10 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-11-29T23:12:56Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-11-29T23:51:41Z",
           "home_spread": -2.5,
-          "home_odds": -119,
+          "home_odds": -120,
           "away_odds": -101
         }
       ]
@@ -511,8 +511,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-11-29T23:12:56Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-11-29T23:51:41Z",
           "home_spread": 9.5,
           "home_odds": -112,
           "away_odds": -108
