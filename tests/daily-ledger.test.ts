@@ -149,7 +149,10 @@ test('each tab shows its own picks together with where each stands, yesterday\'s
   assert.deepEqual([props.today, props.yesterday, props.record], [[], [], file.record.prop]);
   assert.deepEqual(props.notes, ['No current player prop price for today’s remaining games.']);
   const lines = { '9': [['1', 'pts', 15.5, -110, -110, '2026-11-25T22:00:00Z']] } as never;
-  assert.deepEqual(dailyPanelState(file, slate, { lines }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No player prop has cleared the model’s price, noise and data checks yet today.']);
+  const calibration = { points: { method: 'temperature', fitted_through: '2026-11-24', validated_through: '2026-11-25', ece: 0.01, status: 'fitted' as const, w: 0.2 } };
+  assert.deepEqual(dailyPanelState(file, slate, { lines, calibration }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No player prop has cleared the model’s price, noise and data checks yet today.']);
+  // A new simulation family starts without a current map, and every posted prop needs one.
+  assert.deepEqual(dailyPanelState(file, slate, { lines }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No player prop can post yet: the prop calibration has no current map for this simulation. Its maps return once its chances have been checked on settled games.']);
   assert.deepEqual(projections('2026-11-26T03:10:00Z').notes, []);
 
   assert.equal(pickState(posted[0], new Date('2026-11-26T03:00:01Z')), 'awaiting');

@@ -254,7 +254,6 @@ export function drawPossessions(
     const expectedMakesAtBase=sum(p.map((_,i)=>shots[i]*makeRate[i]));
     const ordinaryAttempts=Math.max(0,fta-expectedMakesAtBase*andOne-possessions*(technical+retainedAttempts));
     const ftShare = ordinaryAttempts/tripMean/Math.max(1,fga+ordinaryAttempts/tripMean);
-    const fgPct = expectedMakesAtBase/Math.max(1,fga);
     const ftPct = sum(p.map((x,i)=>fts[i]*x.ft_pct))/Math.max(1,fta);
     const orb = bound(profile.offensive_rebound_rate);
     const tov = bound(profile.turnover_rate);
@@ -262,8 +261,7 @@ export function drawPossessions(
     // Tonight's lineup relative to the same roster at role minutes, including OUT players still on the card.
     // Full-strength personnel keeps the fitted team rating; absences scale it. No geometric-mean shrinkage toward league-like player rates.
     const target = Math.max(0.01,profile.offense*factor)*opponent.defense/context.league_efficiency*Math.exp(venue);
-    // Solve expected points per possession for a make-rate multiplier, including second chances.
-    const expected = (scale:number) => {
+    const shooting = (scale:number) => {
       let fgNum=0,ptsNum=0;
       for(let i=0;i<pLen;i++){
         const x=p[i],sh=shots[i],p2=bound(x.fg2_pct*scale),p3=bound(x.tp_pct*scale),tpa=x.tpa_given_fga;
@@ -271,14 +269,34 @@ export function drawPossessions(
         ptsNum+=sh*(2*(1-tpa)*p2+3*tpa*p3);
       }
       const fg = fgNum/Math.max(1,fga);
-      const pts = ptsNum/Math.max(1,fga);
-      return ((1-tov)*((1-ftShare)*(pts+fg*andOne*ftPct)+ftShare*tripMean*ftPct)+(technical+retainedAttempts)*ftPct)/(1-(1-tov)*((1-ftShare)*(1-fg+fg*andOne*(1-ftPct))+ftShare*(1-ftPct))*orb);
+      // Share of chances that are not turnovers and end in a miss someone can rebound.
+      return {fg,pts:ptsNum/Math.max(1,fga),miss:(1-ftShare)*(1-fg+fg*andOne*(1-ftPct))+ftShare*(1-ftPct)};
     };
-    let lo=0,hi=3;
-    for(let j=0;j<20;j++){const mid=(lo+hi)/2;if(expected(mid)<target)lo=mid;else hi=mid;}
-    const efficiency=(lo+hi)/2;
+    // Solve expected points per possession for a make-rate multiplier, including second chances.
+    const expected = (scale:number,turnover:number) => {
+      const {fg,pts,miss}=shooting(scale);
+      return ((1-turnover)*((1-ftShare)*(pts+fg*andOne*ftPct)+ftShare*tripMean*ftPct)+(technical+retainedAttempts)*ftPct)/(1-(1-turnover)*miss*orb);
+    };
+    const solve = (turnover:number) => {
+      let lo=0,hi=3;
+      for(let j=0;j<20;j++){const mid=(lo+hi)/2;if(expected(mid,turnover)<target)lo=mid;else hi=mid;}
+      return (lo+hi)/2;
+    };
+    // The team rate is turnovers per box-score possession, and an offensive rebound does not start a new possession.
+    // Every chance (the first and each one after an offensive rebound) turns over at the rate that gives the fitted
+    // turnovers per possession, t·C = tov with C = 1/(1−(1−t)·q) chances; using the possession rate on every chance gave
+    // about 13% more turnovers and steals than the boxes.
+    let tovChance=tov,efficiency=solve(tov);
+    for(let k=0;k<3;k++){
+      const q=shooting(efficiency).miss*orb;
+      tovChance=tov*(1-q)/Math.max(1e-9,1-tov*q);
+      efficiency=solve(tovChance);
+    }
+    // Turnovers per game are possessions times the possession rate, so steals follow the defenders' rates. Blocks are a
+    // share of the missed field goals the draws will take: chances per possession times the non-turnover, non-trip share.
     const stealChance=bound(sum(steals)/Math.max(1,possessions*tov));
-    const blockChance=bound(sum(blocks)/Math.max(1,possessions*(1-tov)*(1-fgPct)));
+    const solved=shooting(efficiency),chances=1/Math.max(1e-9,1-(1-tovChance)*solved.miss*orb);
+    const blockChance=bound(sum(blocks)/Math.max(1,possessions*chances*(1-tovChance)*(1-ftShare)*(1-solved.fg)));
     const lineupEffectsFitted=context.lineup_effects?.status==='fitted';
     const leadModel=context.lead_effect?.status==='fitted'?context.lead_effect:null;
     const lateModel=ftModel?.late?.status==='fitted'?ftModel.late:null;
@@ -329,7 +347,7 @@ export function drawPossessions(
       while(live) {
         if(++guard>1000)throw new Error('Possession did not end');
         live=false;
-        if(rng()<tov) {
+        if(rng()<tovChance) {
           const who=pick(turnoversPositive?turnovers:shots,rng);
           if(who>=0)off[who].tov=(off[who].tov??0)+1;
           if(rng()<stealChance){const who=pick(steals,rng);if(who>=0)def[who].stl=(def[who].stl??0)+1;}
