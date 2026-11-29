@@ -88,8 +88,10 @@ test('cap relaxation preserves ordinary caps and stops at the physical period ma
 // every minute, attempt, make, rebound, assist, foul and point stays pinned exactly.
 const stableDraw=(draw:unknown)=>JSON.stringify(draw,(_key,value)=>typeof value==='number'&&!Number.isInteger(value)?Number(value.toPrecision(9)):value);
 // Possessions v9 re-pinned the 12 of these 150 draws whose rotation is short-handed (the role-stretch limit and the
-// healthy reserves it brings in). The other 138 are byte-for-byte the v8 draws.
-test('seeded draws stay deterministic: ordinary rotations as in v8, short-handed ones under the v9 stretch limit',()=>{
+// healthy reserves it brings in). Possessions v10 re-pinned 149: every chance now turns over at the rate that gives the
+// team's fitted turnovers per possession, which moves the random stream of every possession. This card predates the
+// minutes allocation, so none of these draws uses it.
+test('seeded draws stay deterministic under the v10 turnover rate',()=>{
   const baseline=JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/seeded-draws.json','utf8')) as {event_id:string;seed:number;sha256:string}[];
   for(const row of baseline){
     const draw=drawGame(card.games.find(g=>g.event_id===row.event_id)!,mulberry32(row.seed));

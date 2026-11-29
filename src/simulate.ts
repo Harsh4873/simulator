@@ -13,7 +13,7 @@ import { drawPossessions } from './possessions.ts';
 import { typicalityBucket, winCounts, type TypicalityBucket, type WinCounts } from './display.ts';
 import type { RateGame, RatePlayer } from './types.ts';
 import { binomial, gamma, gammaMean1, iterationSeed, mulberry32, normal, poisson, type Rng } from './rng.ts';
-import { sampleMinutesRatio, type MinutesSpread } from './role-model.ts';
+import { sampleMinutesRatio, type MinutesAllocation, type MinutesSpread } from './role-model.ts';
 
 export const ITERATIONS = 10000;
 export const REGULATION_MINUTES = 240;
@@ -448,11 +448,13 @@ export function stretchLimit(player: Parameters<typeof minuteCap>[0] & Appearanc
 }
 
 /**
- * Expected regulation minutes for the players who play. Ordinarily each role is scaled to the 240-minute budget.
- * When that would push someone past his stretch limit, he is held there and the rest share what is left, and only if
+ * Expected regulation minutes for the players who play. With a fitted allocation each player's share of the gap to the
+ * 240-minute budget follows his role raised to the fitted power; an older card scales every role to the budget. When
+ * that would push someone past his stretch limit, he is held there and the rest share what is left, and only if
  * everyone is at his limit are the limits relaxed, because the minutes have to be played by someone.
  */
-export function expectedMinutes(targets: readonly number[], limits: readonly number[], budget: number): number[] {
+export function expectedMinutes(targets: readonly number[], limits: readonly number[], budget: number, allocation?: MinutesAllocation): number[] {
+  if (allocation) return shiftMinutes(targets, targets, targets.map(target => target*ALLOCATION_FLOOR), limits, budget, allocation);
   const total = targets.reduce((a,b)=>a+b,0);
   const plain = targets.map(target => total>0 ? target*budget/total : budget/targets.length);
   if (plain.every((value,i) => value <= limits[i])) return plain;
@@ -474,13 +476,44 @@ export function expectedMinutes(targets: readonly number[], limits: readonly num
   return out;
 }
 
-function rawMinutes(players: RatePlayer[], budget: number, rng: Rng, spread?: MinutesSpread): number[] {
+/** A participant's expected minutes never fall below this share of his role when a crowded rotation is cut. */
+export const ALLOCATION_FLOOR = 0.25;
+
+/**
+ * Moves minutes from `start` toward the budget by weight instead of in proportion: each open player's share of the gap
+ * is his role raised to the fitted power (`add` when minutes are missing, `cut` when there are too many). A player who
+ * reaches his limit (or floor) is held there and the rest share what is left. If every player is held and minutes are
+ * still missing, the limits relax in proportion, because the minutes have to be played by someone.
+ */
+export function shiftMinutes(start: readonly number[], roles: readonly number[], floors: readonly number[], limits: readonly number[], budget: number, allocation: Pick<MinutesAllocation, 'add' | 'cut'>): number[] {
+  const out = start.map((value, i) => Math.min(limits[i], Math.max(floors[i], value)));
+  let left = budget - out.reduce((a,b)=>a+b,0);
+  const adding = left > 0;
+  let open = out.map((_,i) => i).filter(i => adding ? out[i] < limits[i] : out[i] > floors[i]);
+  const exponent = adding ? allocation.add : allocation.cut;
+  while (open.length && Math.abs(left) > 1e-9) {
+    const weights = open.map(i => Math.max(1, roles[i]) ** exponent);
+    const total = weights.reduce((a,b)=>a+b,0);
+    const proposal = open.map((i,j) => out[i] + left*weights[j]/total);
+    const held = open.filter((i,j) => adding ? proposal[j] >= limits[i] : proposal[j] <= floors[i]);
+    if (!held.length) { open.forEach((i,j) => { out[i] = proposal[j]; }); left = 0; break; }
+    for (const i of held) { const bound = adding ? limits[i] : floors[i]; left -= bound - out[i]; out[i] = bound; }
+    open = open.filter(i => !held.includes(i));
+  }
+  if (Math.abs(left) > 1e-9) {
+    const sum = out.reduce((a,b)=>a+b,0);
+    return out.map(value => sum > 0 ? value*budget/sum : budget/out.length);
+  }
+  return out;
+}
+
+function rawMinutes(players: RatePlayer[], budget: number, rng: Rng, spread?: MinutesSpread, allocation?: MinutesAllocation): number[] {
   if (players.length === 0 || !(budget > 0)) throw new InsufficientRosterError(players[0]?.team_id ?? 'unknown');
   const targets = players.map(p => conditionalMinutes(p));
   const total = targets.reduce((a,b)=>a+b,0);
   // Overtime has its own five-minute caps, so only regulation is held to the stretch limits. Hard caps (48, a reported
   // restriction, an unobserved player's 12) are applied after the noise as before, so an ordinary rotation is unchanged.
-  const baselines = budget === REGULATION_MINUTES ? expectedMinutes(targets, players.map(roleStretch), budget) : null;
+  const baselines = budget === REGULATION_MINUTES ? expectedMinutes(targets, players.map(roleStretch), budget, allocation) : null;
   return players.map((p,i) => {
     const baseline = baselines ? baselines[i] : total>0 ? targets[i]*budget/total : budget/players.length;
     if (spread && baseline > 0) {
@@ -565,8 +598,10 @@ function playingRoster(roster: RatePlayer[], playingIds: Set<string>): RatePlaye
   return roster.filter((player) => playingIds.has(player.athlete_id)).sort(byAthleteId);
 }
 
-function allocate(players: RatePlayer[], caps: number[], budget: number, rng: Rng, spread?: MinutesSpread): number[] {
-  const raw = rawMinutes(players, budget, rng, spread);
+function allocate(players: RatePlayer[], caps: number[], budget: number, rng: Rng, spread?: MinutesSpread, allocation?: MinutesAllocation): number[] {
+  // The allocation moves expected minutes; the drawn noise is still rescaled in proportion, which keeps each player's
+  // drawn minutes centred on his expected ones.
+  const raw = rawMinutes(players, budget, rng, spread, allocation);
   return cappedMinutes(
     players.map((player, index) => ({ athlete_id: player.athlete_id, raw: raw[index] ?? 0, cap: caps[index] ?? 0 })),
     budget,
@@ -593,7 +628,7 @@ function fillDepleted(roster: RatePlayer[], playingIds: Set<string>): void {
   }
 }
 
-function drawSquad(roster: RatePlayer[], playingIds: Set<string>, rng: Rng, possessionMode = false, spread?: MinutesSpread): SquadState {
+function drawSquad(roster: RatePlayer[], playingIds: Set<string>, rng: Rng, possessionMode = false, spread?: MinutesSpread, allocation?: MinutesAllocation): SquadState {
   const z = normal(rng);
   // Mean-1 lognormal shock shared by the team's volume rates.
   const shock = Math.exp(TEAM_SHOCK_SIGMA * z - (TEAM_SHOCK_SIGMA ** 2) / 2);
@@ -601,7 +636,7 @@ function drawSquad(roster: RatePlayer[], playingIds: Set<string>, rng: Rng, poss
   const playing = playingRoster(roster, playingIds);
   const originalCaps = playing.map((player) => minuteCap(player));
   const caps = relaxMinuteCaps(originalCaps, playing.map(() => 48), REGULATION_MINUTES, roster[0]?.team_id ?? 'unknown');
-  const minutes = allocate(playing, caps, REGULATION_MINUTES, rng, spread);
+  const minutes = allocate(playing, caps, REGULATION_MINUTES, rng, spread, allocation);
   const lines: DrawnPlayer[] = [];
   for (let i = 0; i < playing.length; i += 1) {
     const player = playing[i];
@@ -766,8 +801,9 @@ export function drawGame(game: RateGame, rng: Rng): RevisedDraw {
   const playingIds = participation(awayRoster, homeRoster, rng);
   // Overtime keeps the gamma multiplier: five-minute periods have no fitted spread.
   const spread = game.context?.minutes_spread?.status === 'fitted' ? game.context.minutes_spread : undefined;
-  const away = drawSquad(awayRoster, playingIds, rng, !!game.context, spread);
-  const home = drawSquad(homeRoster, playingIds, rng, !!game.context, spread);
+  const allocation = game.context?.minutes_allocation?.status === 'fitted' ? game.context.minutes_allocation : undefined;
+  const away = drawSquad(awayRoster, playingIds, rng, !!game.context, spread, allocation);
+  const home = drawSquad(homeRoster, playingIds, rng, !!game.context, spread, allocation);
   const regulationMinutes = new Map<string, number>();
   for (const line of [...away.lines, ...home.lines]) {
     regulationMinutes.set(`${line.team_id}:${line.athlete_id}`, line.min);

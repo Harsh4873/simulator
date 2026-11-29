@@ -216,6 +216,7 @@ export interface MatchupContext {
   rebound_credit?:import('./rebound-credit.ts').ReboundCredit;
   /** Fitted spread of minutes around the card's role minutes, by minutes tier. Older cards fall back to the gamma multiplier. */
   minutes_spread?:import('./role-model.ts').MinutesSpread;
+  minutes_allocation?:import('./role-model.ts').MinutesAllocation;
   fouls?:import('./game-state-model.ts').FoulModel;
   residual_diagnostics?:import('./residual-model.ts').ResidualDiagnostics;
   lineup_effects?:import('./lineup-effects.ts').LineupEffects;

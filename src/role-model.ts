@@ -79,3 +79,58 @@ export function fitMinutesSpread(events:CompletedEvent[],activeSeason:number,sel
  });
  return {status:'fitted',edges,quantiles,rows,reason:null};
 }
+
+/**
+ * How a team's minutes move away from its players' roles. When teammates sit, the minutes they leave go mostly to the
+ * smaller roles, and a crowded rotation is cut from the larger roles more in minutes but less in proportion. Rescaling
+ * every role by one factor gave players it scaled up by 15% or more 31.4 minutes on archived live cards when they
+ * played 28.6. Each player's share of the gap is his role raised to a power, `add` when minutes are missing and `cut`
+ * when there are too many (1 and 1 are the proportional rescale).
+ */
+export interface MinutesAllocation {status:'fitted'|'unknown';add:number;cut:number;team_games:number;heldout_team_games:number;mse:number|null;baseline_mse:number|null;reason:string|null}
+export const MINUTES_ALLOCATION_ADD=[-1,-0.75,-0.5,-0.25,0,0.5,1] as const;
+export const MINUTES_ALLOCATION_CUT=[-1,-0.5,0,0.25,0.5,0.75,1] as const;
+export const MIN_ALLOCATION_TEAM_GAMES=300;
+/** Powers a card may carry; the fit's grid sits inside it. */
+export const MINUTES_ALLOCATION_RANGE=[-2,2] as const;
+/** Expected minutes of the players who played: roles plus each one's share of the team's gap. */
+export function allocateGap(roles:readonly number[],total:number,add:number,cut:number):number[]{
+ const gap=total-roles.reduce((a,b)=>a+b,0),exponent=gap>=0?add:cut,weights=roles.map(r=>Math.max(1,r)**exponent),sum=weights.reduce((a,b)=>a+b,0);
+ return roles.map((r,i)=>r+(sum>0?gap*weights[i]/sum:gap/roles.length));
+}
+/**
+ * Fits the powers on team games, each player's role predicted from earlier appearances only (the selected role
+ * predictor), with the participants the box lists. Powers are chosen on the earlier 70% of team games and kept only
+ * when they lower squared minutes error over the proportional rescale on the later 30%.
+ */
+export function fitMinutesAllocation(events:CompletedEvent[],activeSeason:number,selection:Pick<RoleSelection,'window'|'half_life'|'prior_games'|'source'>):MinutesAllocation{
+ const empty=(reason:string,games=0):MinutesAllocation=>({status:'unknown',add:1,cut:1,team_games:games,heldout_team_games:0,mse:null,baseline_mse:null,reason});
+ if(selection.source!=='chronological-validation')return empty('Role predictor was not selected on held-out appearances');
+ const sorted=events.filter(e=>e.season<=activeSeason&&e.season_type===2).sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time)||a.event_id.localeCompare(b.event_id));
+ const history=new Map<string,{minutes:number;team:string;season:number}[]>(),games:{roles:number[];actual:number[];total:number}[]=[];
+ for(const e of sorted){
+  const total=240+25*Math.max(0,(e.periods??4)-4);
+  for(const team of [e.away_team_id,e.home_team_id]){
+   const played=e.players.filter(p=>p.team_id===team&&p.minutes>0);
+   const roles:number[]=[],actual:number[]=[];let known=true;
+   for(const p of played){
+    const prior=history.get(p.athlete_id)??[];
+    const xs=prior.filter(x=>x.team===team&&x.season===e.season).slice(-selection.window).reverse();
+    const older=prior.filter(x=>x.season<e.season),priorMean=older.length?older.reduce((s,x)=>s+x.minutes,0)/older.length:prior.length?prior.reduce((s,x)=>s+x.minutes,0)/prior.length:null;
+    if(!xs.length&&priorMean===null){known=false;break;}
+    const weights=xs.map((_,j)=>selection.half_life===null?1:2**(-j/selection.half_life)),k=priorMean===null?0:selection.prior_games;
+    roles.push((xs.reduce((s,x,j)=>s+weights[j]*x.minutes,0)+k*(priorMean??0))/(weights.reduce((a,b)=>a+b,0)+k));actual.push(p.minutes);
+   }
+   if(known&&played.length>=7)games.push({roles,actual,total});
+  }
+  for(const p of e.players)if(p.minutes>0){const prior=history.get(p.athlete_id)??[];prior.push({minutes:p.minutes,team:p.team_id,season:e.season});history.set(p.athlete_id,prior);}
+ }
+ if(games.length<MIN_ALLOCATION_TEAM_GAMES)return empty(`Fewer than ${MIN_ALLOCATION_TEAM_GAMES} team games with known roles`,games.length);
+ const split=Math.floor(games.length*.7),train=games.slice(0,split),held=games.slice(split);
+ const mse=(rows:typeof games,add:number,cut:number)=>{let s=0,n=0;for(const g of rows){const m=allocateGap(g.roles,g.total,add,cut);g.actual.forEach((a,i)=>{s+=(a-m[i])**2;n++;});}return n?s/n:Infinity;};
+ let best={add:1,cut:1,loss:mse(train,1,1)};
+ for(const add of MINUTES_ALLOCATION_ADD)for(const cut of MINUTES_ALLOCATION_CUT){const loss=mse(train,add,cut);if(loss<best.loss-1e-9)best={add,cut,loss};}
+ const heldMse=mse(held,best.add,best.cut),baseline=mse(held,1,1);
+ if(!(heldMse<baseline))return {...empty('Fitted powers did not lower held-out minutes error',games.length),heldout_team_games:held.length,mse:heldMse,baseline_mse:baseline};
+ return {status:'fitted',add:best.add,cut:best.cut,team_games:games.length,heldout_team_games:held.length,mse:heldMse,baseline_mse:baseline,reason:null};
+}

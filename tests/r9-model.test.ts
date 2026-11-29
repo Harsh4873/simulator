@@ -7,7 +7,6 @@ import type { CompletedEvent } from '../src/parse-summary.ts';
 import { fitMinutesSpread, MINUTES_SPREAD_EDGES, MINUTES_SPREAD_KNOTS, minutesSpreadTier, sampleMinutesRatio, selectRolePrior, type MinutesSpread } from '../src/role-model.ts';
 import { mulberry32 } from '../src/rng.ts';
 import { expectedMinutes, roleStretch, ROLE_STRETCH_MINUTES, ROLE_STRETCH_RATIO, simulate } from '../src/simulate.ts';
-import { MODEL_VERSION } from '../src/team-model.ts';
 import { validateGame } from '../src/validate-card.ts';
 import type { OutcomeRow, RateCard, ShootingRow } from '../src/types.ts';
 
@@ -156,7 +155,6 @@ test('the sampler uses a fitted spread for regulation minutes, stays determinist
   const old = structuredClone(game);
   delete old.context!.minutes_spread;
   assert.ok(simulate(old, 9, 50).awayTotals.length === 50);
-  assert.equal(MODEL_VERSION, 'possessions-v9');
 });
 
 test('counting rates shrink toward players in the same minutes tier, scaled by the team, once that pool is large enough', () => {

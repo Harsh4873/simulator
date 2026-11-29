@@ -68,7 +68,7 @@ export interface DailyOffer {
 }
 
 /** What the panel reads from picks.json: its posted prices. */
-export type DailyPicks = Pick<PicksFile, 'lines'> & Partial<Pick<PicksFile, 'offers'>>;
+export type DailyPicks = Pick<PicksFile, 'lines'> & Partial<Pick<PicksFile, 'offers' | 'calibration'>>;
 
 export function compareOffers(a: DailyOffer, b: DailyOffer): number {
   return gradeRank(b.grade) - gradeRank(a.grade) || (b.rank ?? b.expectedReturn) - (a.rank ?? a.expectedReturn) || b.expectedReturn - a.expectedReturn ||
@@ -114,6 +114,8 @@ function propPriced(picks: DailyPicks, game: SlateGame, now: Date): boolean {
 /** Why no player prop has been posted today while games remain. */
 export function propNote(picks: DailyPicks | null, upcoming: readonly SlateGame[], now: Date): string {
   if (!picks || !upcoming.some(game => propPriced(picks, game, now))) return 'No current player prop price for today’s remaining games.';
+  // Every posted prop needs a current calibration map, and a new simulation family starts without one.
+  if (!picks.calibration || !Object.keys(picks.calibration).length) return 'No player prop can post yet: the prop calibration has no current map for this simulation. Its maps return once its chances have been checked on settled games.';
   return 'No player prop has cleared the model’s price, noise and data checks yet today.';
 }
 
