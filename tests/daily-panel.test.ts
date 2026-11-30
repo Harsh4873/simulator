@@ -44,15 +44,21 @@ test('Games carries the team bets and Projections the player props, each under i
   }
 });
 
-test('an open pick shows its line, book, price, chances, evidence and the times it was posted and priced', () => {
+test('an open pick shows its line, book, price and chances, with the projection, return and times behind Details', () => {
   const { document } = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(prop).prop, today: [at(prop, 'open')] })));
   const card = document.querySelector('article.daily-offer[data-state="open"]')!;
-  assert.equal(card.querySelector('h4')?.textContent, 'Player prop');
+  assert.equal(card.querySelector('header .sr-only')?.textContent, 'Player prop');
   assert.equal(card.querySelector('.daily-grade')?.textContent, 'Model lean');
   assert.equal(card.querySelector('.daily-status')?.textContent, 'Open');
   assert.equal(card.querySelector('.daily-selection')?.textContent, prop.title);
   assert.equal(card.querySelector('.daily-price')?.textContent, '+120 at Book & Co');
-  assert.deepEqual([...card.querySelectorAll('dd')].map((el) => el.textContent), ['57.0%', '45.5%', '+25.4%']);
+  assert.deepEqual([...card.querySelectorAll('dt')].map((el) => el.textContent), ['Win chance', 'Break-even']);
+  assert.deepEqual([...card.querySelectorAll('dd')].map((el) => el.textContent), ['57.0%', '45.5%']);
+  // The rest folds away under Details, closed until tapped.
+  const more = card.querySelector('details.daily-more')!;
+  assert.equal(more.hasAttribute('open'), false);
+  assert.equal(more.querySelector('.daily-return')?.textContent, 'Est. net return +25.4%');
+  assert.ok(more.querySelector('.daily-stamp'));
   assert.match(card.querySelector('.daily-match')?.textContent ?? '', /MIN at OKC · Tips .*6:30 PM CST/);
   assert.match(card.querySelector('.daily-stamp')?.textContent ?? '', /^Posted .*12:05 AM CST · price checked .*12:05 AM CST$/);
   assert.equal(card.querySelector('.daily-stamp time')?.getAttribute('datetime'), prop.posted_at);
@@ -88,6 +94,14 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
   assert.equal(document.querySelector('.daily-record-units')?.getAttribute('data-units'), 'down');
   assert.equal(document.querySelector('.daily-record-sub')?.textContent, '4 posted · 1 push · 1 void · since Nov 25');
   assert.deepEqual([...document.querySelectorAll('.daily-day')].map((el) => el.textContent), ['Today', 'Yesterday']);
+  // Yesterday folds under one line with its tally, and the explanation under its own toggle; both start closed.
+  const past = document.querySelector('details.daily-past')!;
+  assert.equal(past.hasAttribute('open'), false);
+  assert.equal(past.querySelector('.daily-past-tally')?.textContent, '1–1–1 · −0.13u');
+  assert.equal(past.querySelectorAll('article.daily-offer').length, 4);
+  const about = document.querySelector('details.daily-about')!;
+  assert.equal(about.hasAttribute('open'), false);
+  assert.ok(about.querySelector('.daily-intro'));
   assert.deepEqual([...document.querySelectorAll('.daily-status')].map((el) => el.textContent), ['Won +0.87u', 'Lost −1.00u', 'Push', 'Void · no result']);
   assert.deepEqual([...document.querySelectorAll('.daily-result')].map((el) => el.textContent), ['Final: CHI by 2', 'Final: CHA by 9', 'Final: CHA by 4']);
   assert.equal(document.querySelector('.daily-empty')?.textContent, 'No team bets were posted today.');
@@ -120,7 +134,7 @@ test('a thin edge and a top prop say what they are, and a negative return keeps 
   const cards = [...document.querySelectorAll('article.daily-offer')];
   assert.deepEqual(cards.map((card) => card.querySelector('.daily-grade')?.textContent), ['Thin edge', 'Top prop · no edge']);
   assert.deepEqual(cards.map((card) => card.getAttribute('data-grade')), ['THIN', 'TOP']);
-  assert.deepEqual(cards.map((card) => card.querySelectorAll('dd')[2]?.textContent), ['+0.7%', '−0.6%']);
+  assert.deepEqual(cards.map((card) => card.querySelector('.daily-return')?.textContent), ['Est. net return +0.7%', 'Est. net return −0.6%']);
   assert.match(document.querySelector('.daily-note')?.textContent ?? '', /posted only because nothing cleared the edge bar.*close to a coin flip with the vig against you/);
   assert.match(document.querySelector('.daily-intro')?.textContent ?? '', /from −250 to \+200\. When none clears the edge bar, the prop the simulation favors most over the market is still posted and labelled thin edge or no edge/);
 });

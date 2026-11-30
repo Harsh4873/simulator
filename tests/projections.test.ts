@@ -1365,7 +1365,9 @@ test('a card at a posted line shows the chance anchored on its price and lights 
   const far = cardOf(line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115));
   assert.match(far, /data-lean="over"/);
   assert.match(far, /class="pick-edge edge-up">Over \+\d+\.\d pp</);
-  assert.match(far, /class="pick-anchor"[^>]*>Simulated over \d+(\.\d)?% · no-vig over \d+(\.\d)?%</);
+  // The card keeps the lit side and its edge; the simulated and no-vig chances behind it are in the player breakdown.
+  assert.doesNotMatch(far, /pick-anchor|no-vig over/);
+  assert.doesNotMatch(far, /hit-chip/);
   // A line at his projection with a heavy price on each side: no side clears, nothing lights and no edge shows.
   const even = cardOf(line(Math.floor(mean) + 0.5, -130, -130));
   assert.doesNotMatch(even, /data-lean=/);

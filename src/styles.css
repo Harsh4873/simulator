@@ -4312,3 +4312,38 @@ html[data-layout="phone"] .daily-record { text-align: left; }
 .daily-metrics dt { color: var(--muted); font-size: 0.75rem; }
 .daily-metrics dd { margin: 0.2rem 0 0; font: 700 0.95rem var(--mono); }
 html[data-layout="phone"] .daily-offers { grid-template-columns: minmax(0, 1fr); }
+
+/* Fold-away sections: yesterday's picks and games, how the picks work, and a pick's details open on a tap. */
+:is(.daily-past, .daily-about, .daily-more, .slate-past) > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  list-style: none;
+  cursor: pointer;
+}
+:is(.daily-past, .daily-about, .daily-more, .slate-past) > summary::-webkit-details-marker { display: none; }
+:is(.daily-past, .daily-about, .daily-more, .slate-past) > summary::before {
+  content: "›";
+  display: inline-block;
+  color: var(--muted);
+  font-weight: 700;
+  transition: transform 0.15s ease;
+}
+:is(.daily-past, .daily-about, .daily-more, .slate-past)[open] > summary::before { transform: rotate(90deg); }
+.daily-past > summary .daily-day { margin: 0; }
+.daily-past { margin-top: 1.1rem; }
+.daily-past-tally, .slate-past-count { color: var(--muted); font: 600 0.8rem var(--mono); }
+.daily-about { margin-top: 1rem; }
+.daily-about > summary, .daily-more > summary { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.daily-more { margin-top: 0.7rem; }
+.daily-more > :not(summary) { margin-top: 0.4rem; }
+.daily-return { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.8rem; }
+.slate-past { margin-top: 28px; }
+.slate-past > summary .slate-title { margin: 0; }
+.slate-past[open] > summary { margin-bottom: 14px; }
+.injury-report > summary { display: flex; align-items: baseline; gap: 0.6rem; list-style: none; cursor: pointer; }
+.injury-report > summary::-webkit-details-marker { display: none; }
+.injury-report > summary::before { content: "›"; color: var(--muted); font-weight: 700; transition: transform 0.15s ease; }
+.injury-report[open] > summary::before { transform: rotate(90deg); }
+.injury-report > summary h3 { margin: 0; }
+.injury-count { color: var(--muted); font: 600 0.8rem var(--mono); }
