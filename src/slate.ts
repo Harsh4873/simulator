@@ -123,7 +123,7 @@ function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number): 
   return `<article class="game-card" style="${paletteStyle(game.away, game.home)}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${stateChip(game, now)}</div>
     <h2 class="matchup">${matchupSide(game.away, 'Away')}<span class="at">@</span>${matchupSide(game.home, 'Home')}</h2>
-    <p class="where">${escapeHtml(placeLine(game))}</p>
+    ${game.neutral_site === true ? `<p class="where">${escapeHtml(placeLine(game))}</p>` : ''}
     ${season}
     ${spread}
     ${thin}
@@ -169,10 +169,18 @@ export function renderSlate(slate: Slate, card: RateCard, now: Date, health:Refr
     list.push(game);
     byDate.set(game.date, list);
   }
+  // Earlier days fold away under one line once today has games; today's games stay in view.
+  const hasToday = byDate.has(today);
   const sections = [...byDate.keys()].sort((a, b) => b.localeCompare(a)).map((day) => {
     const games = byDate.get(day) ?? [];
     const cards = games.map((game) => renderCard(game, card, now, edits[game.event_id] ?? 0)).join('');
-    return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(dayTitle(day, today))}</h2><div class="slate">${cards}</div></section>`;
+    const title = `<h2 class="slate-title">${escapeHtml(dayTitle(day, today))}</h2>`;
+    if (hasToday && day !== today) {
+      const finals = games.filter((game) => game.completed === true || game.status_state === 'post').length;
+      const count = finals === games.length ? `${finals} final${finals === 1 ? '' : 's'}` : `${games.length} game${games.length === 1 ? '' : 's'}`;
+      return `<details class="slate-day slate-past"><summary>${title}<span class="slate-past-count">${count}</span></summary><div class="slate">${cards}</div></details>`;
+    }
+    return `<section class="slate-day">${title}<div class="slate">${cards}</div></section>`;
   }).join('');
   return `${slateSummary(slate, card, now)}${sections}`;
 }

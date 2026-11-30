@@ -105,9 +105,12 @@ function priceText(pick: DailyPanelPick): string {
   return `<strong>${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)}</strong> at ${escapeHtml(pick.book)}`;
 }
 
+/**
+ * A pick shows what to bet, where, when, and the model's chance against the break-even. The projection, estimated
+ * return, the reasoning and the timestamps sit behind Details, so the panel reads at a glance.
+ */
 function pickCard(pick: DailyPanelPick): string {
-  const head = `<header><h4>${CATEGORY_LABEL[pick.category]}</h4><span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span><span class="daily-status" data-state="${pick.state}">${escapeHtml(statusText(pick))}</span></header>`;
-  const posted = `<p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price checked ${timeTag(pick.pricedAt)}</p>`;
+  const head = `<header><span class="sr-only">${CATEGORY_LABEL[pick.category]}</span><span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span><span class="daily-status" data-state="${pick.state}">${escapeHtml(statusText(pick))}</span></header>`;
   if (pick.state !== 'open') {
     return `<article class="daily-offer daily-offer-compact" data-grade="${pick.grade}" data-state="${pick.state}">
     ${head}
@@ -115,7 +118,6 @@ function pickCard(pick: DailyPanelPick): string {
     <p class="daily-price">${priceText(pick)}</p>
     <p class="daily-match">${escapeHtml(pick.matchup)} · ${START_WORDS[pick.category].started} ${timeTag(pick.tip)}</p>
     ${resultDetail(pick)}
-    ${posted}
   </article>`;
   }
   return `<article class="daily-offer" data-grade="${pick.grade}" data-state="open">
@@ -123,15 +125,32 @@ function pickCard(pick: DailyPanelPick): string {
     <p class="daily-selection">${escapeHtml(pick.title)}</p>
     <p class="daily-price">${priceText(pick)}</p>
     <p class="daily-match">${escapeHtml(pick.matchup)} · ${START_WORDS[pick.category].open} ${timeTag(pick.tip)}</p>
-    <p class="daily-projection">${escapeHtml(pick.projectionLabel)}</p>
     <dl class="daily-metrics">
-      <div><dt>Model win chance</dt><dd>${percent(pick.modelProbability)}</dd></div>
+      <div><dt>Win chance</dt><dd>${percent(pick.modelProbability)}</dd></div>
       <div><dt>Break-even</dt><dd>${percent(pick.breakEven)}</dd></div>
-      <div><dt>Est. net return</dt><dd>${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</dd></div>
     </dl>
-    ${pick.evidence ? `<p class="daily-evidence">${escapeHtml(pick.evidence)}</p>` : ''}
-    ${posted}
+    <details class="daily-more"><summary>Details</summary>
+      <p class="daily-projection">${escapeHtml(pick.projectionLabel)}</p>
+      <p class="daily-return">Est. net return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
+      ${pick.evidence ? `<p class="daily-evidence">${escapeHtml(pick.evidence)}</p>` : ''}
+      <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price checked ${timeTag(pick.pricedAt)}</p>
+    </details>
   </article>`;
+}
+
+/** Wins and losses of the given picks, and their units, for the collapsed Yesterday line. */
+function dayTally(picks: readonly DailyPanelPick[]): string {
+  let wins = 0, losses = 0, pushes = 0, units = 0;
+  for (const pick of picks) {
+    const result = pick.result;
+    if (!result) continue;
+    if (result.outcome === 'win') wins++;
+    else if (result.outcome === 'loss') losses++;
+    else if (result.outcome === 'push') pushes++;
+    units += result.units ?? 0;
+  }
+  if (!wins && !losses && !pushes) return `${picks.length} posted`;
+  return `${wins}–${losses}${pushes ? `–${pushes}` : ''} · ${formatUnits(units)}`;
 }
 
 export function renderDailyPanel(state: DailyPanelState): string {
@@ -152,14 +171,17 @@ export function renderDailyPanel(state: DailyPanelState): string {
   const notes = state.notes.map((note) => `<p class="daily-empty">${escapeHtml(note)}</p>`).join('');
   const today = state.today.length ? `<div class="daily-offers">${state.today.map(pickCard).join('')}</div>` : '';
   const todayEmpty = !state.today.length && !state.notes.length ? `<p class="daily-empty">${panel.none}</p>` : '';
+  // Yesterday's picks and the explanations fold away; today's picks and the record stay in view.
   const yesterday = state.yesterday.length
-    ? `<h3 class="daily-day">Yesterday</h3><div class="daily-offers">${state.yesterday.map(pickCard).join('')}</div>`
+    ? `<details class="daily-past"><summary><h3 class="daily-day">Yesterday</h3><span class="daily-past-tally">${escapeHtml(dayTally(state.yesterday))}</span></summary><div class="daily-offers">${state.yesterday.map(pickCard).join('')}</div></details>`
     : '';
   return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title">
     <header class="daily-head"><h2 id="daily-picks-title">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
-    <p class="daily-intro">${panel.intro}</p>
     <h3 class="daily-day">Today</h3>${today}${notes}${todayEmpty}
     ${yesterday}
-    ${shown.length ? `<p class="daily-note">No pick is a sure thing: a lean can lose, and leans have limited validation.${unproven} Win chance and break-even exclude pushes and voids; estimated net return includes them. The record grades each pick at its posted line and price, one unit each.</p>` : ''}
+    <details class="daily-about"><summary>How these picks work</summary>
+      <p class="daily-intro">${panel.intro}</p>
+      ${shown.length ? `<p class="daily-note">No pick is a sure thing: a lean can lose, and leans have limited validation.${unproven} Win chance and break-even exclude pushes and voids; estimated net return includes them. The record grades each pick at its posted line and price, one unit each.</p>` : ''}
+    </details>
   </section>`;
 }

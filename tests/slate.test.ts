@@ -265,7 +265,9 @@ test('the place line names the home team, and a neutral site stays neutral', () 
   const home = ready.games[0].home.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(html, /class="side-role">Away</);
   assert.match(html, /class="side-role">Home</);
-  assert.match(html, new RegExp(`class="where">At ${home}<`));
+  // At a home site the Home label and the @ already say where; the line is kept for neutral sites.
+  assert.doesNotMatch(html, new RegExp(`class="where">At ${home}<`));
+  assert.equal(html.includes('class="where"'), false);
   const neutral = structuredClone(ready);
   neutral.games[0].neutral_site = true;
   neutral.games[0].venue = { id: 'secret-venue', latitude: 1, longitude: 2, timezone: 'America/Chicago' };
@@ -283,4 +285,9 @@ test('a fresh slate puts today ahead of yesterday', () => {
   const yesterdayAt = html.indexOf('>Yesterday<');
   assert.ok(todayAt >= 0 && yesterdayAt > todayAt);
   assert.equal(html.includes('Tonight'), false);
+  // Yesterday folds under one closed line while today has games; a day with only yesterday's games keeps it open.
+  assert.match(html, /<details class="slate-day slate-past"><summary><h2 class="slate-title">Yesterday<\/h2><span class="slate-past-count">1 final<\/span><\/summary>/);
+  const onlyYesterday = structuredClone(ready);
+  onlyYesterday.games.forEach((g) => { g.date = shiftChicagoDate(ready.date!, -1); });
+  assert.equal(renderSlate(onlyYesterday, card, new Date(card.generated_at!)).includes('<details'), false);
 });

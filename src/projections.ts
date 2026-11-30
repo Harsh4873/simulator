@@ -10,7 +10,6 @@ import {
   computePerMinuteSummary,
   computeStreak,
   computeSupportingStats,
-  gradeHistoricalSeries,
   historicalStatValue,
   marketToDefenseKey,
   medianOf,
@@ -532,17 +531,6 @@ function boardRows(
   return sortRows(rows, sort, Boolean(simulation));
 }
 
-/** Hit rate at the card's line over the last `take` box scores, or over all of them. */
-function hitChip(label: string, rows: readonly PlayerGameRow[], form: PropFormState, line: number | null, take?: number): string {
-  if (line === null || !rows.length) return '';
-  const valid = rows.filter((r) => historicalStatValue(r, form.market) !== null);
-  const sample = take === undefined ? valid : valid.slice(-take);
-  const grade = gradeHistoricalSeries(sample, form.market, form.side, line);
-  if (grade.decided === 0) return '';
-  const sideWord = form.side === 'under' ? 'Under' : 'Over';
-  return `<span class="hit-chip ${hitToneClass(grade.rate)}" title="${escapeHtml(`${sideWord} ${line}: ${grade.wins} of ${grade.decided}`)}"><small>${escapeHtml(label)}</small><strong>${grade.wins}/${grade.decided}</strong><em class="chip-tip">${escapeHtml(sideWord)}</em></span>`;
-}
-
 interface CardSides {
   team: TeamSide | null;
   opponent: TeamSide | null;
@@ -640,13 +628,12 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
           <span class="pick-side" data-side="over"${leanTo === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${row.over || '—'}</span>${price(row.book?.over_odds)}</span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${((row.overRate ?? 0) * 100).toFixed(1)}%"></span></span>
           <span class="pick-side" data-side="under"${leanTo === 'under' ? ' data-lead' : ''}><span class="pick-side-name">Under</span><span class="pick-pct">${row.under || '—'}</span>${price(row.book?.under_odds)}</span>
-        </span>${row.anchor ? `<span class="pick-anchor" title="Over chance from the simulation and from the posted prices with the margin removed">Simulated over ${percent(row.anchor.raw)} · no-vig over ${percent(row.anchor.market)}</span>` : ''}`
+        </span>`
       : '';
   const spark = row.values.length ? `<span class="pick-spark">${sparkBarsSvg(row.values, row.line, `${row.name}: ${marketLabel(form.market)} in simulated games he played`)}</span>` : '';
   const chipForm = leanTo === 'over' || leanTo === 'under' ? { ...form, side: leanTo } : form;
-  const hits = hasHistory
-    ? [dvpChip(row, chipForm, sides.opponent), hitChip('L5', row.games, chipForm, row.line, 5), hitChip('L10', row.games, chipForm, row.line, 10), hitChip('Home', row.games.filter((g) => g.home), chipForm, row.line), hitChip('Away', row.games.filter((g) => !g.home), chipForm, row.line)].join('')
-    : '';
+  // A card stays short: the defense chip explains the Softest D order, and the hit rates are in the player breakdown.
+  const hits = hasHistory ? dvpChip(row, chipForm, sides.opponent) : '';
   const edgeTone = row.edge.includes('+') ? ' edge-up' : row.edge.includes('-') || row.edge.includes('−') ? ' edge-down' : '';
   return `<li class="pick-card${selected ? ' is-selected' : ''}${row.note ? ' is-out' : ''}"${leanTo ? ` data-lean="${leanTo}"` : ''}>
       <button type="button" class="pick-hit projection-player" data-projection-player="${id}" data-projection-event="${escapeHtml(row.eventId)}" aria-pressed="${selected ? 'true' : 'false'}">
@@ -778,7 +765,7 @@ export function slateBoardHtml(view: ProjectionView): string {
   const more = shown.length < rows.length ? `<button type="button" class="ghost board-more" data-board-more>Show all ${rows.length} players</button>` : '';
   const cards = shown.map((row) => pickCardHtml(row, view.form, row.athleteId === view.athleteId && row.eventId === view.eventId, cardSides(view.slate, row.eventId, row.teamId), Boolean(context), true)).join('');
   const empty = rows.length ? '' : filter !== 'all' || focus ? '<p class="prop-note">No player matches the defense filter.</p>' : '<p class="prop-note">No player on the board yet.</p>';
-  return `<p class="board-hint">Tap a player for the full breakdown.</p><div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div><p class="board-grade-note">${note}</p>${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
+  return `<div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div><p class="board-grade-note">${note}</p>${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
 }
 
 interface DefenseRow {
@@ -1666,7 +1653,7 @@ function gameStripHtml(view: ProjectionView, scope: BoardScope): string {
       const when = status === 'not started' ? clockText(item.start_time) : status === 'final' ? 'Final' : status === 'in progress' ? 'Live' : clockText(item.start_time);
       const title = `Away ${sideAbbr(item.away)} @ Home ${sideAbbr(item.home)} · ${placeLine(item)} · ${formatTip(item.start_time)}`;
       return `<button type="button" class="game-chip projection-game" data-projection-game="${escapeHtml(item.event_id)}" aria-pressed="${selected ? 'true' : 'false'}" title="${escapeHtml(title)}">
-          <span class="game-row-head"><span class="chip-logos">${logoImg(item.away)}${logoImg(item.home)}</span><span class="abbr">${escapeHtml(`${sideAbbr(item.away)} @ ${sideAbbr(item.home)}`)}</span>${ready ? '<span class="ready-dot" title="10,000 simulations already drawn">Simulated</span>' : ''}</span>
+          <span class="game-row-head"><span class="chip-logos">${logoImg(item.away)}${logoImg(item.home)}</span><span class="abbr">${escapeHtml(`${sideAbbr(item.away)} @ ${sideAbbr(item.home)}`)}</span>${ready ? '<span class="ready-dot" title="10,000 simulations already drawn" aria-label="Simulated">✓</span>' : ''}</span>
           <span class="tip">${escapeHtml(when)}</span>
         </button>`;
     })
@@ -1845,6 +1832,7 @@ export function leanPanelInner(input: LeanPanelInput): string {
   const waiting = input.waiting
     ? `<p class="section-sub">${input.waiting} ${input.waiting === 1 ? 'game is' : 'games are'} still simulating.</p>`
     : '';
+  if (!board.listed.under.length && !board.listed.over.length) return `${head}${waiting}<p class="prop-note">No lean clears the bar right now.</p>`;
   return `${head}${waiting}<div class="lean-columns">${leanColumnHtml('Under', 'under', board.listed.under, board.counts.under, board.players.under)}${leanColumnHtml('Over', 'over', board.listed.over, board.counts.over, board.players.over)}</div>`;
 }
 
@@ -1869,7 +1857,7 @@ export function postedLineHtml(book: BookLine | null, form: PropFormState): stri
   return `<p class="prop-note posted-line" data-posted-line>${escapeHtml(book.book)} has ${escapeHtml(lineText(book.line))} at over ${escapeHtml(americanText(book.over_odds))}, under ${escapeHtml(americanText(book.under_odds))}, priced ${escapeHtml(formatTip(book.priced_at))}.${opened}${using ? '' : ' <button type="button" class="ghost mini-action" data-use-posted>Use the posted line</button>'}</p>`;
 }
 
-function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, asOf?: string | null): string {
+function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, asOf?: string | null, open = true): string {
   const sides = [
     { id: game.away.team_id, label: sideAbbr(game.away) },
     { id: game.home.team_id, label: sideAbbr(game.home) },
@@ -1901,7 +1889,9 @@ function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, as
   const note = `Tonight's injury tags.${stamp} Missing tags are missing; they are not invented.`;
   if (!blocks) return omitEmpty ? '' : `<section class="injury-report" aria-label="Injury report"><h3>Injury report</h3><p class="section-sub">${note}</p><p class="prop-note">No one on this card is on the injury report.</p></section>`;
   const matchup = `${sideAbbr(game.away)} at ${sideAbbr(game.home)}`;
-  return `<section class="injury-report" aria-label="Injury report"><h3>Injury report · ${escapeHtml(matchup)}</h3><p class="section-sub">${note}</p>${blocks}</section>`;
+  const listed = (blocks.match(/class="injury-row"/g) ?? []).length;
+  // One line per game on the every-game board, opened on a tap; a chosen game shows its report open.
+  return `<details class="injury-report" aria-label="Injury report"${open ? ' open' : ''}><summary><h3>Injury report · ${escapeHtml(matchup)}</h3><span class="injury-count">${listed} listed</span></summary><p class="section-sub">${note}</p>${blocks}</details>`;
 }
 
 const LEADER_LABELS: Record<LeaderStat, string> = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
@@ -2007,7 +1997,7 @@ export function renderProjections(view: ProjectionView): string {
     : boardGames(view.slate, view.now)
         .map((item) => {
           const card = view.card.games.find((rateGame) => rateGame.event_id === item.event_id);
-          return card ? injuryReportHtml(card, item, true, asOf) : '';
+          return card ? injuryReportHtml(card, item, true, asOf, false) : '';
         })
         .join('');
   const leaders = scope === 'game' && game ? gameLeadersHtml(game, view.simulation?.leaders, view.drawing) : '';

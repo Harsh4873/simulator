@@ -627,7 +627,7 @@ function prefetched(eventId: string, key: string, result: Simulation): void {
   } else {
     const btn = projectionsRoot?.querySelector<HTMLElement>(`button[data-projection-game="${CSS.escape(eventId)}"] .game-row-head`);
     if (btn && !btn.querySelector('.ready-dot')) {
-      btn.insertAdjacentHTML('beforeend', '<span class="ready-dot" title="10,000 simulations cached">10k ready</span>');
+      btn.insertAdjacentHTML('beforeend', '<span class="ready-dot" title="10,000 simulations cached" aria-label="Simulated">✓</span>');
     }
     paintModelSides();
     if (projectionScope === 'all') paintBoardCards();
