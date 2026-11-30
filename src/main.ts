@@ -637,7 +637,8 @@ function prefetched(eventId: string, key: string, result: Simulation): void {
 
 function scheduleNextPrefetch(): void {
   if (prefetchTimer || prefetchWorker || prefetchingPublished || running || desk?.dataset.mode !== 'projections') return;
-  if (typeof indexedDB === 'undefined') return;
+  // A browser without IndexedDB still fills the board: published games are small downloads and draws stay in memory.
+  // Waiting for a database it cannot open left every projection blank.
   if (!slate || !card || freshnessIssue(slate, card, new Date(), health)) return;
   const candidates = [...slate.games].sort((a, b) => {
     const aPriority = a.event_id === projectionEvent ? 0 : a.completed ? 2 : 1;
@@ -701,6 +702,12 @@ function leaveSimulation(): void {
 function showProjections(): void {
   if (currentSport() !== 'nba') return;
   if (!slate || !card || !desk || !projectionsRoot) return;
+  // A stale card is not drawn anywhere on the page. Games says so and offers a retry; the board only said its games were
+  // still loading, and stayed blank.
+  if (freshnessIssue(slate, card, new Date(), health)) {
+    showSlate();
+    return;
+  }
   const entering = desk.dataset.mode !== 'projections';
   if (entering) leaveSimulation();
   unmountSheet();
