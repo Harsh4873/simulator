@@ -1,7 +1,8 @@
 // Fits a prop-probability map per stat group from live ledger rows of the card's simulation family. Each run fits on
 // the older 70% of settled tip dates and scores the map on the newer 30%, which it never saw. A map ships only while
 // it beats the raw simulation on those later games; otherwise its group goes back to the raw simulation. Replay rows
-// are never fitted.
+// are never fitted. A new family short of rows fits on the previous family's live rows until it has 300 of its own,
+// but it is scored, and ships or not, only on its own later games.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +25,7 @@ import {
   expectedCalibrationError,
   fitBlendWeight,
   previousHeldOutBest,
+  previousFamilyRows,
   recordHeldOutBest,
   reliabilityBins,
   rowsFromLedger,
@@ -119,6 +121,8 @@ interface RunContext {
   family: string;
   directory: readonly LedgerFile[];
   qualifying: readonly PropCalibrationRow[];
+  /** The previous family's live rows, fitted only while this family is short of its own. */
+  warm: { family: string | null; rows: readonly PropCalibrationRow[] };
   settledNonPush: number;
   metrics: PropCalibrationMetrics | null;
   noteLine: string;
@@ -152,12 +156,13 @@ export function executeCalibration(
   if (!options.modelVersion) {
     const qualifying = rowsFromLedger(files);
     const metrics = qualifying.length ? calibrationMetrics(qualifying, (row) => row.p) : null;
-    const context: RunContext = { outDir: options.outDir, reportPath, today, family: 'none', directory, qualifying, settledNonPush, metrics, noteLine };
+    const context: RunContext = { outDir: options.outDir, reportPath, today, family: 'none', directory, qualifying, warm: { family: null, rows: [] }, settledNonPush, metrics, noteLine };
     return refuse(context, 'The rate card has no model_version, so a map cannot be keyed to a simulation family.');
   }
   const qualifying = rowsFromLedger(files, options.modelVersion);
   const metrics = qualifying.length ? calibrationMetrics(qualifying, (row) => row.p) : null;
-  return fitGroups({ outDir: options.outDir, reportPath, today, family: options.modelVersion, directory, qualifying, settledNonPush, metrics, noteLine });
+  const warm = previousFamilyRows(files, options.modelVersion);
+  return fitGroups({ outDir: options.outDir, reportPath, today, family: options.modelVersion, directory, qualifying, warm, settledNonPush, metrics, noteLine });
 }
 
 function censusMarkdown(context: RunContext): string[] {
@@ -169,6 +174,9 @@ function censusMarkdown(context: RunContext): string[] {
   return [
     `Simulation family ${context.family}. ${settledNonPush.toLocaleString('en-US')} settled non-push live rows, ${qualifying.length.toLocaleString('en-US')} of them qualifying calibration rows from this family.`,
     '',
+    ...(context.warm.family
+      ? [`Previous family ${context.warm.family}: ${context.warm.rows.length.toLocaleString('en-US')} qualifying rows, fitted only while a group has fewer than ${MIN_GROUP_FIT_ROWS} of its own and never scored.`, '']
+      : []),
     context.noteLine,
     '',
     '## Census',
@@ -222,8 +230,11 @@ function scoresRow(label: string, metrics: PropCalibrationMetrics): string {
 }
 
 function fitGroups(context: RunContext): CalibrationRun {
-  const { qualifying, family, outDir } = context;
-  if (new Set(qualifying.map((row) => row.date)).size < 2) {
+  const { qualifying, family, outDir, warm } = context;
+  const warmRows = new Set(warm.rows);
+  const settledDays = new Set(qualifying.map((row) => row.date)).size;
+  if (!settledDays) return refuse(context, 'No settled tip date of this family yet: there is nothing to score a map on.');
+  if (settledDays < 2 && !warm.rows.length) {
     return refuse(context, 'Fewer than two settled tip dates: one day cannot be both the fit and the later check.');
   }
   const prepared: {
@@ -237,7 +248,7 @@ function fitGroups(context: RunContext): CalibrationRun {
     const rows = qualifying.filter((row) => row.group === group);
     let folds: WalkForwardFold[];
     try {
-      folds = walkForwardFolds(rows, MIN_GROUP_FIT_ROWS);
+      folds = walkForwardFolds(rows, MIN_GROUP_FIT_ROWS, warm.rows.filter((row) => row.group === group));
     } catch (error) {
       skipped.push(`- ${GROUP_LABEL[group]}: ${error instanceof Error ? error.message : String(error)}. Stays raw.`);
       continue;
@@ -284,7 +295,11 @@ function fitGroups(context: RunContext): CalibrationRun {
     const blended = calibrationMetrics(heldOut, (row) => blendWithMarket(forecast(row), row.noVig, weight));
     const noise = eceNoise(heldOut.map(forecast));
     const check = shippingCheck({ raw, calibrated: selected.metrics, blended, noise, validationRows: heldOut.length });
-    const notes = [...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
+    const borrowed = selected.fit.filter((row) => warmRows.has(row)).length;
+    const warmNote = borrowed && warm.family
+      ? [`Fitted on ${borrowed} ${warm.family} rows: ${family} has fewer than ${MIN_GROUP_FIT_ROWS} rows of its own before ${item.validatedThrough}. Scored only on ${family} games.`]
+      : [];
+    const notes = [...warmNote, ...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
     const artifact: PropCalibrationArtifact = {
       schema_version: 1,
       group: item.group,

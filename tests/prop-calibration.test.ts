@@ -23,6 +23,7 @@ import {
   groupOf,
   mapIsCurrent,
   meanBiasCorrection,
+  previousFamilyRows,
   previousHeldOutBest,
   recordHeldOutBest,
   rowsFromLedger,
@@ -747,4 +748,61 @@ test('the blend weight keeps its prior when the weights the page can use score a
   const wrongWay = (item: PropCalibrationRow) => (item.y ? 0.4975 : 0.5025);
   assert.equal(fitBlendWeight(rows, wrongWay, 0.25), 0.2);
   assert.equal(fitBlendWeight(rows, wrongWay), 0);
+});
+
+/** The synthetic ledger with days after `from` stamped by `next` and the rest by `prior`. */
+function familyLedger(days: number, perDay: number, seed: number, from: number, prior: string, next: string): LedgerFile[] {
+  return syntheticLedger(days, perDay, seed).map((file) => {
+    const family = Number(file.date.slice(-2)) >= from ? next : prior;
+    return { ...file, rows: file.rows.map((item) => ({ ...item, open: { ...item.open, v: family } })) };
+  });
+}
+
+test('a new family fits on the previous family until it has rows of its own, and is scored only on its own games', () => {
+  const files = familyLedger(6, 120, 41, 4, 'fam-1', 'fam-2');
+  const warm = previousFamilyRows(files, 'fam-2');
+  assert.equal(warm.family, 'fam-1');
+  assert.ok(warm.rows.length && warm.rows.every((item) => item.date < '2026-03-04'));
+  assert.deepEqual(previousFamilyRows(files, 'fam-3'), { family: null, rows: [] });
+  const own = rowsFromLedger(files, 'fam-2').filter((item) => item.group === 'points');
+  const borrowed = warm.rows.filter((item) => item.group === 'points');
+  // 120 rows a day. With 300 needed, every fold leans on fam-1: fam-2 has 0, 120, then 240 earlier rows of its own.
+  const folds = walkForwardFolds(own, 300, borrowed);
+  assert.deepEqual(folds.map((fold) => [fold.day, fold.fit.length]), [['2026-03-04', 360], ['2026-03-05', 480], ['2026-03-06', 600]]);
+  for (const fold of folds) {
+    assert.ok(fold.validation.length && fold.validation.every((item) => item.date === fold.day && own.includes(item)));
+    assert.ok(fold.fit.every((item) => item.date < fold.day));
+  }
+  // With 200 needed, fam-2's own 240 rows carry day 6 alone.
+  const leaner = walkForwardFolds(own, 200, borrowed);
+  assert.deepEqual(leaner.map((fold) => [fold.day, fold.fit.length]), [['2026-03-04', 360], ['2026-03-05', 480], ['2026-03-06', 240]]);
+  assert.ok(leaner[2].fit.every((item) => own.includes(item)));
+  // Rows of the previous family from the new family's own days are never fitted, and no warm rows means no first-day fold.
+  assert.equal(walkForwardFolds(own, 300, [...borrowed, ...own]).length, 3);
+  assert.deepEqual(walkForwardFolds(own, 300).map((fold) => fold.day), []);
+});
+
+test('the fit after a family change ships a map scored on the new family\'s first settled day', () => {
+  const files = familyLedger(6, 120, 41, 6, 'fam-1', 'fam-2');
+  const outDir = mkdtempSync(join(tmpdir(), 'prop-fit-'));
+  const result = executeCalibration(files, { outDir, modelVersion: 'fam-2', now: new Date('2026-03-07T18:00:00Z') });
+  assert.equal(result.action, 'written');
+  assert.equal(result.artifacts.length, 3);
+  for (const path of result.artifacts) {
+    const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
+    assert.equal(artifact.status, 'fitted', `${artifact.group}: ${artifact.reason}`);
+    assert.equal(artifact.model_version, 'fam-2');
+    assert.equal(artifact.validated_from, '2026-03-06');
+    assert.equal(artifact.validated_through, '2026-03-06');
+    assert.equal(artifact.fitted_through, '2026-03-05');
+    assert.equal(artifact.rows_fit, 600);
+    assert.equal(artifact.rows_validated, 120);
+    assert.match(artifact.notes?.[0] ?? '', /^Fitted on 600 fam-1 rows: fam-2 has fewer than 300 rows of its own before 2026-03-06\./);
+    assert.ok(artifact.metrics_validated.logLoss < artifact.metrics_raw!.logLoss);
+  }
+  assert.match(readFileSync(result.reportPath, 'utf8'), /Previous family fam-1: 1,800 qualifying rows/);
+  // Without the earlier family a single settled day is still refused.
+  const alone = executeCalibration(files.slice(-1), { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2' });
+  assert.equal(alone.action, 'refused');
+  assert.match(readFileSync(alone.reportPath, 'utf8'), /Fewer than two settled tip dates/);
 });
