@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-30T01:00:51Z",
+  "generated_at": "2026-11-30T01:30:55Z",
   "date": "2026-11-29",
   "timezone": "America/Chicago",
   "games": [
@@ -340,8 +340,8 @@
       "start_time": "2026-11-29T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "1",
         "name": "Atlanta Hawks",
@@ -373,8 +373,8 @@
       "start_time": "2026-11-29T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "7",
         "name": "Denver Nuggets",
@@ -464,17 +464,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-11-30T01:00:51Z",
-          "home_spread": -3.5,
-          "home_odds": -101,
-          "away_odds": -120
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910060",
@@ -512,10 +502,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-11-30T01:00:51Z",
+          "captured_at": "2026-11-30T01:30:55Z",
           "home_spread": 9.5,
-          "home_odds": -106,
-          "away_odds": -114
+          "home_odds": -108,
+          "away_odds": -111
         }
       ]
     }
