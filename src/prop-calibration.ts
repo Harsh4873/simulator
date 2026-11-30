@@ -209,7 +209,7 @@ function tipDate(iso: string, fallback: string): string {
 /**
  * One calibration row per settled live lean. The target is P(over | played, not pushed): a void has no stat,
  * and a push is neither side. Replay files are ignored. Line age is kept, including rows older than 30 minutes.
- * With a family, only snapshots that family made are kept: a map is never fitted on another model's probabilities.
+ * With a family, only snapshots that family made are kept: a map is scored only on its own model's probabilities.
  */
 export function rowsFromLedger(files: readonly LedgerFile[], family?: string | null): PropCalibrationRow[] {
   const rows: PropCalibrationRow[] = [];
@@ -244,6 +244,30 @@ export function rowsFromLedger(files: readonly LedgerFile[], family?: string | n
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.market.localeCompare(b.market));
   return rows;
+}
+
+/**
+ * The live rows of the family that ran just before `family`, from tip dates before that family's first settled row.
+ * A new family fits on them only while it is short of rows of its own (see `walkForwardFolds`) and is never scored on
+ * them, so its first maps can ship after one settled slate instead of several.
+ */
+export function previousFamilyRows(files: readonly LedgerFile[], family: string): { family: string | null; rows: PropCalibrationRow[] } {
+  const own = rowsFromLedger(files, family);
+  if (!own.length) return { family: null, rows: [] };
+  const first = own[0].date;
+  let previous: string | null = null;
+  let latest = '';
+  for (const file of files) {
+    if (file.source !== 'live') continue;
+    for (const row of file.rows) {
+      const name = snapshotFamily(row.last ?? row.open);
+      const date = tipDate(row.tip, file.date);
+      if (name === family || date >= first || date <= latest) continue;
+      latest = date;
+      previous = name;
+    }
+  }
+  return previous ? { family: previous, rows: rowsFromLedger(files, previous).filter((row) => row.date < first) } : { family: null, rows: [] };
 }
 
 export function splitChronological(
@@ -788,7 +812,7 @@ export function previousHeldOutBest(
 export interface WalkForwardFold {
   /** The settled tip date this fold scores. */
   day: string;
-  /** Every qualifying row that tipped before `day`. */
+  /** Every qualifying row of this family that tipped before `day`, led by the previous family's while those are too few. */
   fit: PropCalibrationRow[];
   validation: PropCalibrationRow[];
 }
@@ -800,15 +824,25 @@ export const MAX_WALK_FORWARD_FOLDS = 10;
  * Each settled day is scored by maps fitted on every earlier day, once those earlier days hold `minFitRows` rows.
  * No row is scored by a map that saw it, and a player-game never sits on both sides. Only the last
  * `MAX_WALK_FORWARD_FOLDS` days are kept.
+ *
+ * `warm` rows, from the family before this one, join a fold's fit block only while this family's own earlier rows are
+ * fewer than `minFitRows`, so a new family is scored from its first settled day. They are never scored, and a fold with
+ * enough rows of its own leaves them out.
  */
-export function walkForwardFolds(rows: readonly PropCalibrationRow[], minFitRows: number): WalkForwardFold[] {
+export function walkForwardFolds(rows: readonly PropCalibrationRow[], minFitRows: number, warm: readonly PropCalibrationRow[] = []): WalkForwardFold[] {
   const sorted = ordered(rows);
   const dates = [...new Set(sorted.map((row) => row.date))];
+  const base = dates.length ? ordered(warm.filter((row) => row.date < dates[0])) : [];
+  const baseKeys = new Set(base.map((row) => row.key));
   const folds: WalkForwardFold[] = [];
-  for (let index = 1; index < dates.length; index += 1) {
-    const { fit, validation } = splitChronological(sorted.filter((row) => row.date <= dates[index]), dates[index - 1]);
-    if (fit.length < minFitRows) continue;
-    folds.push({ day: dates[index], fit, validation });
+  for (let index = base.length ? 0 : 1; index < dates.length; index += 1) {
+    const { fit, validation } = index
+      ? splitChronological(sorted.filter((row) => row.date <= dates[index]), dates[index - 1])
+      : { fit: [], validation: sorted.filter((row) => row.date === dates[0]) };
+    const block = fit.length >= minFitRows ? fit : [...base, ...fit];
+    if (block.length < minFitRows) continue;
+    if (block !== fit && validation.some((row) => baseKeys.has(row.key))) throw new Error(`A player-game of ${dates[index]} is also in the previous family's rows`);
+    folds.push({ day: dates[index], fit: block, validation });
   }
   return folds.slice(-MAX_WALK_FORWARD_FOLDS);
 }
