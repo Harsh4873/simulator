@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T23:51:41Z",
+  "generated_at": "2026-11-30T00:31:42Z",
   "date": "2026-11-29",
   "timezone": "America/Chicago",
   "games": [
@@ -274,8 +274,8 @@
       "start_time": "2026-11-29T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "21",
         "name": "Phoenix Suns",
@@ -469,10 +469,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-11-29T23:51:41Z",
-          "home_spread": -2.5,
-          "home_odds": -120,
-          "away_odds": -101
+          "captured_at": "2026-11-30T00:31:42Z",
+          "home_spread": -3.5,
+          "home_odds": -101,
+          "away_odds": -120
         }
       ]
     },
@@ -512,7 +512,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-11-29T23:51:41Z",
+          "captured_at": "2026-11-30T00:31:42Z",
           "home_spread": 9.5,
           "home_odds": -112,
           "away_odds": -108
