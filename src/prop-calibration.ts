@@ -35,6 +35,47 @@ export interface PropCalibrationRow {
   noVig: number;
   lineAgeMinutes: number;
   lineMoved: boolean;
+  /** Rebuilt from an archived pre-tip card with this family's source, not logged live. */
+  replayed?: boolean;
+}
+
+/**
+ * Archived pre-tip cards from before a family's first live day, rebuilt with that family's source and compared with
+ * the lines the feed had posted when each card was built. Stored compactly, one array per row:
+ * [tip date, event:athlete, market, P(over), over 1 or 0, no-vig over, line age in minutes or null, line moved 1 or 0].
+ */
+export interface PropBackfillFile {
+  schema_version: 1;
+  model_version: string;
+  built_at: string;
+  draws: number;
+  games: number;
+  from: string;
+  through: string;
+  rows: [string, string, PropMarket, number, 0 | 1, number, number | null, 0 | 1][];
+}
+
+export function packBackfill(rows: readonly PropCalibrationRow[], meta: Omit<PropBackfillFile, 'schema_version' | 'rows' | 'from' | 'through'>): PropBackfillFile {
+  const sorted = ordered(rows);
+  return {
+    schema_version: 1,
+    ...meta,
+    from: sorted[0]?.date ?? '',
+    through: sorted.at(-1)?.date ?? '',
+    rows: sorted.map((row) => [row.date, row.key, row.market, row.p, row.y, Number(row.noVig.toFixed(4)), Number.isFinite(row.lineAgeMinutes) ? Math.round(row.lineAgeMinutes) : null, row.lineMoved ? 1 : 0]),
+  };
+}
+
+/** The backfill's rows for `family`, from tip dates before `before` (the family's first live day) when one is given. */
+export function backfillRows(file: PropBackfillFile | null | undefined, family: string, before?: string | null): PropCalibrationRow[] {
+  if (!file || file.schema_version !== 1 || file.model_version !== family || !Array.isArray(file.rows)) return [];
+  const rows: PropCalibrationRow[] = [];
+  for (const [date, key, market, p, y, noVig, age, moved] of file.rows) {
+    const group = groupOf(market);
+    if (!group || (before && date >= before) || !(p >= 0 && p <= 1) || !(noVig > 0 && noVig < 1)) continue;
+    rows.push({ date, key, group, market, p, y, noVig, lineAgeMinutes: age ?? Number.NaN, lineMoved: moved === 1, replayed: true });
+  }
+  return ordered(rows);
 }
 
 export interface PropCalibrationParams {
@@ -208,13 +249,14 @@ function tipDate(iso: string, fallback: string): string {
 
 /**
  * One calibration row per settled live lean. The target is P(over | played, not pushed): a void has no stat,
- * and a push is neither side. Replay files are ignored. Line age is kept, including rows older than 30 minutes.
- * With a family, only snapshots that family made are kept: a map is scored only on its own model's probabilities.
+ * and a push is neither side. Replay files are ignored unless `sources` names them. Line age is kept, including rows
+ * older than 30 minutes. With a family, only snapshots that family made are kept: a map is scored only on its own
+ * model's probabilities.
  */
-export function rowsFromLedger(files: readonly LedgerFile[], family?: string | null): PropCalibrationRow[] {
+export function rowsFromLedger(files: readonly LedgerFile[], family?: string | null, sources: readonly LedgerFile['source'][] = ['live']): PropCalibrationRow[] {
   const rows: PropCalibrationRow[] = [];
   for (const file of files) {
-    if (file.source !== 'live') continue;
+    if (!sources.includes(file.source)) continue;
     for (const row of file.rows) {
       if (!row.result || 'void' in row.result) continue;
       const snap = row.last ?? row.open;

@@ -1,8 +1,9 @@
-// Fits a prop-probability map per stat group from live ledger rows of the card's simulation family. Each run fits on
-// the older 70% of settled tip dates and scores the map on the newer 30%, which it never saw. A map ships only while
-// it beats the raw simulation on those later games; otherwise its group goes back to the raw simulation. Replay rows
-// are never fitted. A new family short of rows fits on the previous family's live rows until it has 300 of its own,
-// but it is scored, and ships or not, only on its own later games.
+// Fits a prop-probability map per stat group from settled rows of the card's simulation family: its live ledger rows,
+// and the archived pre-tip cards from before its first live day rebuilt with its source (data/prop-backfill). Every
+// settled tip date is scored by a map fitted only on earlier days, and the last ten scored days decide; a map ships
+// only while it beats the raw simulation on them, and, once the family has 100 live player-games among them, on those
+// live games alone. Replay days in the pick ledger are never fitted. A new family with no backfill fits on the previous
+// family's live rows until it has 300 of its own, but it is scored, and ships or not, only on its own later games.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +25,7 @@ import {
   eceNoise,
   expectedCalibrationError,
   fitBlendWeight,
+  backfillRows,
   previousHeldOutBest,
   previousFamilyRows,
   recordHeldOutBest,
@@ -32,6 +34,7 @@ import {
   selectWalkForward,
   shippingCheck,
   walkForwardFolds,
+  type PropBackfillFile,
   type PropCalibrationArtifact,
   type PropCalibrationGroup,
   type PropCalibrationMetrics,
@@ -144,7 +147,7 @@ function releaseNoteLine(files: readonly LedgerFile[]): string {
 
 export function executeCalibration(
   files: readonly LedgerFile[],
-  options: { outDir: string; directory?: readonly LedgerFile[]; modelVersion?: string | null; now?: Date },
+  options: { outDir: string; directory?: readonly LedgerFile[]; modelVersion?: string | null; now?: Date; backfill?: PropBackfillFile | null },
 ): CalibrationRun {
   refuseNonLive(files);
   const directory = options.directory ?? files;
@@ -159,9 +162,12 @@ export function executeCalibration(
     const context: RunContext = { outDir: options.outDir, reportPath, today, family: 'none', directory, qualifying, warm: { family: null, rows: [] }, settledNonPush, metrics, noteLine };
     return refuse(context, 'The rate card has no model_version, so a map cannot be keyed to a simulation family.');
   }
-  const qualifying = rowsFromLedger(files, options.modelVersion);
+  const live = rowsFromLedger(files, options.modelVersion);
+  // Rebuilt days stop where live logging of this family starts: a live day is scored on what the page showed.
+  const rebuilt = backfillRows(options.backfill, options.modelVersion, live[0]?.date ?? null);
+  const qualifying = [...rebuilt, ...live].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.market.localeCompare(b.market));
   const metrics = qualifying.length ? calibrationMetrics(qualifying, (row) => row.p) : null;
-  const warm = previousFamilyRows(files, options.modelVersion);
+  const warm = rebuilt.length ? { family: null, rows: [] } : previousFamilyRows(files, options.modelVersion);
   return fitGroups({ outDir: options.outDir, reportPath, today, family: options.modelVersion, directory, qualifying, warm, settledNonPush, metrics, noteLine });
 }
 
@@ -172,7 +178,10 @@ function censusMarkdown(context: RunContext): string[] {
   const age = median(qualifying.map((row) => row.lineAgeMinutes));
   const bins = qualifying.length ? reliabilityBins(qualifying, (row) => row.p) : [];
   return [
-    `Simulation family ${context.family}. ${settledNonPush.toLocaleString('en-US')} settled non-push live rows, ${qualifying.length.toLocaleString('en-US')} of them qualifying calibration rows from this family.`,
+    `Simulation family ${context.family}. ${settledNonPush.toLocaleString('en-US')} settled non-push live rows, ${qualifying.filter((row) => !row.replayed).length.toLocaleString('en-US')} of them qualifying calibration rows from this family.`,
+    ...(qualifying.some((row) => row.replayed)
+      ? ['', `Rebuilt with this family's source from archived pre-tip cards: ${qualifying.filter((row) => row.replayed).length.toLocaleString('en-US')} qualifying rows, ${qualifying.find((row) => row.replayed)!.date} through ${qualifying.filter((row) => row.replayed).at(-1)!.date}. The model changes were chosen on some of these games, so they are not fully out of sample.`]
+      : []),
     '',
     ...(context.warm.family
       ? [`Previous family ${context.warm.family}: ${context.warm.rows.length.toLocaleString('en-US')} qualifying rows, fitted only while a group has fewer than ${MIN_GROUP_FIT_ROWS} of its own and never scored.`, '']
@@ -295,11 +304,24 @@ function fitGroups(context: RunContext): CalibrationRun {
     const blended = calibrationMetrics(heldOut, (row) => blendWithMarket(forecast(row), row.noVig, weight));
     const noise = eceNoise(heldOut.map(forecast));
     const check = shippingCheck({ raw, calibrated: selected.metrics, blended, noise, validationRows: heldOut.length });
+    // Rebuilt days can flatter the raw simulation (its changes were chosen on them), so once enough of this family's
+    // live games are scored, the map also has to beat the raw simulation on those alone.
+    const liveHeldOut = heldOut.filter((row) => !row.replayed);
+    const liveGames = new Set(liveHeldOut.map((row) => row.key)).size;
+    const liveRaw = liveHeldOut.length ? calibrationMetrics(liveHeldOut, (row) => row.p) : null;
+    const liveCalibrated = liveHeldOut.length ? calibrationMetrics(liveHeldOut, forecast) : null;
+    const replayedHeldOut = heldOut.length - liveHeldOut.length;
+    if (replayedHeldOut && liveRaw && liveCalibrated && liveGames >= MIN_VALIDATION_CLUSTERS && !(liveCalibrated.logLoss < liveRaw.logLoss)) {
+      check.issues.push(`On this family's ${liveGames} live player-games the map does not beat the raw simulation's log loss.`);
+    }
+    const replayNote = replayedHeldOut
+      ? [`Scored on ${replayedHeldOut} rebuilt and ${liveHeldOut.length} live rows; ${liveGames} live player-games${liveGames < MIN_VALIDATION_CLUSTERS ? `, under the ${MIN_VALIDATION_CLUSTERS} needed to check them alone` : ''}.`]
+      : [];
     const borrowed = selected.fit.filter((row) => warmRows.has(row)).length;
     const warmNote = borrowed && warm.family
       ? [`Fitted on ${borrowed} ${warm.family} rows: ${family} has fewer than ${MIN_GROUP_FIT_ROWS} rows of its own before ${item.validatedThrough}. Scored only on ${family} games.`]
       : [];
-    const notes = [...warmNote, ...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
+    const notes = [...replayNote, ...warmNote, ...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
     const artifact: PropCalibrationArtifact = {
       schema_version: 1,
       group: item.group,
@@ -338,6 +360,7 @@ function fitGroups(context: RunContext): CalibrationRun {
         '|---|---:|---:|---:|---:|',
         scoresRow('Raw simulation', raw),
         scoresRow('Calibrated', item.selected.metrics),
+        ...(replayedHeldOut && liveRaw && liveCalibrated ? [scoresRow('Raw simulation, live rows only', liveRaw), scoresRow('Calibrated, live rows only', liveCalibrated)] : []),
         scoresRow(`Blended, w ${weight}`, blended),
         `| No-vig price | ${fmt(blended.logLossNovig)} | ${fmt(blended.brierNovig)} | | |`,
         '',
@@ -389,7 +412,14 @@ function main(): void {
   } catch {
     modelVersion = null;
   }
-  const result = executeCalibration(live, { outDir: join(root, 'data/prop-calibration'), directory, modelVersion });
+  const backfillPath = join(root, 'data/prop-backfill', `${modelVersion ?? 'none'}.json`);
+  let backfill: PropBackfillFile | null = null;
+  try {
+    backfill = modelVersion && existsSync(backfillPath) ? (JSON.parse(readFileSync(backfillPath, 'utf8')) as PropBackfillFile) : null;
+  } catch {
+    console.warn(`skip backfill: unreadable ${backfillPath}`);
+  }
+  const result = executeCalibration(live, { outDir: join(root, 'data/prop-calibration'), directory, modelVersion, backfill });
   const groups = result.artifacts.map((path) => {
     const artifact = readArtifact(path);
     return artifact ? `${artifact.group}:${artifact.method}:${artifact.status}` : path;

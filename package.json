@@ -17,6 +17,7 @@
     "daily": "node --experimental-strip-types scripts/build-daily.ts",
     "matchups": "node --experimental-strip-types scripts/build-matchups.ts",
     "calibrate-props": "node --experimental-strip-types scripts/fit-prop-calibration.ts",
+    "calibrate-props:backfill": "node --experimental-strip-types scripts/backfill-prop-calibration.ts",
     "picks:backfill": "node --experimental-strip-types scripts/backfill-picks.ts",
     "backtest": "node --experimental-strip-types scripts/backtest.ts",
     "sanity": "node --experimental-strip-types scripts/sanity.ts",
