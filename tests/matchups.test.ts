@@ -587,6 +587,10 @@ test('an old #board link opens Projections on Players, and the page does not fet
     const page = document.querySelector('#projections')?.textContent ?? '';
     assert.equal(page.includes('NO BET'), false);
     assert.equal(page.includes('Not a predicted score'), false);
+    // The board starts drawing one game in the background 180 ms after it opens. This worker never answers, so that is
+    // the only background draw; wait for it, so the counts below measure the clicks alone.
+    for (let i = 0; i < 40 && workers === 0; i += 1) await flush();
+    assert.equal(workers, 1);
     const drawn = workers;
     reads.length = 0;
     mode('defense')?.click();
