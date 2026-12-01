@@ -13755,7 +13755,7 @@
       "ftm": 81,
       "fta": 95,
       "pts": 440,
-      "reb": 85,
+      "reb": 86,
       "ast": 92
     },
     {
@@ -14187,7 +14187,7 @@
       "ftm": 107,
       "fta": 134,
       "pts": 442,
-      "reb": 120,
+      "reb": 119,
       "ast": 90
     },
     {
@@ -14299,7 +14299,7 @@
       "ftm": 3,
       "fta": 6,
       "pts": 11,
-      "reb": 18,
+      "reb": 19,
       "ast": 9
     },
     {
@@ -14955,7 +14955,7 @@
       "ftm": 27,
       "fta": 29,
       "pts": 237,
-      "reb": 61,
+      "reb": 60,
       "ast": 92
     },
     {
@@ -15099,7 +15099,7 @@
       "ftm": 35,
       "fta": 58,
       "pts": 197,
-      "reb": 146,
+      "reb": 145,
       "ast": 38
     },
     {
@@ -15189,7 +15189,7 @@
       "games": 20,
       "minutes": 300,
       "fgm": 31,
-      "fga": 74,
+      "fga": 73,
       "tpm": 12,
       "tpa": 45,
       "ftm": 11,
@@ -995202,7 +995202,7 @@
           "blk": 0,
           "tov": 4,
           "orb": 1,
-          "drb": 5,
+          "drb": 4,
           "fouls": 4,
           "starter": true,
           "athlete_id": "3064514",
@@ -995214,7 +995214,7 @@
           "tpa": 9,
           "ftm": 4,
           "fta": 6,
-          "reb": 6,
+          "reb": 5,
           "ast": 4,
           "pts": 20
         },
@@ -995307,7 +995307,7 @@
           "blk": 1,
           "tov": 2,
           "orb": 2,
-          "drb": 2,
+          "drb": 3,
           "fouls": 1,
           "starter": false,
           "athlete_id": "4702670",
@@ -995319,7 +995319,7 @@
           "tpa": 1,
           "ftm": 2,
           "fta": 2,
-          "reb": 4,
+          "reb": 5,
           "ast": 2,
           "pts": 2
         },
@@ -996184,7 +996184,7 @@
           "stl": 0,
           "blk": 0,
           "tov": 4,
-          "orb": 2,
+          "orb": 1,
           "drb": 3,
           "fouls": 3,
           "starter": true,
@@ -996197,7 +996197,7 @@
           "tpa": 0,
           "ftm": 2,
           "fta": 3,
-          "reb": 5,
+          "reb": 4,
           "ast": 2,
           "pts": 12
         },
@@ -996205,7 +996205,7 @@
           "stl": 1,
           "blk": 0,
           "tov": 2,
-          "orb": 1,
+          "orb": 0,
           "drb": 1,
           "fouls": 3,
           "starter": true,
@@ -996218,7 +996218,7 @@
           "tpa": 4,
           "ftm": 0,
           "fta": 0,
-          "reb": 2,
+          "reb": 1,
           "ast": 8,
           "pts": 12
         },
@@ -996402,7 +996402,7 @@
           "team_id": "2",
           "minutes": 30,
           "fgm": 2,
-          "fga": 4,
+          "fga": 3,
           "tpm": 1,
           "tpa": 2,
           "ftm": 1,
@@ -997149,7 +997149,7 @@
           "blk": 0,
           "tov": 5,
           "orb": 1,
-          "drb": 2,
+          "drb": 3,
           "fouls": 1,
           "starter": true,
           "athlete_id": "4395725",
@@ -997161,7 +997161,7 @@
           "tpa": 5,
           "ftm": 3,
           "fta": 3,
-          "reb": 3,
+          "reb": 4,
           "ast": 6,
           "pts": 19
         },
@@ -997536,8 +997536,13 @@
       "last_error": "Invalid played athlete row"
     },
     "401910058": {
-      "failures": 3,
-      "next_check": "2026-12-01T10:30:57.083Z",
+      "failures": 4,
+      "next_check": "2026-12-02T12:01:04.592Z",
+      "last_error": "Invalid played athlete row"
+    },
+    "401910067": {
+      "failures": 1,
+      "next_check": "2026-12-01T22:01:04.592Z",
       "last_error": "Invalid played athlete row"
     }
   }
