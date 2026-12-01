@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "group": "defense",
+  "method": "platt",
+  "model_version": "possessions-v10",
+  "input_hash": "e39a6564e1849f47cfd47213bbff99841a610bb422088a8212aee9ecac69e271",
+  "fitted_through": "2026-11-28",
+  "validated_through": "2026-11-29",
+  "validated_from": "2026-11-18",
+  "rows_fit": 622,
+  "rows_validated": 267,
+  "clusters_fit": 517,
+  "params": {
+    "method": "platt",
+    "platt": {
+      "a": -0.17788681857671942,
+      "b": 0.8355580368194198
+    },
+    "support": {
+      "lo": 0.1726,
+      "hi": 0.7664
+    }
+  },
+  "w": 0.2,
+  "metrics_fit": {
+    "n": 622,
+    "clusters": 517,
+    "eceWidth10": 0.0386479469764751,
+    "eceFreq10": 0.043139799031255574,
+    "mce": 0.18430229374001078,
+    "brier": 0.22596040620072375,
+    "brierNovig": 0.22539584635048263,
+    "logLoss": 0.6438114667225017,
+    "logLossNovig": 0.6428930599565891,
+    "slope": 1.2318468113069774,
+    "intercept": 0.06837478154759286,
+    "slopeLo": 0.8676856760045509,
+    "slopeHi": 1.6314314241230221,
+    "interceptLo": -0.124614240964661,
+    "interceptHi": 0.2722030450464515,
+    "reliability": 0.0021334533884489137,
+    "resolution": 0.019442179825542936
+  },
+  "metrics_validated": {
+    "n": 267,
+    "clusters": 219,
+    "eceWidth10": 0.029719406523498547,
+    "eceFreq10": 0.05969880274404424,
+    "mce": 0.06344454662218094,
+    "brier": 0.22769903057611496,
+    "brierNovig": 0.22546856422616668,
+    "logLoss": 0.6478717351905464,
+    "logLossNovig": 0.6432376490642443,
+    "slope": 0.938621587021551,
+    "intercept": -0.034143869681613655,
+    "slopeLo": 0.5200725677909888,
+    "slopeHi": 1.4119676455522787,
+    "interceptLo": -0.31411116108801773,
+    "interceptHi": 0.26091496062296027,
+    "reliability": 0.0012367237639440668,
+    "resolution": 0.01804675053002284
+  },
+  "status": "fitted",
+  "reason": null,
+  "metrics_raw": {
+    "n": 267,
+    "clusters": 219,
+    "eceWidth10": 0.07013220973782772,
+    "eceFreq10": 0.06273670411985018,
+    "mce": 0.2642999999999999,
+    "brier": 0.22839430902621724,
+    "brierNovig": 0.22546856422616668,
+    "logLoss": 0.6492907954743494,
+    "logLossNovig": 0.6432376490642443,
+    "slope": 0.9957665528378209,
+    "intercept": -0.17721321647134153,
+    "slopeLo": 0.5663550689345563,
+    "slopeHi": 1.475391061812867,
+    "interceptLo": -0.4290110873479417,
+    "interceptHi": 0.08538898073944362,
+    "reliability": 0.007634366984434651,
+    "resolution": 0.021792386174598447
+  },
+  "notes": [
+    "Scored on 239 rebuilt and 28 live rows; 27 live player-games, under the 100 needed to check them alone.",
+    "Held-out ECE is not under the 0.03 release bar.",
+    "Held-out rows 267 are below 500.",
+    "Mean-bias checks were not run. The ledger stores no projection, and the sims archive is not used."
+  ],
+  "drift": "green",
+  "w_open": 0,
+  "held_out_best": [
+    {
+      "validated_through": "2026-11-29",
+      "method": "platt"
+    }
+  ]
+}
