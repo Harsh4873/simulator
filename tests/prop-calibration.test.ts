@@ -23,6 +23,8 @@ import {
   groupOf,
   mapIsCurrent,
   meanBiasCorrection,
+  backfillRows,
+  packBackfill,
   previousFamilyRows,
   previousHeldOutBest,
   recordHeldOutBest,
@@ -805,4 +807,47 @@ test('the fit after a family change ships a map scored on the new family\'s firs
   const alone = executeCalibration(files.slice(-1), { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2' });
   assert.equal(alone.action, 'refused');
   assert.match(readFileSync(alone.reportPath, 'utf8'), /Fewer than two settled tip dates/);
+});
+
+test('rebuilt days are scored with the live ones, and a map that loses on 100 live player-games is withheld', () => {
+  const files = syntheticLedger(6, 120, 41, 'fam-2');
+  const replayed = files.slice(0, 5).map((file) => ({ ...file, source: 'replay' as const }));
+  const rows = rowsFromLedger(replayed, 'fam-2', ['replay']);
+  assert.equal(rowsFromLedger(replayed, 'fam-2').length, 0);
+  const backfill = packBackfill(rows, { model_version: 'fam-2', built_at: '2026-03-07T00:00:00Z', draws: 10000, games: 60 });
+  assert.deepEqual([backfill.from, backfill.through, backfill.rows.length], ['2026-03-01', '2026-03-05', 1800]);
+  const unpacked = backfillRows(JSON.parse(JSON.stringify(backfill)), 'fam-2');
+  assert.deepEqual(unpacked.map(({ replayed: flag, ...row }) => ({ ...row, noVig: Number(row.noVig.toFixed(4)) })), rows.map((row) => ({ ...row, noVig: Number(row.noVig.toFixed(4)), lineAgeMinutes: Math.round(row.lineAgeMinutes) })));
+  assert.ok(unpacked.every((row) => row.replayed));
+  assert.equal(backfillRows(backfill, 'fam-3').length, 0);
+  assert.ok(backfillRows(backfill, 'fam-2', '2026-03-03').every((row) => row.date < '2026-03-03'));
+  // A live day from the same overconfident model: the map ships, scored on rebuilt days 4 and 5 and the live day.
+  const result = executeCalibration(files.slice(5), { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2', backfill, now: new Date('2026-03-07T18:00:00Z') });
+  assert.equal(result.action, 'written');
+  assert.equal(result.artifacts.length, 3);
+  for (const path of result.artifacts) {
+    const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
+    assert.equal(artifact.status, 'fitted', `${artifact.group}: ${artifact.reason}`);
+    assert.deepEqual([artifact.validated_from, artifact.fitted_through, artifact.validated_through, artifact.rows_validated], ['2026-03-04', '2026-03-05', '2026-03-06', 360]);
+    assert.equal(artifact.notes?.[0], 'Scored on 240 rebuilt and 120 live rows; 120 live player-games.');
+  }
+  assert.match(readFileSync(result.reportPath, 'utf8'), /archived pre-tip cards: 1,800 qualifying rows, 2026-03-01 through 2026-03-05/);
+  // A live day whose raw chances are already right: the map still wins on the rebuilt days but loses on the live games.
+  const rng = mulberry32(9);
+  const [day] = syntheticLedger(1, 200, 47, 'fam-2');
+  const honest: LedgerFile = {
+    ...day,
+    date: '2026-03-06',
+    rows: day.rows.map((item) => {
+      const p = 0.15 + 0.7 * rng();
+      return { ...item, e: item.e.replace('2026-03-01', '2026-03-06'), tip: '2026-03-06T23:00:00Z', open: { ...item.open, p: Number(p.toFixed(4)) }, result: { actual: rng() < p ? 12 : 9, min: 30 } };
+    }),
+  };
+  const guarded = executeCalibration([honest], { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2', backfill, now: new Date('2026-03-07T18:00:00Z') });
+  assert.equal(guarded.artifacts.length, 3);
+  for (const path of guarded.artifacts) {
+    const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
+    assert.equal(artifact.status, 'rejected');
+    assert.match(artifact.reason ?? '', /On this family's 200 live player-games the map does not beat the raw simulation's log loss\./);
+  }
 });
