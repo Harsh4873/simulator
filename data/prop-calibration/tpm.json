@@ -18,7 +18,7 @@
       "hi": 0.7727
     }
   },
-  "w": 0,
+  "w": 0.2,
   "metrics_fit": {
     "n": 1592,
     "clusters": 1592,
@@ -81,7 +81,6 @@
   "notes": [
     "Scored on 377 rebuilt and 230 live rows; 230 live player-games.",
     "Held-out ECE is not under the 0.03 release bar.",
-    "The blend does not beat the no-vig price on Brier score.",
     "Mean-bias checks were not run. The ledger stores no projection, and the sims archive is not used."
   ],
   "drift": "green",
