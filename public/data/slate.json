@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T02:12:36Z",
+  "generated_at": "2026-12-02T02:33:13Z",
   "date": "2026-12-01",
   "timezone": "America/Chicago",
   "games": [
@@ -241,8 +241,8 @@
       "start_time": "2026-12-02T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "11",
         "name": "Indiana Pacers",
@@ -274,8 +274,8 @@
       "start_time": "2026-12-02T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "29",
         "name": "Memphis Grizzlies",
@@ -468,8 +468,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-02T02:12:36Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-02T02:33:13Z",
           "home_spread": -4.5,
           "home_odds": -108,
           "away_odds": -112
@@ -511,11 +511,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-02T02:12:36Z",
-          "home_spread": -2.5,
-          "home_odds": -110,
-          "away_odds": -110
+          "book": "Draft Kings",
+          "captured_at": "2026-12-02T02:33:13Z",
+          "home_spread": -3.5,
+          "home_odds": -114,
+          "away_odds": -106
         }
       ]
     }
