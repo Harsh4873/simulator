@@ -25,7 +25,7 @@ import type { RateCard, RateGame, Slate } from '../src/types.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
-const NFL_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+export const NFL_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 const FETCH_TIMEOUT_MS = 20000;
 
 export interface DailyInput {
@@ -132,7 +132,7 @@ export function pendingSpreadDates(days: Iterable<DailyLedgerDay>, now: Date, ca
   return [...dates].sort();
 }
 
-async function fetchFinals(dates: readonly string[], scoreboard = SCOREBOARD): Promise<Map<string, DailyFinal>> {
+export async function fetchFinals(dates: readonly string[], scoreboard = SCOREBOARD): Promise<Map<string, DailyFinal>> {
   const finals = new Map<string, DailyFinal>();
   for (const date of dates) {
     try {
@@ -211,7 +211,11 @@ async function main(): Promise<void> {
   const events = new Map((cache.events ?? []).map((event) => [event.event_id, event]));
   const ledgerDir = join(root, 'data/daily-ledger');
   const days = readDays(ledgerDir);
-  const finals = await fetchFinals(pendingSpreadDates(days.values(), now));
+  const nbaDates = new Set(pendingSpreadDates(days.values(), now));
+  for (const day of days.values()) {
+    if (day.picks.some(p => p.category === 'prop' && !p.result && Date.parse(p.tip) < now.getTime())) nbaDates.add(day.date);
+  }
+  const finals = await fetchFinals([...nbaDates]);
   // ESPN event ids are unique across sports, so the NFL finals share the map.
   for (const [id, final] of await fetchFinals(pendingSpreadDates(days.values(), now, 'nfl_spread'), NFL_SCOREBOARD)) finals.set(id, final);
   const today = chicagoDate(now);

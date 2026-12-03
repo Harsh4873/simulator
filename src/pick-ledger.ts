@@ -152,13 +152,16 @@ export function boxValue(box: ParsedPlayerGame, market: PropMarket): number | nu
   return null;
 }
 
+/** A final box can reconcile for the game while an individual athlete's participation is unresolved. */
+export type GradingEvent = CompletedEvent & { unknownMinutes?: ReadonlySet<string> };
+
 /** Grades rows whose game has a validated final box score. A player who did not play voids the line. */
-export function settle(file: LedgerFile, events: ReadonlyMap<string, CompletedEvent>): number {
+export function settle(file: LedgerFile, events: ReadonlyMap<string, GradingEvent>): number {
   let settled = 0;
   for (const row of file.rows) {
     if (row.result) continue;
     const event = events.get(row.e);
-    if (!event) continue;
+    if (!event || event.unknownMinutes?.has(row.a)) continue;
     const box = event.players.find((player) => player.athlete_id === row.a);
     if (!box || !(box.minutes > 0)) {
       row.result = { void: 'dnp' };

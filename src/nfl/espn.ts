@@ -197,10 +197,12 @@ export interface NflRosterPlayer {
   id: string;
   name: string;
   position: string;
+  injury?: { status: string; reported: number };
 }
 
 /** Offensive players on a team's active roster. Injured reserve, suspensions and the practice squad are left out. */
-export function parseRoster(payload: unknown): NflRosterPlayer[] {
+export function parseRoster(payload: unknown, expectedTeamId?: string): NflRosterPlayer[] {
+  if (expectedTeamId && String(record(record(payload)?.team)?.id) !== expectedTeamId) throw new Error('Wrong NFL roster team');
   const groups = record(payload)?.athletes;
   if (!Array.isArray(groups)) throw new Error('Invalid NFL roster');
   const players: NflRosterPlayer[] = [];
@@ -213,18 +215,25 @@ export function parseRoster(payload: unknown): NflRosterPlayer[] {
       const name = typeof athlete?.displayName === 'string' ? athlete.displayName.trim() : '';
       const position = record(athlete?.position)?.abbreviation;
       if (!id || !name || typeof position !== 'string') continue;
-      players.push({ id, name, position });
+      const player: NflRosterPlayer = { id, name, position };
+      for (const source of Array.isArray(athlete?.injuries) ? athlete.injuries : []) {
+        const row = record(source);
+        const reported = Date.parse(String(row?.date ?? ''));
+        const status = typeof row?.status === 'string' ? row.status.trim() : '';
+        if (status && Number.isFinite(reported) && (!player.injury || reported > player.injury.reported)) player.injury = { status, reported };
+      }
+      players.push(player);
     }
   }
   return players;
 }
 
 /** Injury-report status by athlete id from a game summary: Out, Doubtful, Questionable and the like. */
-export function parseInjuries(payload: unknown): Map<string, string> {
+export function parseInjuries(payload: unknown, roster: readonly NflRosterPlayer[] = [], window?: { since: number; asOf: number }): Map<string, string> {
   const statuses = new Map<string, string>();
+  const sourceDates = new Map<string, number>();
   const teams = record(payload)?.injuries;
-  if (!Array.isArray(teams)) return statuses;
-  for (const item of teams) {
+  for (const item of Array.isArray(teams) ? teams : []) {
     const list = record(item)?.injuries;
     if (!Array.isArray(list)) continue;
     for (const entry of list) {
@@ -232,8 +241,18 @@ export function parseInjuries(payload: unknown): Map<string, string> {
       const athlete = record(row?.athlete);
       const id = typeof athlete?.id === 'string' || typeof athlete?.id === 'number' ? String(athlete.id) : null;
       const status = typeof row?.status === 'string' ? row.status.trim() : '';
-      if (id && status) statuses.set(id, status);
+      if (id && status) {
+        statuses.set(id, status);
+        sourceDates.set(id, Date.parse(String(row?.date ?? '')));
+      }
     }
+  }
+  // Event summaries list only a few reports per team. A dated note on the active team roster
+  // can fill a missing designation, or supersede an older event note for the same player.
+  if (window) for (const player of roster) {
+    const note = player.injury;
+    if (!note || note.reported <= window.since || note.reported > window.asOf) continue;
+    if (!statuses.has(player.id) || note.reported > sourceDates.get(player.id)!) statuses.set(player.id, note.status);
   }
   return statuses;
 }
