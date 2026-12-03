@@ -41,6 +41,10 @@ jobs:
         run: node --experimental-strip-types scripts/refresh-window.ts
       - name: Install dependencies
         run: npm ci
+      - name: Grade posted picks from final box scores
+        id: grade
+        continue-on-error: true
+        run: node --experimental-strip-types scripts/grade-posted.ts
       - name: Build the rate card
         env:
           PRETIP_WINDOW: ${{ steps.window.outputs.run }}
@@ -140,3 +144,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node --experimental-strip-types scripts/schedule-refresh.ts
+      - name: Report grading failure
+        if: always() && steps.grade.outcome == 'failure'
+        run: |
+          echo "::error::Could not finish grading posted picks from final box scores"
+          exit 1

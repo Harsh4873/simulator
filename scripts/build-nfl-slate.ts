@@ -15,6 +15,7 @@ import {
   parseEspnScoreboard,
   parseInjuries,
   parseRoster,
+  type NflRosterPlayer,
   type EspnGame,
 } from '../src/nfl/espn.ts';
 import { nflSeed, planGame, playedRoster, publishCalibration, publishPlan, simulateGame, walkForward, type Band, type GameProjection, type RosterEntry, type WalkForwardResult } from '../src/nfl/projection.ts';
@@ -225,12 +226,12 @@ function publishedValidation(walk: WalkForwardResult): FeedValidation {
 }
 
 /** Offensive roster with this game's injury-report status. A roster that fails leaves the team on its usage alone. */
-async function rosterFor(teamId: string | null, injuries: ReadonlyMap<string, string>, cache: Map<string, Promise<RosterEntry[] | null>>): Promise<RosterEntry[] | null> {
+async function rosterFor(teamId: string | null, summary: unknown, cache: Map<string, Promise<NflRosterPlayer[] | null>>, window?: { since: number; asOf: number }): Promise<RosterEntry[] | null> {
   if (!teamId) return null;
   let pending = cache.get(teamId);
   if (!pending) {
     pending = getJson(`${ROSTER}/${teamId}/roster`)
-      .then((payload) => parseRoster(payload).map((player) => ({ id: player.id, name: player.name, position: player.position, status: null })))
+      .then((payload) => parseRoster(payload, teamId))
       .catch((error: unknown) => {
         console.error(`NFL roster ${teamId} was not loaded: ${error instanceof Error ? error.message : 'unknown error'}`);
         return null;
@@ -238,7 +239,9 @@ async function rosterFor(teamId: string | null, injuries: ReadonlyMap<string, st
     cache.set(teamId, pending);
   }
   const roster = await pending;
-  return roster ? roster.map((player) => ({ ...player, status: injuries.get(player.id) ?? null })) : null;
+  if (!roster) return null;
+  const statuses = parseInjuries(summary, roster, window);
+  return roster.map(({ id, name, position }) => ({ id, name, position, status: statuses.get(id) ?? null }));
 }
 
 export async function buildNflSlate(now = new Date()): Promise<void> {
@@ -321,18 +324,28 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
     return toCard(game, { kind: 'game', away_win: 1 - homeWin, home_win: homeWin, summary: `${game.away.abbreviation} ${percent(1 - homeWin)} · ${game.home.abbreviation} ${percent(homeWin)}` }, note);
   };
 
-  const rosters = new Map<string, Promise<RosterEntry[] | null>>();
+  const rosters = new Map<string, Promise<NflRosterPlayer[] | null>>();
+  const scheduled = [...slateGames, ...upcoming].filter((g) => g.status === 'scheduled' && Date.parse(g.start_time) > now.getTime());
+  function rosterWindow(game: EspnGame, team: string) {
+    const games = scheduled.filter((g) => g.home.abbreviation === team || g.away.abbreviation === team);
+    if (!games.length || game.id !== games.sort((a, b) => a.start_time.localeCompare(b.start_time))[0]!.id) return undefined;
+    const recent = history.filter((g) => g.home === team || g.away === team).map((g) => Date.parse(g.start_time));
+    return recent.length ? { since: Math.max(...recent), asOf: now.getTime() } : undefined;
+  }
   const byId = new Map(boxGames.map((game) => [game.id, game]));
   const simCard = async (game: EspnGame): Promise<FeedGame> => {
     if (!useSim || !walk) return eloCard(game);
     try {
-      let injuries = new Map<string, string>();
+      let summary: unknown;
       try {
-        injuries = parseInjuries(await getJson(`${SUMMARY}?event=${game.id}`));
+        summary = await getJson(`${SUMMARY}?event=${game.id}`);
       } catch (error) {
         console.error(`NFL injury report ${game.id} was not loaded: ${error instanceof Error ? error.message : 'unknown error'}`);
       }
-      let [home, away] = await Promise.all([rosterFor(game.home_id, injuries, rosters), rosterFor(game.away_id, injuries, rosters)]);
+      let [home, away] = await Promise.all([
+        rosterFor(game.home_id, summary, rosters, rosterWindow(game, game.home.abbreviation)),
+        rosterFor(game.away_id, summary, rosters, rosterWindow(game, game.away.abbreviation)),
+      ]);
       const played = game.status === 'final' ? byId.get(game.id) : undefined;
       if (played) {
         // A final game is projected from who took part: today's roster can be missing someone hurt in it.

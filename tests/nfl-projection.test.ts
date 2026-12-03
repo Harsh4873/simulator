@@ -60,6 +60,24 @@ function summary(state: 'post' | 'pre') {
   };
 }
 
+test('the active roster supplements the short game injury list only with current, newer notes', () => {
+  const roster = parseRoster({ team: { id: '5' }, athletes: [{ position: 'offense', items: [
+    ['1', 'Doubtful', '2026-12-02T15:00Z'], ['2', 'Questionable', '2026-12-02T15:00Z'],
+    ['3', 'Out', '2026-11-20T15:00Z'], ['4', 'Out', '2026-12-07T15:00Z'],
+    ['5', 'Active', '2026-12-03T15:00Z'], ['6', 'Out', '2026-12-03T15:00Z'],
+  ].map(([id, status, date]) => ({ id, displayName: id, position: { abbreviation: 'WR' }, injuries: [{ date, status }] })) }] }, '5');
+  const report = { injuries: [{ injuries: [
+    { athlete: { id: '2' }, date: '2026-12-03T15:00Z', status: 'Out' },
+    { athlete: { id: '5' }, date: '2026-12-02T15:00Z', status: 'Questionable' },
+    { athlete: { id: '6' }, status: 'Questionable' },
+  ] }] };
+  const window = { since: Date.parse('2026-11-30T18:00Z'), asOf: Date.parse('2026-12-03T18:00Z') };
+  assert.deepEqual(Object.fromEntries(parseInjuries(report, roster, window)), { 1: 'Doubtful', 2: 'Out', 5: 'Active', 6: 'Questionable' });
+  assert.equal(parseInjuries(null, roster, window).get('1'), 'Doubtful');
+  assert.equal(parseInjuries(report, roster).has('1'), false);
+  assert.throws(() => parseRoster({ team: { id: '6' }, athletes: [] }, '5'), /team/);
+});
+
 test('a final summary becomes a box score read by key name, and a game still to play is not one', () => {
   const game = parseNflSummary(summary('post'))!;
   assert.ok(game);

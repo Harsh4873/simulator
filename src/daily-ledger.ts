@@ -9,8 +9,8 @@ import {
   compareOffers, isDailyOffer, nflUpcomingToday, propNote, spreadNote, upcomingToday, type DailyOffer, type DailyPicks, type DailySettle,
 } from './daily-price.ts';
 import type { FeedGame } from './feed.ts';
-import type { CompletedEvent, ParsedPlayerGame } from './parse-summary.ts';
-import { boxValue } from './pick-ledger.ts';
+import type { ParsedPlayerGame } from './parse-summary.ts';
+import { boxValue, type GradingEvent } from './pick-ledger.ts';
 import { profitPerStake } from './props.ts';
 import type { Slate } from './types.ts';
 
@@ -171,7 +171,7 @@ function graded(diff: number, actual: number, odds: number, at: string): DailyRe
 }
 
 /** A pick's result once its game is final, or null while it is not. */
-export function settleDailyPick(pick: PostedDailyPick, finals: ReadonlyMap<string, DailyFinal>, events: ReadonlyMap<string, CompletedEvent>, now: Date): DailyResult | null {
+export function settleDailyPick(pick: PostedDailyPick, finals: ReadonlyMap<string, DailyFinal>, events: ReadonlyMap<string, GradingEvent>, now: Date): DailyResult | null {
   const at = stamp(now);
   const unplayed = (): DailyResult | null =>
     shiftChicagoDate(pick.date, UNPLAYED_VOID_DAYS) < chicagoDate(now) ? { outcome: 'void', reason: 'no result', units: 0, settled_at: at } : null;
@@ -184,7 +184,9 @@ export function settleDailyPick(pick: PostedDailyPick, finals: ReadonlyMap<strin
     const cover = margin + settle.home_spread;
     return graded(settle.side === 'home' ? cover : -cover, margin, pick.odds, at);
   }
-  if (!event) return unplayed();
+  // A team score can be final before the player box is available.
+  if (!event) return finals.has(pick.eventId) ? null : unplayed();
+  if (event.unknownMinutes?.has(settle.athlete_id)) return null;
   const box = event.players.find((player) => player.athlete_id === settle.athlete_id);
   if (!box || !(box.minutes > 0)) return { outcome: 'void', reason: 'dnp', units: 0, settled_at: at };
   const actual = settle.market === 'dd' || settle.market === 'td' ? milestone(box, settle.market) : boxValue(box, settle.market);
@@ -193,7 +195,7 @@ export function settleDailyPick(pick: PostedDailyPick, finals: ReadonlyMap<strin
 }
 
 /** Grades every posted pick that has no result yet. Returns how many it graded. */
-export function settleDailyPicks(days: Iterable<DailyLedgerDay>, finals: ReadonlyMap<string, DailyFinal>, events: ReadonlyMap<string, CompletedEvent>, now: Date): number {
+export function settleDailyPicks(days: Iterable<DailyLedgerDay>, finals: ReadonlyMap<string, DailyFinal>, events: ReadonlyMap<string, GradingEvent>, now: Date): number {
   let settled = 0;
   for (const day of days) {
     for (const pick of day.picks) {
