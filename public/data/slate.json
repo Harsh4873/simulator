@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T15:44:01Z",
+  "generated_at": "2026-12-04T17:54:17Z",
   "date": "2026-12-04",
   "timezone": "America/Chicago",
   "games": [
@@ -138,11 +138,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-04T15:44:01Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-04T17:54:17Z",
           "home_spread": 1.5,
-          "home_odds": -110,
-          "away_odds": -110
+          "home_odds": -115,
+          "away_odds": -105
         }
       ]
     },
@@ -181,11 +181,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-04T15:44:01Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-04T17:54:17Z",
           "home_spread": 8.5,
-          "home_odds": -112,
-          "away_odds": -108
+          "home_odds": -108,
+          "away_odds": -112
         }
       ]
     }
