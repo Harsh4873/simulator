@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T02:31:17Z",
+  "generated_at": "2026-12-04T04:44:12Z",
   "date": "2026-12-03",
   "timezone": "America/Chicago",
   "games": [
@@ -373,8 +373,8 @@
       "start_time": "2026-12-04T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "27",
         "name": "Washington Wizards",
@@ -406,8 +406,8 @@
       "start_time": "2026-12-04T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "5",
         "name": "Cleveland Cavaliers",
@@ -439,7 +439,7 @@
       "start_time": "2026-12-04T03:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "26",
@@ -464,17 +464,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-04T02:31:17Z",
-          "home_spread": -10.5,
-          "home_odds": -112,
-          "away_odds": -108
-        }
-      ]
+      "spread_caption": null
     }
   ]
 }
