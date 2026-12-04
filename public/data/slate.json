@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T01:10:32Z",
+  "generated_at": "2026-12-04T01:22:33Z",
   "date": "2026-12-03",
   "timezone": "America/Chicago",
   "games": [
@@ -406,7 +406,7 @@
       "start_time": "2026-12-04T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "5",
@@ -469,7 +469,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-12-04T01:10:32Z",
+          "captured_at": "2026-12-04T01:22:33Z",
           "home_spread": -10.5,
           "home_odds": -112,
           "away_odds": -108
