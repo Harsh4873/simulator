@@ -312,10 +312,6 @@ function whole(value: number): string {
   return String(Math.max(0, Math.round(value)));
 }
 
-function rangeText(band: CbbBand): string {
-  return `${whole(band.p10)}–${whole(band.p90)}`;
-}
-
 function logoMarkup(side: CbbSlateSide): string {
   const url = side.logo_url;
   const mono = `<span class="mono"${url ? ' hidden' : ''}>${escapeHtml(side.abbreviation)}</span>`;
@@ -352,7 +348,7 @@ function playerRow(player: CbbPlayerCard): string {
   const cells = CBB_PLAYER_STATS.map((stat) => {
     const band = player.stats[stat];
     const did = player.actual && typeof player.actual[stat] === 'number' ? `<span class="cbb-actual" data-actual>${whole(player.actual[stat]!)}</span>` : '';
-    return `<td aria-label="${escapeHtml(`${STAT_NAME[stat]} ${whole(band.p50)}, 8 in 10 between ${rangeText(band)}`)}"><span class="cbb-mid">${whole(band.p50)}</span><span class="cbb-range">${rangeText(band)}</span>${did}</td>`;
+    return `<td aria-label="${escapeHtml(`${STAT_NAME[stat]} ${whole(band.p50)}`)}"><span class="cbb-mid">${whole(band.p50)}</span>${did}</td>`;
   }).join('');
   const sits = player.play < 0.8 ? `<span class="cbb-play">plays in ${Math.round(player.play * 100)}%</span>` : '';
   const sat = player.actual === null ? '<span class="cbb-play">did not play</span>' : '';
@@ -370,8 +366,8 @@ function playersTable(card: CbbCard, sim: CbbGameSim): string {
     .join('');
   if (!body) return '';
   const head = CBB_PLAYER_STATS.map((stat) => `<th scope="col">${STAT_LABEL[stat]}</th>`).join('');
-  const final = card.status === 'final' ? ' The third number is what he recorded.' : '';
-  return `<details class="nfl-players cbb-players"><summary>Player projections</summary><p class="note">Big number is the median of the draws he plays in; below it, 8 in 10 draws fall in that range.${final}</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Player</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
+  const final = card.status === 'final' ? ' The number beneath is what he recorded.' : '';
+  return `<details class="nfl-players cbb-players"><summary>Player projections</summary><p class="note">Median of the draws he plays in.${final}</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Player</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
 }
 
 function simMarkup(card: CbbCard, sim: CbbGameSim): string {
@@ -384,7 +380,7 @@ function simMarkup(card: CbbCard, sim: CbbGameSim): string {
     <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${whole(sim.away_points.mean)} <span class="feed-proj-dash">–</span> ${whole(sim.home_points.mean)} ${home}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(card, sim))}</span><span>${home} ${percent(sim.home_win)}</span></p>
-    <p class="feed-proj-range">Margin ${Math.round(sim.margin.p10)} to ${Math.round(sim.margin.p90)} for ${home} · ${whole(sim.combined.p10)} to ${whole(sim.combined.p90)} points, 8 in 10 games</p>
+    <p class="feed-proj-range">Total ${sim.combined.mean.toFixed(1)} points</p>
     ${playersTable(card, sim)}
   </div>`;
 }

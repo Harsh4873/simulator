@@ -206,18 +206,7 @@ function expectedCell(player: SimulatedPlayer, key: ColumnKey): string {
     : expectedValue(player, key);
   if (value === null) return `<td ${colAttrs(key)}>—</td>`;
   const shown = value.toFixed(1);
-  if (source && (key === 'min' || key === 'pts')) {
-    const low = key === 'min' ? source.minP10 : source.ptsP10;
-    const high = key === 'min' ? source.minP90 : source.ptsP90;
-    return `<td ${colAttrs(key)}><span class="stat">${shown}</span><span class="pct">${low}–${high}</span></td>`;
-  }
-  if (source && (key === 'reb' || key === 'ast')) {
-    const low = key === 'reb' ? source.rebP10 : source.astP10;
-    const high = key === 'reb' ? source.rebP90 : source.astP90;
-    return `<td ${colAttrs(key)}><span class="stat">${shown}</span><span class="pct">${low}–${high}</span></td>`;
-  }
-  const band=all?.bands?.[key];
-  return `<td ${colAttrs(key)}>${shown}${band?`<span class="pct">${band.p10}–${band.p90}</span>`:''}</td>`;
+  return `<td ${colAttrs(key)}><span class="stat">${shown}</span></td>`;
 }
 
 function playerRow(player: SimulatedPlayer, expected: boolean): string {
@@ -420,7 +409,7 @@ function keyTiles(game: SlateGame, score: Simulation): string {
   return `<div class="tiles" aria-label="Key numbers">
     ${tile('Win chance', `${escapeHtml(teamAbbr(favorite))} ${(share * 100).toFixed(0)}%`, 'share of 10,000 games')}
     ${tile('Projected margin', `${escapeHtml(teamAbbr(leader))} by ${Math.abs(margin).toFixed(1)}`, `median home margin ${signed(forecast.marginMedian)}`)}
-    ${tile('Projected total', expectedTotal.toFixed(1), totals ? `80% between ${totals.p10.toFixed(0)} and ${totals.p90.toFixed(0)}` : 'mean of 10,000 games')}
+    ${tile('Projected total', expectedTotal.toFixed(1), 'mean of 10,000 games')}
     ${top ? tile('Top scorer', `${top.expectation!.ptsMean.toFixed(1)}`, escapeHtml(top.name)) : ''}
   </div>`;
 }

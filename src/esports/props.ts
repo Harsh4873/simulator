@@ -476,8 +476,8 @@ function projectionCell(prop: EsportsProp | undefined, perMap: boolean, label: s
   const comparable = projection.scope !== 'maps12';
   const result = played === null || !comparable ? '' : played > projection.p50 ? 'over' : played < projection.p50 ? 'under' : 'push';
   const did = played === null ? '' : `<span class="pct" data-actual${result ? ` data-result="${result}"` : ''}>Played ${escapeHtml(actualText(played))}</span>`;
-  const pair = projection.maps12 ? `<span class="pct" data-maps12>Maps 1–2 ${Math.round(projection.maps12.p50)} · ${Math.round(projection.maps12.p10)}–${Math.round(projection.maps12.p90)}</span>` : '';
-  return `<td${named} data-projection title="${escapeHtml(average)}"><span class="stat">${Math.round(projection.p50)}</span><span class="pct">${Math.round(projection.p10)}–${Math.round(projection.p90)}</span>${pair}${did}</td>`;
+  const pair = projection.maps12 ? `<span class="pct" data-maps12>Maps 1–2 ${Math.round(projection.maps12.p50)}</span>` : '';
+  return `<td${named} data-projection title="${escapeHtml(average)}"><span class="stat">${Math.round(projection.p50)}</span>${pair}${did}</td>`;
 }
 
 /** Upcoming, live or final. Files from before the status field show nothing extra. */

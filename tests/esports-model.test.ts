@@ -215,7 +215,7 @@ test('CS2 reads a map at a time with maps 1-2 beside it, and a result reads agai
   assert.equal(parsed.titles[0]?.matches[0]?.best_of, 3);
   const html = renderEsports(parsed, now);
   assert.match(html, /<span class="th-sub">a map<\/span>/);
-  assert.match(html, /data-maps12>Maps 1–2 31 · 22–40</);
+  assert.match(html, /data-maps12>Maps 1–2 31</);
   assert.match(html, /data-actual data-result="over">Played 18\.5</);
   // An older file's maps 1-2 number does not read against a map's average.
   assert.match(html, /<span class="pct" data-actual>Played 9\.5</);
