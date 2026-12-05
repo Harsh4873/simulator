@@ -25,6 +25,23 @@ jobs:
           jq -c '[.games[], .later[]] | .[] | [.status, .away.abbreviation, .away.score, .home.abbreviation, .home.score, .neutral_site, (.sim.home_win // null), (.sim.away_points.mean // null), (.sim.home_points.mean // null), (.sim.players|length? // 0)]' public/data/cbb.json | head -80
           jq -c '[.games[] | select(.status=="final" and .sim != null)][0:3][] | {g: (.away.abbreviation + " @ " + .home.abbreviation), players: [.sim.players[] | {name, side, play, pts: .stats.pts, min: .stats.min, reb: .stats.reb, actual}]}' public/data/cbb.json
           jq -c '[.later[] | select(.sim != null)][0:2][] | {g: (.away.abbreviation + " @ " + .home.abbreviation), players: [.sim.players[] | {name, side, play, pts: .stats.pts, min: .stats.min}]}' public/data/cbb.json
+      - name: Diagnose a few teams
+        run: |
+          cat > diag.mjs <<'JS'
+          import { readFileSync } from 'node:fs';
+          const c = JSON.parse(readFileSync('data/cbb-cache.json', 'utf8'));
+          const p = JSON.parse(readFileSync('data/cbb-prior.json', 'utf8'));
+          const name = (id) => `${c.teams[id]?.abbr ?? id}(${c.teams[id]?.conf ?? '-'})`;
+          for (const abbr of ['ILL', 'HOU', 'DUKE']) {
+            const id = Object.keys(c.teams).find((t) => c.teams[t].abbr === abbr);
+            const rows = c.results.filter((r) => r[2] === id || r[3] === id).map((r) => `${r[1].slice(5, 10)} ${name(r[3])} ${r[5]} @ ${name(r[2])} ${r[4]}${r[6] ? ' N' : ''}`);
+            console.log(abbr, id, 'prior off', p.off[id], 'def', p.def[id], '\n  ' + rows.join('\n  '));
+          }
+          const confless = Object.entries(c.teams).filter(([, t]) => !t.conf).map(([id, t]) => t.abbr);
+          console.log('teams without a conference id', confless.length, confless.slice(0, 40).join(' '));
+          console.log('prior teams', Object.keys(p.off).length, 'top', Object.keys(p.off).map((id) => [c.teams[id]?.abbr ?? id, +(p.off[id] - p.def[id]).toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 15).join(' '));
+          JS
+          node diag.mjs
       - name: Second run reads only what is new
         run: node --experimental-strip-types scripts/build-cbb-slate.ts
       - name: Verify

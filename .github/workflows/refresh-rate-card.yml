@@ -126,6 +126,10 @@ jobs:
           if [ -f data/cbb-cache.json ]; then
             git add -- data/cbb-cache.json
           fi
+          # Last season's final college basketball ratings, read once a season.
+          if [ -f data/cbb-prior.json ]; then
+            git add -- data/cbb-prior.json
+          fi
           if ! git diff --cached --quiet; then
             git commit -m 'chore(data): refresh validated simulator generation'
             AUTHOR=$(git show -s --format='%an' HEAD)

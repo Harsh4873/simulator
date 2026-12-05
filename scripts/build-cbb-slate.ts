@@ -19,6 +19,7 @@ import {
   type GameProjection,
   type OutsideTest,
   type PlayerStat,
+  type PriorRatings,
   type TeamRatings,
   type WalkForwardResult,
 } from '../src/cbb/model.ts';
@@ -27,6 +28,7 @@ import { parseCbbSlate, type CbbBand, type CbbCard, type CbbGameSim, type CbbPla
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball';
 const OUT = 'public/data/cbb.json';
 const CACHE = 'data/cbb-cache.json';
+const PRIOR = 'data/cbb-prior.json';
 export const CBB_MODEL_NAME = 'cbb-sim-v1';
 const SIM_DRAWS = 10_000;
 const CHECK_DRAWS = 400;
@@ -152,6 +154,51 @@ function recordOf(results: readonly CbbResult[], team: string): string | null {
   return wins + losses ? `${wins}-${losses}` : null;
 }
 
+/**
+ * Last season's final ratings, the starting point for this season's. Read once a season from the previous season's
+ * scoreboards and kept off the site.
+ */
+async function priorRatings(season: number): Promise<PriorRatings | null> {
+  const previous = season - 1;
+  if (existsSync(PRIOR)) {
+    try {
+      const saved = JSON.parse(readFileSync(PRIOR, 'utf8')) as PriorRatings & { schema_version?: number };
+      if (saved.schema_version === 1 && saved.season === previous && saved.off && saved.def) return { season: saved.season, off: saved.off, def: saved.def };
+    } catch {
+      // Rebuilt below.
+    }
+  }
+  const scratch: CbbCache = { schema_version: 1, season: previous, days: [], teams: {}, results: [], games: [] };
+  const days: string[] = [];
+  for (let day = `${previous - 1}-11-01`; day <= `${previous}-04-10`; day = shiftChicagoDate(day, 1)) days.push(day);
+  let read = 0;
+  await eachLimited(days, async (day) => {
+    try {
+      absorb(scratch, parseCbbScoreboard(await getJson(scoreboardUrl(day))), previous);
+      read += 1;
+    } catch (error) {
+      console.error(`College basketball ${previous} scoreboard ${day} was not loaded: ${message(error)}`);
+    }
+  });
+  if (read < days.length * 0.9 || scratch.results.length < 3000) {
+    console.error(`College basketball ${previous} ratings were not built: ${read} of ${days.length} days, ${scratch.results.length} scores`);
+    return null;
+  }
+  const end = Math.max(...scratch.results.map((result) => Date.parse(result.start_time))) + 86_400_000;
+  const fit = fitRatings(scratch.results, end, (team) => !scratch.teams[team]?.conf, { ridge: 3, halfLifeDays: 60, carry: 0 });
+  const off: Record<string, number> = {};
+  const def: Record<string, number> = {};
+  for (const [team, games] of fit.games) {
+    if (games < 5 || !scratch.teams[team]?.conf) continue;
+    off[team] = round1(fit.off.get(team) ?? 0);
+    def[team] = round1(fit.def.get(team) ?? 0);
+  }
+  mkdirSync(dirname(PRIOR), { recursive: true });
+  writeFileSync(PRIOR, `${JSON.stringify({ schema_version: 1, season: previous, scores: scratch.results.length, off, def })}\n`);
+  console.log(`College basketball ${previous} ratings built from ${scratch.results.length} scores for ${Object.keys(off).length} teams`);
+  return { season: previous, off, def };
+}
+
 function publish(slate: CbbSlate): void {
   const raw = `${JSON.stringify(slate)}\n`;
   if (!parseCbbSlate(raw)) throw new Error('College basketball slate failed validation');
@@ -220,9 +267,15 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   writeFileSync(CACHE, serializeCbbCache(cache));
 
   // 3. Check the simulation on earlier days before using it.
+  let prior: PriorRatings | null = null;
+  try {
+    prior = await priorRatings(season);
+  } catch (error) {
+    console.error(`College basketball ${season - 1} ratings failed: ${message(error)}`);
+  }
   let walk: WalkForwardResult | null = null;
   try {
-    walk = walkForward(cache.results, cache.games, majors, outside, CHECK_DRAWS);
+    walk = walkForward(cache.results, cache.games, majors, outside, CHECK_DRAWS, 14, 900, prior);
   } catch (error) {
     console.error(`College basketball walk-forward check failed: ${message(error)}`);
   }
@@ -233,7 +286,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   const ratingsFor = (asOf: number) => {
     let ratings = ratingsAt.get(asOf);
     if (!ratings) {
-      ratings = fitRatings(cache.results, asOf, outside, walk?.settings);
+      ratings = fitRatings(cache.results, asOf, outside, walk?.settings, prior);
       ratingsAt.set(asOf, ratings);
     }
     return ratings;
@@ -357,7 +410,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
 
   const conferences = [...new Set(Object.values(MAJOR_CONFERENCES))];
   const note = fitted && walk
-    ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times. Team points come from offense and defense ratings fitted on all ${cache.results.length.toLocaleString('en-US')} Division I scores this season, with a home-floor edge and recent games counting more. Players' minutes, points, rebounds, assists and threes come from their recent box scores (${cache.games.length.toLocaleString('en-US')} games involving ${conferences.join(', ')} teams), split by minutes and per-minute rates. A player who missed his team's latest games plays only as often as such players have this season; ESPN publishes no college injury report. No market line was used.`
+    ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times. Team points come from offense and defense ratings fitted on all ${cache.results.length.toLocaleString('en-US')} Division I scores this season, with a home-floor edge${walk.settings.halfLifeDays < 3650 ? ' and recent games counting more' : ''}${prior && walk.settings.carry ? `, each team starting from ${Math.round(walk.settings.carry * 100)}% of its rating at the end of last season` : ''}. Players' minutes, points, rebounds, assists and threes come from their recent box scores (${cache.games.length.toLocaleString('en-US')} games involving ${conferences.join(', ')} teams), split by minutes and per-minute rates. A player who missed his team's latest games plays only as often as such players have this season; ESPN publishes no college injury report. No market line was used.`
     : 'Projection is not fitted yet: too few checked games this season.';
   publish({
     sport: 'cbb',
@@ -392,7 +445,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   console.log(
     `CBB slate: ${cards.length} games in ${yesterday}..${today}, ${laterCards.length} tomorrow; ${majors.size} major teams; ${cache.results.length} D1 results (${readDays} new days), ${cache.games.length} box scores (${added} new, ${Math.max(0, wanted.length - fetchNow.length)} waiting); ` +
       (walk ? `walk-forward ${walk.games} games, Brier ${walk.win_brier} vs home ${walk.base_brier}, margin MAE ${walk.margin_mae}, settings ${JSON.stringify(walk.settings)}, calibration ${JSON.stringify(walk.calibration)}, play ${JSON.stringify(walk.play_rates)}, coverage ${JSON.stringify(walk.coverage)}, mae ${JSON.stringify(walk.mae)}; ` : 'no walk-forward; ') +
-      `${fitted ? 'simulated' : 'not fitted'}; ${((Date.now() - started) / 1000).toFixed(1)}s`,
+      `prior ${prior ? Object.keys(prior.off).length + ' teams' : 'none'}; ${fitted ? 'simulated' : 'not fitted'}; ${((Date.now() - started) / 1000).toFixed(1)}s`,
   );
 }
 

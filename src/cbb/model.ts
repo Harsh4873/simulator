@@ -36,14 +36,23 @@ const DAY_MS = 86_400_000;
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface RatingSettings {
-  /** Pseudo-games of an average team added to every team's offense and defense. */
+  /** Pseudo-games pulling every team's offense and defense toward its starting point. */
   ridge: number;
   /** Days for a result's weight to halve. */
   halfLifeDays: number;
+  /** Share of last season's rating a team starts from; 0 starts every team at average. */
+  carry: number;
 }
 
-export const DEFAULT_RATING_SETTINGS: RatingSettings = { ridge: 2, halfLifeDays: 60 };
-const RATING_GRID: readonly RatingSettings[] = [1, 2, 4].flatMap((ridge) => [30, 60, 3650].map((halfLifeDays) => ({ ridge, halfLifeDays })));
+export const DEFAULT_RATING_SETTINGS: RatingSettings = { ridge: 3, halfLifeDays: 3650, carry: 0 };
+const RATING_GRID: readonly RatingSettings[] = [1, 3, 8].flatMap((ridge) => [45, 3650].flatMap((halfLifeDays) => [0, 0.5, 0.8].map((carry) => ({ ridge, halfLifeDays, carry }))));
+
+/** Last season's final offense and defense, per team. */
+export interface PriorRatings {
+  season: number;
+  off: Record<string, number>;
+  def: Record<string, number>;
+}
 
 export interface TeamRatings {
   /** Points an average Division I team scores against another away from home. */
@@ -56,12 +65,15 @@ export interface TeamRatings {
   outsideOff: number;
   outsideDef: number;
   games: Map<string, number>;
+  /** Where a team without a game this season starts: its carried rating from last season. */
+  startOff: Map<string, number>;
+  startDef: Map<string, number>;
 }
 
 /** Teams without a conference id on the scoreboard are rated as a group first, then on their own games. */
 export type OutsideTest = (team: string) => boolean;
 
-export function fitRatings(results: readonly CbbResult[], asOf: number, outside: OutsideTest, settings: RatingSettings = DEFAULT_RATING_SETTINGS): TeamRatings {
+export function fitRatings(results: readonly CbbResult[], asOf: number, outside: OutsideTest, settings: RatingSettings = DEFAULT_RATING_SETTINGS, prior: PriorRatings | null = null): TeamRatings {
   const index = new Map<string, number>();
   const ids: string[] = [];
   const slot = (team: string) => {
@@ -97,6 +109,9 @@ export function fitRatings(results: readonly CbbResult[], asOf: number, outside:
   const isOutside = Uint8Array.from(ids, (id) => (outside(id) ? 1 : 0));
   const games = new Float64Array(n);
   for (let row = 0; row < team.length; row += 1) games[team[row]!] += 1;
+  const carry = prior ? settings.carry : 0;
+  const startOff = Float64Array.from(ids, (id) => carry * (prior?.off[id] ?? 0));
+  const startDef = Float64Array.from(ids, (id) => carry * (prior?.def[id] ?? 0));
   let mu = 70;
   let home = 0;
   let outsideOff = 0;
@@ -166,7 +181,7 @@ export function fitRatings(results: readonly CbbResult[], asOf: number, outside:
       offNum[t] += weight[row]! * (points[row]! - mu - def[o]! - tierOff(t) - tierDef(o) - home * venue[row]!);
       offDen[t] += weight[row]!;
     }
-    for (let t = 0; t < n; t += 1) off[t] = offNum[t]! / (offDen[t]! + settings.ridge);
+    for (let t = 0; t < n; t += 1) off[t] = (offNum[t]! + settings.ridge * startOff[t]!) / (offDen[t]! + settings.ridge);
     // Defense
     offNum.fill(0);
     offDen.fill(0);
@@ -176,7 +191,7 @@ export function fitRatings(results: readonly CbbResult[], asOf: number, outside:
       offNum[o] += weight[row]! * (points[row]! - mu - off[t]! - tierOff(t) - tierDef(o) - home * venue[row]!);
       offDen[o] += weight[row]!;
     }
-    for (let t = 0; t < n; t += 1) def[t] = offNum[t]! / (offDen[t]! + settings.ridge);
+    for (let t = 0; t < n; t += 1) def[t] = (offNum[t]! + settings.ridge * startDef[t]!) / (offDen[t]! + settings.ridge);
   }
   const offMap = new Map<string, number>();
   const defMap = new Map<string, number>();
@@ -186,13 +201,19 @@ export function fitRatings(results: readonly CbbResult[], asOf: number, outside:
     defMap.set(id, def[t]! + tierDef(t));
     gameMap.set(id, games[t]!);
   });
-  return { mu, home, off: offMap, def: defMap, outsideOff, outsideDef, games: gameMap };
+  const startOffMap = new Map<string, number>();
+  const startDefMap = new Map<string, number>();
+  if (prior && carry) {
+    for (const [id, value] of Object.entries(prior.off)) startOffMap.set(id, carry * value);
+    for (const [id, value] of Object.entries(prior.def)) startDefMap.set(id, carry * value);
+  }
+  return { mu, home, off: offMap, def: defMap, outsideOff, outsideDef, games: gameMap, startOff: startOffMap, startDef: startDefMap };
 }
 
 /** Expected points for `team` against `opp`. `venue` is 1 at home, -1 on the road and 0 on a neutral floor. */
 export function expectedPoints(ratings: TeamRatings, team: string, opp: string, venue: number, outside: OutsideTest): number {
-  const off = ratings.off.get(team) ?? (outside(team) ? ratings.outsideOff : 0);
-  const def = ratings.def.get(opp) ?? (outside(opp) ? ratings.outsideDef : 0);
+  const off = ratings.off.get(team) ?? (outside(team) ? ratings.outsideOff : ratings.startOff.get(team) ?? 0);
+  const def = ratings.def.get(opp) ?? (outside(opp) ? ratings.outsideDef : ratings.startDef.get(opp) ?? 0);
   return clamp(ratings.mu + off + def + ratings.home * venue, 35, 115);
 }
 
@@ -456,7 +477,10 @@ export interface GameInput {
   league: LeagueRates;
 }
 
-const PLAYER_SHAPE = 6;
+/** Game-to-game noise in a player's share of each stat beyond the count itself; a larger shape is steadier. */
+const PLAYER_SHAPE: Readonly<Record<RateStat, number>> = { pts: 6, reb: 20, ast: 20, tpm: 20, stl: 20, blk: 20, tov: 20 };
+/** In a lopsided game the regulars sit late: a 30-point margin takes up to this share of a starter's minutes to the bench. */
+const BLOWOUT_SHARE = 0.22;
 const TEAM_SHAPE = 40;
 
 function quantile(sorted: ArrayLike<number>, q: number): number {
@@ -502,13 +526,15 @@ interface SideDraw {
 }
 
 /** Splits one side's draw among its players. Writes NaN for a player who sits. */
-function playSide(draw: SideDraw, overtime: number, rng: Rng, out: Float64Array[][], index: number): void {
+function playSide(draw: SideDraw, margin: number, overtime: number, rng: Rng, out: Float64Array[][], index: number): void {
   const players = draw.plan.players;
   const minutes = new Float64Array(players.length);
+  const blowout = BLOWOUT_SHARE * clamp((Math.abs(margin) - 10) / 20, 0, 1);
   let total = 0;
   players.forEach((player, k) => {
     if (rng() >= player.play) return;
-    minutes[k] = clamp(player.min + player.min_sd * normal(rng), 1, 40);
+    const regular = clamp((player.min - 15) / 15, 0, 1);
+    minutes[k] = clamp((player.min + player.min_sd * normal(rng)) * (1 - blowout * regular), 1, 40);
     total += minutes[k]!;
   });
   if (total <= 0) {
@@ -524,7 +550,7 @@ function playSide(draw: SideDraw, overtime: number, rng: Rng, out: Float64Array[
     let sum = 0;
     for (let k = 0; k < players.length; k += 1) {
       if (minutes[k]! <= 0) continue;
-      weights[k] = minutes[k]! * players[k]!.rates[stat] * gammaMean1(PLAYER_SHAPE, rng);
+      weights[k] = minutes[k]! * players[k]!.rates[stat] * gammaMean1(PLAYER_SHAPE[stat], rng);
       sum += weights[k]!;
     }
     return { weights, sum };
@@ -591,8 +617,8 @@ export function simulateGame(input: GameInput, draws: number, seed: number, cali
         TEAM_STATS.map((stat) => [stat, expected[stat] * length * (SCORING_LINKED.has(stat) ? pace : 1) * gammaMean1(TEAM_SHAPE, rng)]),
       ) as Record<TeamStat, number>;
     };
-    playSide({ plan: home, points: h, stats: sideStats(homeStats, h, input.home_points) }, periods, rng, homeRows, draw);
-    playSide({ plan: away, points: a, stats: sideStats(awayStats, a, input.away_points) }, periods, rng, awayRows, draw);
+    playSide({ plan: home, points: h, stats: sideStats(homeStats, h, input.home_points) }, h - a, periods, rng, homeRows, draw);
+    playSide({ plan: away, points: a, stats: sideStats(awayStats, a, input.away_points) }, h - a, periods, rng, awayRows, draw);
   }
   const margins = homePoints.map((value, draw) => value - awayPoints[draw]!);
   const combined = homePoints.map((value, draw) => value + awayPoints[draw]!);
@@ -717,7 +743,16 @@ function meanLogLoss(rows: readonly { p: number; y: number }[]): number {
  * Plays every major-conference box score from the season's third week on, each from what was known the morning of
  * its game, and fits the calibration from how those draws compared with what happened.
  */
-export function walkForward(results: readonly CbbResult[], games: readonly CbbBoxGame[], majors: ReadonlySet<string>, outside: OutsideTest, draws = 400, warmupDays = 14, maxGames = 900): WalkForwardResult {
+export function walkForward(
+  results: readonly CbbResult[],
+  games: readonly CbbBoxGame[],
+  majors: ReadonlySet<string>,
+  outside: OutsideTest,
+  draws = 400,
+  warmupDays = 14,
+  maxGames = 900,
+  prior: PriorRatings | null = null,
+): WalkForwardResult {
   const first = results.reduce((min, result) => (result.start_time < min ? result.start_time : min), '9999');
   const start = first === '9999' ? null : chicagoDay(first);
   // The latest `maxGames` box scores past the warm-up: enough to fit on, and a run's time stays bounded all season.
@@ -734,12 +769,13 @@ export function walkForward(results: readonly CbbResult[], games: readonly CbbBo
   let settings = DEFAULT_RATING_SETTINGS;
   let bestError = Number.POSITIVE_INFINITY;
   let residuals: { home: number; away: number }[] = [];
-  const resultDays = [...new Set(checkedResults.map((result) => chicagoDay(result.start_time)))].sort();
-  for (const candidate of RATING_GRID) {
+  // The latest 40 days keep the search quick late in the season.
+  const resultDays = [...new Set(checkedResults.map((result) => chicagoDay(result.start_time)))].sort().slice(-40);
+  for (const candidate of prior ? RATING_GRID : RATING_GRID.filter((item) => item.carry === 0)) {
     let error = 0;
     const rows: { home: number; away: number }[] = [];
     for (const day of resultDays) {
-      const ratings = fitRatings(results, dayStart(day), outside, candidate);
+      const ratings = fitRatings(results, dayStart(day), outside, candidate, prior);
       for (const result of checkedResults) {
         if (chicagoDay(result.start_time) !== day) continue;
         const venue = result.neutral ? 0 : 1;
@@ -777,7 +813,7 @@ export function walkForward(results: readonly CbbResult[], games: readonly CbbBo
   let playRates: PlayRates = DEFAULT_PLAY_RATES;
   for (const day of days) {
     const asOf = dayStart(day);
-    const ratings = fitRatings(results, asOf, outside, settings);
+    const ratings = fitRatings(results, asOf, outside, settings, prior);
     const league = leagueRates(games, asOf);
     playRates = fitPlayRates(games, majors, asOf);
     for (const game of scored) {

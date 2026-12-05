@@ -425,7 +425,7 @@ function ratingsMarkup(slate: CbbSlate): string {
         `<tr><th scope="row"><span class="cbb-name">${index + 1}. ${escapeHtml(row.name)}</span><span class="cbb-pos">${escapeHtml(row.conference)}</span></th><td>${escapeHtml(row.record ?? '–')}</td><td>${signed(row.offense)}</td><td>${signed(-row.defense)}</td><td><strong>${signed(row.net)}</strong></td></tr>`,
     )
     .join('');
-  return `<details class="method-note cbb-ratings"><summary>Team ratings</summary><p class="note">Points per game against an average Division I team on a neutral floor, from every Division I score this season. Offense is points scored above average; defense is points kept below average; net is the margin. Recent games count more.</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Offense</th><th scope="col">Defense</th><th scope="col">Net</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  return `<details class="method-note cbb-ratings"><summary>Team ratings</summary><p class="note">Points per game against an average Division I team on a neutral floor, from every Division I score this season. Offense is points scored above average; defense is points kept below average; net is the margin.</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Offense</th><th scope="col">Defense</th><th scope="col">Net</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 
 function methodMarkup(slate: CbbSlate): string {
