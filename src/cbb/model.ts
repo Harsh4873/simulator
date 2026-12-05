@@ -14,10 +14,10 @@ import type { CbbBoxGame, CbbLine, CbbPosition, CbbRosterPlayer, CbbTeamBox } fr
 
 export const PLAYER_STATS = ['min', 'pts', 'reb', 'ast', 'tpm', 'pra'] as const;
 export type PlayerStat = (typeof PLAYER_STATS)[number];
-const RATE_STATS = ['pts', 'reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
-type RateStat = (typeof RATE_STATS)[number];
-const TEAM_STATS = ['reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
-type TeamStat = (typeof TEAM_STATS)[number];
+export const RATE_STATS = ['pts', 'reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
+export type RateStat = (typeof RATE_STATS)[number];
+export const TEAM_STATS = ['reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
+export type TeamStat = (typeof TEAM_STATS)[number];
 /** Assists and threes rise and fall with the team's scoring in a draw. */
 const SCORING_LINKED = new Set<TeamStat>(['ast', 'tpm']);
 
@@ -437,7 +437,7 @@ export function teamPlan(
 }
 
 /** Per-game count `team` is expected to reach against `opp`: its own level times what `opp` allows, over the league's. */
-function expectedTeamStat(team: TeamPlan, opp: TeamPlan, league: LeagueRates, stat: TeamStat): number {
+function expectedTeamStat(team: TeamPlan, opp: TeamPlan, league: Pick<LeagueRates, 'team'>, stat: TeamStat): number {
   return (team.made[stat] * opp.allowed[stat]) / Math.max(1e-6, league.team[stat]);
 }
 
@@ -488,7 +488,8 @@ export interface GameInput {
   away: TeamPlan;
   home_points: number;
   away_points: number;
-  league: LeagueRates;
+  /** The draws read only the league's per-game team counts. */
+  league: Pick<LeagueRates, 'team'>;
 }
 
 /** Game-to-game noise in a player's share of each stat beyond the count itself; a larger shape is steadier. */
@@ -933,4 +934,87 @@ export function walkForward(
 
 export function shiftDay(day: string, days: number): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Published plan
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * The calibration as cbb.json carries it. The range scales are named `ranges` there because the file's guard turns
+ * away any key that reads like a market number.
+ */
+export interface PublishedCbbCalibration {
+  shared_sd: number;
+  side_sd: number;
+  temperature: number;
+  bias: Partial<Record<PlayerStat, number>>;
+  ranges: Partial<Record<PlayerStat | 'margin' | 'combined' | 'points', number>>;
+}
+
+export function publishCbbCalibration(calibration: Calibration): PublishedCbbCalibration {
+  return {
+    shared_sd: calibration.shared_sd,
+    side_sd: calibration.side_sd,
+    temperature: calibration.temperature,
+    bias: { ...calibration.bias },
+    ranges: { ...calibration.spread },
+  };
+}
+
+export function readCbbCalibration(published: PublishedCbbCalibration): Calibration {
+  return {
+    shared_sd: published.shared_sd,
+    side_sd: published.side_sd,
+    temperature: published.temperature,
+    bias: { ...published.bias },
+    spread: { ...published.ranges },
+  };
+}
+
+const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+const roundStats = <K extends string>(values: Record<K, number>): Record<K, number> =>
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, round4(value as number)])) as Record<K, number>;
+
+/** A team plan rounded for publication. The build plays the rounded plan, so the page's replay matches the card. */
+export function publishCbbPlan(plan: TeamPlan): TeamPlan {
+  return {
+    id: plan.id,
+    abbr: plan.abbr,
+    games: plan.games,
+    players: plan.players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      position: player.position,
+      play: round4(player.play),
+      min: round4(player.min),
+      min_sd: round4(player.min_sd),
+      rates: roundStats(player.rates),
+    })),
+    made: roundStats(plan.made),
+    allowed: roundStats(plan.allowed),
+  };
+}
+
+/** The league's per-game team counts, rounded for publication. */
+export function publishCbbLeague(league: Pick<LeagueRates, 'team'>): Pick<LeagueRates, 'team'> {
+  return { team: roundStats(league.team) };
+}
+
+/** Expected points rounded for publication. */
+export const publishCbbPoints = (points: number): number => round4(points);
+
+export interface CbbPlanInput {
+  home_points: number;
+  away_points: number;
+  league: Pick<LeagueRates, 'team'>;
+  home: TeamPlan;
+  away: TeamPlan;
+  calibration: PublishedCbbCalibration;
+}
+
+/** Plays a published plan. The build publishes the card from it, and the page's Simulate replays it with the same seed. */
+export function playCbbPlan(plan: CbbPlanInput, draws: number, seed: number): SimulatedGame {
+  const input: GameInput = { home: plan.home, away: plan.away, league: plan.league, home_points: plan.home_points, away_points: plan.away_points };
+  return simulateGame(input, draws, seed, readCbbCalibration(plan.calibration));
 }

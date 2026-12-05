@@ -1,6 +1,7 @@
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import { escapeHtml } from '../slate.ts';
+import { PLAYER_STATS, RATE_STATS, TEAM_STATS, type LeagueRates, type PublishedCbbCalibration, type TeamPlan } from './model.ts';
 
 /** What the page reads from public/data/cbb.json. Chances and ranges come from results; no market number is used. */
 
@@ -52,6 +53,18 @@ export interface CbbGameSim {
   combined: CbbBand;
   home_win: number;
   players: CbbPlayerCard[];
+  /** What the page needs to play the game itself: both team plans, expected points and the calibration. Older files omit it. */
+  plan?: CbbFeedPlan | null;
+}
+
+export interface CbbFeedPlan {
+  neutral: boolean;
+  home_points: number;
+  away_points: number;
+  league: Pick<LeagueRates, 'team'>;
+  home: TeamPlan;
+  away: TeamPlan;
+  calibration: PublishedCbbCalibration;
 }
 
 export interface CbbCard {
@@ -195,16 +208,94 @@ function playerOf(value: unknown): CbbPlayerCard | null {
   return { id, name, side: row.side, position, play: row.play, stats, ...(actual !== undefined ? { actual } : {}) };
 }
 
+const within = (value: unknown, lo: number, hi: number): value is number => finite(value) && value >= lo && value <= hi;
+const POSITIONS = new Set(['G', 'F', 'C']);
+const RANGE_KEYS = new Set<string>([...PLAYER_STATS, 'margin', 'combined', 'points']);
+
+function countsOf<K extends string>(value: unknown, keys: readonly K[], hi: number): Record<K, number> | null {
+  const row = record(value);
+  if (!row) return null;
+  const out = {} as Record<K, number>;
+  for (const key of keys) {
+    if (!within(row[key], 0, hi)) return null;
+    out[key] = row[key] as number;
+  }
+  return out;
+}
+
+function teamPlanOf(value: unknown): TeamPlan | null {
+  const row = record(value);
+  const id = text(row?.id);
+  const abbr = text(row?.abbr);
+  if (!row || !id || !abbr || !Number.isInteger(row.games) || (row.games as number) < 0 || !Array.isArray(row.players) || row.players.length > 20) return null;
+  const made = countsOf(row.made, TEAM_STATS, 150);
+  const allowed = countsOf(row.allowed, TEAM_STATS, 150);
+  if (!made || !allowed) return null;
+  const players: TeamPlan['players'] = [];
+  for (const item of row.players) {
+    const player = record(item);
+    const playerId = text(player?.id);
+    const name = text(player?.name);
+    const rates = countsOf(player?.rates, RATE_STATS, 5);
+    if (!player || !playerId || !name || typeof player.position !== 'string' || !POSITIONS.has(player.position) || !rates) return null;
+    if (!chance(player.play) || !within(player.min, 0, 60) || !within(player.min_sd, 0, 40)) return null;
+    players.push({ id: playerId, name, position: player.position as TeamPlan['players'][number]['position'], play: player.play, min: player.min, min_sd: player.min_sd, rates });
+  }
+  return { id, abbr, games: row.games as number, players, made, allowed };
+}
+
+function calibrationOf(value: unknown): PublishedCbbCalibration | null {
+  const row = record(value);
+  const bias = record(row?.bias);
+  const ranges = record(row?.ranges);
+  if (!row || !bias || !ranges || !within(row.shared_sd, 0, 40) || !within(row.side_sd, 0, 40) || !within(row.temperature, 0.1, 5)) return null;
+  const biasOut: PublishedCbbCalibration['bias'] = {};
+  for (const [key, item] of Object.entries(bias)) {
+    if (!(PLAYER_STATS as readonly string[]).includes(key) || !within(item, 0.2, 5)) return null;
+    biasOut[key as CbbPlayerStat] = item;
+  }
+  const rangeOut: PublishedCbbCalibration['ranges'] = {};
+  for (const [key, item] of Object.entries(ranges)) {
+    if (!RANGE_KEYS.has(key) || !within(item, 0.1, 5)) return null;
+    rangeOut[key as keyof PublishedCbbCalibration['ranges']] = item;
+  }
+  return { shared_sd: row.shared_sd, side_sd: row.side_sd, temperature: row.temperature, bias: biasOut, ranges: rangeOut };
+}
+
+function planOf(value: unknown): CbbFeedPlan | null | undefined {
+  if (value === null) return null;
+  const row = record(value);
+  if (!row || typeof row.neutral !== 'boolean' || !within(row.home_points, 10, 200) || !within(row.away_points, 10, 200)) return undefined;
+  const league = countsOf(record(row.league)?.team, TEAM_STATS, 150);
+  const home = teamPlanOf(row.home);
+  const away = teamPlanOf(row.away);
+  const calibration = calibrationOf(row.calibration);
+  if (!league || !home || !away || !calibration) return undefined;
+  return { neutral: row.neutral, home_points: row.home_points, away_points: row.away_points, league: { team: league }, home, away, calibration };
+}
+
 function simOf(value: unknown): CbbGameSim | null | undefined {
   if (value === null) return null;
   const row = record(value);
-  if (!row || !finite(row.draws) || row.draws < 1 || !chance(row.home_win) || !Array.isArray(row.players)) return undefined;
+  // The page replays this many draws when Simulate is pressed.
+  if (!row || !Number.isInteger(row.draws) || (row.draws as number) < 1 || (row.draws as number) > 20_000 || !chance(row.home_win) || !Array.isArray(row.players)) return undefined;
   const bands = ['away_points', 'home_points', 'margin', 'combined'].map((key) => bandOf(row[key]));
   if (bands.some((band) => !band)) return undefined;
   const players = row.players.map(playerOf);
   if (players.some((player) => !player)) return undefined;
   const [away, home, margin, combined] = bands as CbbBand[];
-  return { draws: row.draws, away_points: away!, home_points: home!, margin: margin!, combined: combined!, home_win: row.home_win, players: players as CbbPlayerCard[] };
+  const plan = row.plan === undefined ? undefined : planOf(row.plan);
+  if (row.plan !== undefined && plan === undefined) return undefined;
+  return {
+    draws: row.draws as number,
+    away_points: away!,
+    home_points: home!,
+    margin: margin!,
+    combined: combined!,
+    home_win: row.home_win,
+    players: players as CbbPlayerCard[],
+    ...(plan !== undefined ? { plan } : {}),
+  };
 }
 
 function cardOf(value: unknown): CbbCard | null {
@@ -392,7 +483,12 @@ function renderCard(card: CbbCard): string {
       ? ''
       : `<p class="status">${card.status === 'final' ? 'final' : 'in progress'} · ${escapeHtml(card.away.abbreviation)} ${card.away.score}, ${escapeHtml(card.home.abbreviation)} ${card.home.score}</p>`;
   const accent = (side: CbbSlateSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  const body = card.sim ? simMarkup(card, card.sim) : '';
+  // A game with a published plan reads like an NBA, NFL or NHL card: the matchup, then Simulate, which opens the box score.
+  const body = card.sim?.plan
+    ? `<div class="card-actions"><button type="button" data-cbb-simulate="${escapeHtml(card.id)}">Simulate</button></div>`
+    : card.sim
+      ? simMarkup(card, card.sim)
+      : '';
   return `<article class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${chip(card.status)}</div>
     <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>

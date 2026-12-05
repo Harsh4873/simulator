@@ -5,7 +5,7 @@ import { writeDailyLines } from './daily-lines-file.ts';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { lineGame, type DailyLineGame } from '../src/daily-lines.ts';
 import { parseCbbCache, serializeCbbCache, type CbbCache, type CbbResult } from '../src/cbb/cache.ts';
-import { MAJOR_CONFERENCES, parseCbbRoster, parseCbbScoreboard, parseCbbSummary, parseMajorTeams, type CbbGame, type CbbRosterPlayer, type CbbTeam } from '../src/cbb/espn.ts';
+import { MAJOR_CONFERENCES, parseCbbRoster, parseCbbScoreboard, parseCbbSummary, parseMajorTeams, type CbbBoxGame, type CbbGame, type CbbRosterPlayer, type CbbTeam } from '../src/cbb/espn.ts';
 import {
   cbbSeed,
   chicagoDay,
@@ -13,19 +13,23 @@ import {
   fitPlayRates,
   fitRatings,
   leagueRates,
-  simulateGame,
+  playCbbPlan,
+  publishCbbCalibration,
+  publishCbbLeague,
+  publishCbbPlan,
+  publishCbbPoints,
   teamPlan,
   walkForward,
   PLAYER_STATS,
   type Band,
-  type GameProjection,
   type OutsideTest,
   type PlayerStat,
   type PriorRatings,
+  type SimulatedGame,
   type TeamRatings,
   type WalkForwardResult,
 } from '../src/cbb/model.ts';
-import { parseCbbSlate, type CbbBand, type CbbCard, type CbbGameSim, type CbbPlayerCard, type CbbRatingRow, type CbbSlate, type CbbSlateSide } from '../src/cbb/slate.ts';
+import { parseCbbSlate, type CbbBand, type CbbCard, type CbbFeedPlan, type CbbGameSim, type CbbPlayerCard, type CbbRatingRow, type CbbSlate, type CbbSlateSide } from '../src/cbb/slate.ts';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball';
 const OUT = 'public/data/cbb.json';
@@ -37,7 +41,6 @@ const CHECK_DRAWS = 400;
 /** A first run reads the whole season so far; later runs read only new finals. */
 const NEW_SUMMARIES_PER_RUN = 1200;
 const MIN_CHECKED_GAMES = 60;
-const SHOWN_PER_SIDE = 8;
 const CONCURRENCY = 8;
 const SKIPPED = /POSTPONED|CANCELED|CANCELLED|FORFEIT|SUSPENDED/;
 
@@ -123,6 +126,47 @@ export function publishedBand(value: Band): CbbBand {
   return { mean: round1(value.mean), p10: Math.floor(value.p10 + 1e-9), p50: Math.round(value.p50), p90: Math.ceil(value.p90 - 1e-9) };
 }
 
+/**
+ * The card's simulation: the team bands, every player in the plan of a side seen in two or more box scores (with what
+ * he did once the game is final), and the plan itself, which the page replays when Simulate is pressed.
+ */
+export function publishedCbbSim(sim: SimulatedGame, plan: CbbFeedPlan, box: CbbBoxGame | undefined): CbbGameSim {
+  const projection = sim.projection;
+  const lines = new Map(box ? [...box.home.players, ...box.away.players].map((line) => [line.id, line]) : []);
+  const players: CbbPlayerCard[] = [];
+  for (const side of ['away', 'home'] as const) {
+    // An opponent seen in fewer than two box scores has too little to show players from.
+    if (plan[side].games < 2) continue;
+    for (const player of projection.players.filter((row) => row.side === side)) {
+      const line = lines.get(player.id);
+      const actual = box
+        ? line
+          ? { min: line.min, pts: line.pts, reb: line.oreb + line.dreb, ast: line.ast, tpm: line.tpm, pra: line.pts + line.oreb + line.dreb + line.ast }
+          : null
+        : undefined;
+      players.push({
+        id: player.id,
+        name: player.name,
+        side,
+        position: player.position,
+        play: round3(player.play),
+        stats: Object.fromEntries(PLAYER_STATS.map((stat) => [stat, publishedBand(player.stats[stat])])) as Record<PlayerStat, CbbBand>,
+        ...(actual !== undefined ? { actual } : {}),
+      });
+    }
+  }
+  return {
+    draws: projection.draws,
+    away_points: publishedBand(projection.away_points),
+    home_points: publishedBand(projection.home_points),
+    margin: publishedBand(projection.margin),
+    combined: publishedBand(projection.combined),
+    home_win: round3(projection.home_win),
+    players,
+    plan,
+  };
+}
+
 function sideOf(team: CbbTeam, conference: string | null): CbbSlateSide {
   return {
     id: team.id,
@@ -137,13 +181,6 @@ function sideOf(team: CbbTeam, conference: string | null): CbbSlateSide {
     rank: team.rank,
     conference,
   };
-}
-
-export function shownPlayers(projection: GameProjection, side: 'home' | 'away'): GameProjection['players'] {
-  return projection.players
-    .filter((player) => player.side === side && player.play * player.stats.min.mean >= 6)
-    .sort((a, b) => b.play * b.stats.min.mean - a.play * a.stats.min.mean)
-    .slice(0, SHOWN_PER_SIDE);
 }
 
 function recordOf(results: readonly CbbResult[], team: string): string | null {
@@ -335,55 +372,21 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
       const away = teamPlan(cache.games, game.away.id, game.away.abbreviation, asOf, league, playRates, awayRoster);
       const ratings = ratingsFor(asOf);
       const venue = game.neutral_site ? 0 : 1;
-      const sim = simulateGame(
-        {
-          home,
-          away,
-          league,
-          home_points: expectedPoints(ratings, game.home.id, game.away.id, venue, outside),
-          away_points: expectedPoints(ratings, game.away.id, game.home.id, -venue, outside),
-        },
-        SIM_DRAWS,
-        cbbSeed(game.id),
-        walk.calibration,
-      );
+      // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
+      const plan: CbbFeedPlan = {
+        neutral: game.neutral_site,
+        home_points: publishCbbPoints(expectedPoints(ratings, game.home.id, game.away.id, venue, outside)),
+        away_points: publishCbbPoints(expectedPoints(ratings, game.away.id, game.home.id, -venue, outside)),
+        league: publishCbbLeague(league),
+        home: publishCbbPlan(home),
+        away: publishCbbPlan(away),
+        calibration: publishCbbCalibration(walk.calibration),
+      };
+      const sim = playCbbPlan(plan, SIM_DRAWS, cbbSeed(game.id));
       if (!tipped && game.status === 'scheduled' && chicagoDay(game.start_time) === today) {
         priced.push(lineGame(game, sim.raw.homePoints.map((points, draw) => points - sim.raw.awayPoints[draw]!), todayPayload, now));
       }
-      const projection = sim.projection;
-      const box = game.status === 'final' ? boxes.get(game.id) : undefined;
-      const lines = new Map(box ? [...box.home.players, ...box.away.players].map((line) => [line.id, line]) : []);
-      const players: CbbPlayerCard[] = [];
-      for (const side of ['away', 'home'] as const) {
-        // An opponent seen in fewer than two box scores has too little to show players from.
-        if ((side === 'home' ? home : away).games < 2) continue;
-        for (const player of shownPlayers(projection, side)) {
-          const line = lines.get(player.id);
-          const actual = box
-            ? line
-              ? { min: line.min, pts: line.pts, reb: line.oreb + line.dreb, ast: line.ast, tpm: line.tpm, pra: line.pts + line.oreb + line.dreb + line.ast }
-              : null
-            : undefined;
-          players.push({
-            id: player.id,
-            name: player.name,
-            side,
-            position: player.position,
-            play: round3(player.play),
-            stats: Object.fromEntries(PLAYER_STATS.map((stat) => [stat, publishedBand(player.stats[stat])])) as Record<PlayerStat, CbbBand>,
-            ...(actual !== undefined ? { actual } : {}),
-          });
-        }
-      }
-      const result: CbbGameSim = {
-        draws: projection.draws,
-        away_points: publishedBand(projection.away_points),
-        home_points: publishedBand(projection.home_points),
-        margin: publishedBand(projection.margin),
-        combined: publishedBand(projection.combined),
-        home_win: round3(projection.home_win),
-        players,
-      };
+      const result = publishedCbbSim(sim, plan, game.status === 'final' ? boxes.get(game.id) : undefined);
       return { ...base, sim: result, note: tipped ? 'Simulated from what was known at tip-off.' : 'Simulated from results before this game.' };
     } catch (error) {
       console.error(`College basketball simulation ${game.id} failed: ${message(error)}`);
