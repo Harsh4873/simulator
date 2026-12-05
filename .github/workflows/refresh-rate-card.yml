@@ -63,7 +63,7 @@ jobs:
         # Prices are read after the draws exist and never reach the fit. A failure here leaves the rate card as built.
         continue-on-error: true
         run: npm run picks
-      - name: Refresh NFL and esports slates
+      - name: Refresh NFL, college basketball and esports slates
         # A missed feed leaves the last published files. It does not block the rate card.
         continue-on-error: true
         run: npm run slates
@@ -105,6 +105,9 @@ jobs:
           if [ -f public/data/esports.json ]; then
             git add -- public/data/esports.json
           fi
+          if [ -f public/data/cbb.json ]; then
+            git add -- public/data/cbb.json
+          fi
           if [ -f public/data/matchups.json ]; then
             git add -- public/data/matchups.json
           fi
@@ -118,6 +121,10 @@ jobs:
           # NFL box scores the simulation reads. Off the site; only newly finished games change it.
           if [ -f data/nfl-cache.json ]; then
             git add -- data/nfl-cache.json
+          fi
+          # College basketball scores and box scores. Off the site; a run adds only newly finished games.
+          if [ -f data/cbb-cache.json ]; then
+            git add -- data/cbb-cache.json
           fi
           if ! git diff --cached --quiet; then
             git commit -m 'chore(data): refresh validated simulator generation'

@@ -1,0 +1,134 @@
+{
+ "leagues": [
+  {
+   "calendar": [
+    "2026-11-03T08:00Z",
+    "2026-11-04T08:00Z"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "401909801",
+   "date": "2026-12-05T00:00Z",
+   "season": {
+    "year": 2027,
+    "type": 2,
+    "slug": "regular-season"
+   },
+   "competitions": [
+    {
+     "neutralSite": false,
+     "conferenceCompetition": false,
+     "venue": {
+      "fullName": "Prudential Center"
+     },
+     "status": {
+      "clock": 0.0,
+      "displayClock": "0:00",
+      "period": 2,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "72",
+       "curatedRank": {
+        "current": 99
+       },
+       "records": [
+        {
+         "name": "overall",
+         "abbreviation": "Game",
+         "type": "total",
+         "summary": "8-1"
+        },
+        {
+         "name": "Home",
+         "type": "home",
+         "summary": "5-0"
+        },
+        {
+         "name": "Road",
+         "type": "road",
+         "summary": "0-1"
+        },
+        {
+         "name": "vs. Conf.",
+         "type": "vsconf",
+         "summary": "0-0"
+        }
+       ],
+       "team": {
+        "id": "2550",
+        "location": "Seton Hall",
+        "abbreviation": "HALL",
+        "displayName": "Seton Hall Pirates",
+        "shortDisplayName": "Seton Hall",
+        "color": "0857B1",
+        "alternateColor": "8a8d8f",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2550.png",
+        "conferenceId": "4"
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "57",
+       "curatedRank": {
+        "current": 99
+       },
+       "records": [
+        {
+         "name": "overall",
+         "abbreviation": "Game",
+         "type": "total",
+         "summary": "3-6"
+        },
+        {
+         "name": "Home",
+         "type": "home",
+         "summary": "3-2"
+        },
+        {
+         "name": "Road",
+         "type": "road",
+         "summary": "0-1"
+        },
+        {
+         "name": "vs. Conf.",
+         "type": "vsconf",
+         "summary": "0-0"
+        }
+       ],
+       "team": {
+        "id": "2306",
+        "location": "Kansas State",
+        "abbreviation": "KSU",
+        "displayName": "Kansas State Wildcats",
+        "shortDisplayName": "Kansas St",
+        "color": "330a57",
+        "alternateColor": "e2e3e4",
+        "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2306.png",
+        "conferenceId": "8"
+       }
+      }
+     ],
+     "odds": [
+      {
+       "details": "X -3.5",
+       "overUnder": 140.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

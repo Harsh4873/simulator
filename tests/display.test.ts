@@ -89,6 +89,7 @@ test('theme follows an exact stored value, then the light preference', () => {
 });
 
 test('sport follows an exact stored value and treats anything else as nba', () => {
+  assert.equal(sportFromStorage('cbb'), 'cbb');
   assert.equal(sportFromStorage('nfl'), 'nfl');
   assert.equal(sportFromStorage('esports'), 'esports');
   assert.equal(sportFromStorage('junk'), 'nba');

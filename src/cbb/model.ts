@@ -1,0 +1,869 @@
+import { chicagoDate } from '../date.ts';
+import { gamma, mulberry32, normal, poisson, fnv1a, type Rng } from '../rng.ts';
+import type { CbbResult } from './cache.ts';
+import type { CbbBoxGame, CbbLine, CbbPosition, CbbRosterPlayer, CbbTeamBox } from './espn.ts';
+
+/**
+ * Men's college basketball simulation.
+ *
+ * Team points come from offense and defense ratings fitted on every Division I score of the season. Each draw plays
+ * both scores with a shared pace term and each side's own noise, then splits minutes, points and the other counting
+ * stats among the players by their recent minutes and per-minute rates. Every scale the draws use is checked on
+ * earlier days of the season, game by game, before it is used.
+ */
+
+export const PLAYER_STATS = ['min', 'pts', 'reb', 'ast', 'tpm', 'pra'] as const;
+export type PlayerStat = (typeof PLAYER_STATS)[number];
+const RATE_STATS = ['pts', 'reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
+type RateStat = (typeof RATE_STATS)[number];
+const TEAM_STATS = ['reb', 'ast', 'tpm', 'stl', 'blk', 'tov'] as const;
+type TeamStat = (typeof TEAM_STATS)[number];
+/** Assists and threes rise and fall with the team's scoring in a draw. */
+const SCORING_LINKED = new Set<TeamStat>(['ast', 'tpm']);
+
+export interface Band {
+  mean: number;
+  p10: number;
+  p50: number;
+  p90: number;
+}
+
+const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
+const DAY_MS = 86_400_000;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Team ratings
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface RatingSettings {
+  /** Pseudo-games of an average team added to every team's offense and defense. */
+  ridge: number;
+  /** Days for a result's weight to halve. */
+  halfLifeDays: number;
+}
+
+export const DEFAULT_RATING_SETTINGS: RatingSettings = { ridge: 2, halfLifeDays: 60 };
+const RATING_GRID: readonly RatingSettings[] = [1, 2, 4].flatMap((ridge) => [30, 60, 3650].map((halfLifeDays) => ({ ridge, halfLifeDays })));
+
+export interface TeamRatings {
+  /** Points an average Division I team scores against another away from home. */
+  mu: number;
+  /** Points the home side gains, and the away side loses, away from a neutral floor. */
+  home: number;
+  off: Map<string, number>;
+  def: Map<string, number>;
+  /** Shared offense and defense of opponents from outside Division I. */
+  outsideOff: number;
+  outsideDef: number;
+  games: Map<string, number>;
+}
+
+/** Teams without a conference id on the scoreboard are rated as a group first, then on their own games. */
+export type OutsideTest = (team: string) => boolean;
+
+export function fitRatings(results: readonly CbbResult[], asOf: number, outside: OutsideTest, settings: RatingSettings = DEFAULT_RATING_SETTINGS): TeamRatings {
+  const index = new Map<string, number>();
+  const ids: string[] = [];
+  const slot = (team: string) => {
+    let at = index.get(team);
+    if (at === undefined) {
+      at = ids.length;
+      index.set(team, at);
+      ids.push(team);
+    }
+    return at;
+  };
+  const team: number[] = [];
+  const opp: number[] = [];
+  const venue: number[] = [];
+  const points: number[] = [];
+  const weight: number[] = [];
+  for (const result of results) {
+    const at = Date.parse(result.start_time);
+    if (!(at < asOf)) continue;
+    const w = settings.halfLifeDays >= 3650 ? 1 : 0.5 ** ((asOf - at) / DAY_MS / settings.halfLifeDays);
+    const v = result.neutral ? 0 : 1;
+    const home = slot(result.home);
+    const away = slot(result.away);
+    team.push(home, away);
+    opp.push(away, home);
+    venue.push(v, -v);
+    points.push(result.home_score, result.away_score);
+    weight.push(w, w);
+  }
+  const n = ids.length;
+  const off = new Float64Array(n);
+  const def = new Float64Array(n);
+  const isOutside = Uint8Array.from(ids, (id) => (outside(id) ? 1 : 0));
+  const games = new Float64Array(n);
+  for (let row = 0; row < team.length; row += 1) games[team[row]!] += 1;
+  let mu = 70;
+  let home = 0;
+  let outsideOff = 0;
+  let outsideDef = 0;
+  const rows = team.length;
+  if (rows) {
+    let sum = 0;
+    let total = 0;
+    for (let row = 0; row < rows; row += 1) {
+      sum += weight[row]! * points[row]!;
+      total += weight[row]!;
+    }
+    mu = sum / total;
+  }
+  const offNum = new Float64Array(n);
+  const offDen = new Float64Array(n);
+  const tierOff = (t: number) => (isOutside[t] ? outsideOff : 0);
+  const tierDef = (t: number) => (isOutside[t] ? outsideDef : 0);
+  for (let iteration = 0; iteration < 40 && rows; iteration += 1) {
+    // League level
+    let num = 0;
+    let den = 0;
+    for (let row = 0; row < rows; row += 1) {
+      const t = team[row]!;
+      const o = opp[row]!;
+      num += weight[row]! * (points[row]! - off[t]! - def[o]! - tierOff(t) - tierDef(o) - home * venue[row]!);
+      den += weight[row]!;
+    }
+    mu = num / den;
+    // Home floor
+    num = 0;
+    den = 0;
+    for (let row = 0; row < rows; row += 1) {
+      const t = team[row]!;
+      const o = opp[row]!;
+      const v = venue[row]!;
+      num += weight[row]! * v * (points[row]! - mu - off[t]! - def[o]! - tierOff(t) - tierDef(o));
+      den += weight[row]! * v * v;
+    }
+    home = den ? num / (den + 1) : 0;
+    // Group levels for teams from outside Division I
+    let oNum = 0;
+    let oDen = 0;
+    let dNum = 0;
+    let dDen = 0;
+    for (let row = 0; row < rows; row += 1) {
+      const t = team[row]!;
+      const o = opp[row]!;
+      const base = points[row]! - mu - off[t]! - def[o]! - home * venue[row]!;
+      if (isOutside[t]) {
+        oNum += weight[row]! * (base - tierDef(o));
+        oDen += weight[row]!;
+      }
+      if (isOutside[o]) {
+        dNum += weight[row]! * (base - tierOff(t));
+        dDen += weight[row]!;
+      }
+    }
+    outsideOff = oDen ? oNum / oDen : 0;
+    outsideDef = dDen ? dNum / dDen : 0;
+    // Offense
+    offNum.fill(0);
+    offDen.fill(0);
+    for (let row = 0; row < rows; row += 1) {
+      const t = team[row]!;
+      const o = opp[row]!;
+      offNum[t] += weight[row]! * (points[row]! - mu - def[o]! - tierOff(t) - tierDef(o) - home * venue[row]!);
+      offDen[t] += weight[row]!;
+    }
+    for (let t = 0; t < n; t += 1) off[t] = offNum[t]! / (offDen[t]! + settings.ridge);
+    // Defense
+    offNum.fill(0);
+    offDen.fill(0);
+    for (let row = 0; row < rows; row += 1) {
+      const t = team[row]!;
+      const o = opp[row]!;
+      offNum[o] += weight[row]! * (points[row]! - mu - off[t]! - tierOff(t) - tierDef(o) - home * venue[row]!);
+      offDen[o] += weight[row]!;
+    }
+    for (let t = 0; t < n; t += 1) def[t] = offNum[t]! / (offDen[t]! + settings.ridge);
+  }
+  const offMap = new Map<string, number>();
+  const defMap = new Map<string, number>();
+  const gameMap = new Map<string, number>();
+  ids.forEach((id, t) => {
+    offMap.set(id, off[t]! + tierOff(t));
+    defMap.set(id, def[t]! + tierDef(t));
+    gameMap.set(id, games[t]!);
+  });
+  return { mu, home, off: offMap, def: defMap, outsideOff, outsideDef, games: gameMap };
+}
+
+/** Expected points for `team` against `opp`. `venue` is 1 at home, -1 on the road and 0 on a neutral floor. */
+export function expectedPoints(ratings: TeamRatings, team: string, opp: string, venue: number, outside: OutsideTest): number {
+  const off = ratings.off.get(team) ?? (outside(team) ? ratings.outsideOff : 0);
+  const def = ratings.def.get(opp) ?? (outside(opp) ? ratings.outsideDef : 0);
+  return clamp(ratings.mu + off + def + ratings.home * venue, 35, 115);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Player usage
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Share of games a player took the floor, by how many of his team's latest games in a row he had missed. */
+export type PlayRates = readonly [number, number, number, number];
+export const DEFAULT_PLAY_RATES: PlayRates = [0.95, 0.55, 0.35, 0.12];
+
+const GAME_HALF_LIFE = 8;
+const RATE_PRIOR_MINUTES = 30;
+const MINUTE_PRIOR_GAMES = 3;
+const MINUTE_PRIOR_SD = 5;
+const TEAM_PRIOR_GAMES = 4;
+const MAX_PLAYERS = 13;
+
+export interface PlanPlayer {
+  id: string;
+  name: string;
+  position: CbbPosition;
+  /** Chance he plays at all. */
+  play: number;
+  /** Minutes when he plays, mean and spread. */
+  min: number;
+  min_sd: number;
+  /** Per-minute rates. */
+  rates: Record<RateStat, number>;
+}
+
+export interface TeamPlan {
+  id: string;
+  abbr: string;
+  /** Box scores the plan was read from. */
+  games: number;
+  players: PlanPlayer[];
+  /** Per-game counts for the team and against it, recent games weighted up. */
+  made: Record<TeamStat, number>;
+  allowed: Record<TeamStat, number>;
+}
+
+export interface LeagueRates {
+  /** Per team-game. */
+  team: Record<TeamStat, number>;
+  /** Per minute, by position. */
+  position: Record<CbbPosition, Record<RateStat, number>>;
+}
+
+const FALLBACK_TEAM: Record<TeamStat, number> = { reb: 35, ast: 13.5, tpm: 7.5, stl: 6.5, blk: 3.5, tov: 11.5 };
+const FALLBACK_POSITION: Record<CbbPosition, Record<RateStat, number>> = {
+  G: { pts: 0.36, reb: 0.11, ast: 0.09, tpm: 0.055, stl: 0.033, blk: 0.008, tov: 0.06 },
+  F: { pts: 0.35, reb: 0.19, ast: 0.05, tpm: 0.03, stl: 0.025, blk: 0.025, tov: 0.05 },
+  C: { pts: 0.36, reb: 0.25, ast: 0.035, tpm: 0.008, stl: 0.02, blk: 0.05, tov: 0.055 },
+};
+
+function lineValue(line: CbbLine, stat: RateStat): number {
+  return stat === 'reb' ? line.oreb + line.dreb : line[stat];
+}
+
+function teamValue(side: CbbTeamBox, stat: TeamStat): number {
+  let sum = 0;
+  for (const line of side.players) sum += stat === 'reb' ? line.oreb + line.dreb : line[stat];
+  return sum;
+}
+
+export function leagueRates(games: readonly CbbBoxGame[], asOf: number): LeagueRates {
+  const team = Object.fromEntries(TEAM_STATS.map((stat) => [stat, 0])) as Record<TeamStat, number>;
+  let sides = 0;
+  const sums: Record<CbbPosition, Record<RateStat, number>> = {
+    G: Object.fromEntries(RATE_STATS.map((stat) => [stat, 0])) as Record<RateStat, number>,
+    F: Object.fromEntries(RATE_STATS.map((stat) => [stat, 0])) as Record<RateStat, number>,
+    C: Object.fromEntries(RATE_STATS.map((stat) => [stat, 0])) as Record<RateStat, number>,
+  };
+  const minutes: Record<CbbPosition, number> = { G: 0, F: 0, C: 0 };
+  for (const game of games) {
+    if (!(Date.parse(game.start_time) < asOf)) continue;
+    for (const side of [game.home, game.away]) {
+      sides += 1;
+      for (const stat of TEAM_STATS) team[stat] += teamValue(side, stat);
+      for (const line of side.players) {
+        minutes[line.position] += line.min;
+        for (const stat of RATE_STATS) sums[line.position][stat] += lineValue(line, stat);
+      }
+    }
+  }
+  const position = {} as Record<CbbPosition, Record<RateStat, number>>;
+  for (const pos of ['G', 'F', 'C'] as const) {
+    const enough = minutes[pos] >= 2000;
+    position[pos] = Object.fromEntries(RATE_STATS.map((stat) => [stat, enough ? sums[pos][stat] / minutes[pos] : FALLBACK_POSITION[pos][stat]])) as Record<RateStat, number>;
+  }
+  return {
+    team: Object.fromEntries(TEAM_STATS.map((stat) => [stat, sides >= 40 ? team[stat] / sides : FALLBACK_TEAM[stat]])) as Record<TeamStat, number>,
+    position,
+  };
+}
+
+/** A team's box scores before `asOf`, latest first. */
+function teamGames(games: readonly CbbBoxGame[], teamId: string, asOf: number): { side: CbbTeamBox; opp: CbbTeamBox }[] {
+  return games
+    .filter((game) => Date.parse(game.start_time) < asOf && (game.home.id === teamId || game.away.id === teamId))
+    .sort((a, b) => b.start_time.localeCompare(a.start_time))
+    .map((game) => (game.home.id === teamId ? { side: game.home, opp: game.away } : { side: game.away, opp: game.home }));
+}
+
+/** How often players played, by how many of the team's latest games in a row they had missed, from games before `asOf`. */
+export function fitPlayRates(games: readonly CbbBoxGame[], teams: ReadonlySet<string>, asOf: number): PlayRates {
+  const played = [0, 0, 0, 0];
+  const seen = [0, 0, 0, 0];
+  for (const teamId of teams) {
+    const history = teamGames(games, teamId, asOf).reverse();
+    const streak = new Map<string, number>();
+    for (const { side } of history) {
+      const present = new Set(side.players.map((line) => line.id));
+      for (const [id, missed] of streak) {
+        const bucket = Math.min(3, missed);
+        seen[bucket] += 1;
+        if (present.has(id)) played[bucket] += 1;
+      }
+      for (const id of streak.keys()) streak.set(id, present.has(id) ? 0 : streak.get(id)! + 1);
+      for (const id of present) if (!streak.has(id)) streak.set(id, 0);
+    }
+  }
+  return DEFAULT_PLAY_RATES.map((prior, bucket) => (played[bucket]! + prior * 20) / (seen[bucket]! + 20)) as unknown as PlayRates;
+}
+
+/** ESPN injury words that keep a player out, and ones that make him doubtful. */
+const OUT = /^(out|injured reserve|suspended)/i;
+const DOUBT = /^(doubtful|questionable|day-to-day|game-time)/i;
+
+export function teamPlan(
+  games: readonly CbbBoxGame[],
+  teamId: string,
+  abbr: string,
+  asOf: number,
+  league: LeagueRates,
+  playRates: PlayRates = DEFAULT_PLAY_RATES,
+  roster: readonly CbbRosterPlayer[] | null = null,
+): TeamPlan {
+  const history = teamGames(games, teamId, asOf);
+  const onRoster = roster ? new Map(roster.map((player) => [player.id, player])) : null;
+  const made = {} as Record<TeamStat, number>;
+  const allowed = {} as Record<TeamStat, number>;
+  let weightSum = 0;
+  const madeSum = Object.fromEntries(TEAM_STATS.map((stat) => [stat, 0])) as Record<TeamStat, number>;
+  const allowedSum = Object.fromEntries(TEAM_STATS.map((stat) => [stat, 0])) as Record<TeamStat, number>;
+  interface Seen {
+    name: string;
+    position: CbbPosition;
+    first: number;
+    last: number;
+    w: number;
+    wMin: number;
+    wMin2: number;
+    n: number;
+    stats: Record<RateStat, number>;
+    minutes: number;
+  }
+  const seen = new Map<string, Seen>();
+  history.forEach(({ side, opp }, ago) => {
+    const w = 0.5 ** (ago / GAME_HALF_LIFE);
+    weightSum += w;
+    for (const stat of TEAM_STATS) {
+      madeSum[stat] += w * teamValue(side, stat);
+      allowedSum[stat] += w * teamValue(opp, stat);
+    }
+    for (const line of side.players) {
+      let row = seen.get(line.id);
+      if (!row) {
+        row = { name: line.name, position: line.position, first: ago, last: ago, w: 0, wMin: 0, wMin2: 0, n: 0, minutes: 0, stats: Object.fromEntries(RATE_STATS.map((stat) => [stat, 0])) as Record<RateStat, number> };
+        seen.set(line.id, row);
+      }
+      row.first = Math.max(row.first, ago);
+      row.last = Math.min(row.last, ago);
+      row.w += w;
+      row.wMin += w * line.min;
+      row.wMin2 += w * line.min * line.min;
+      row.n += 1;
+      row.minutes += w * line.min;
+      for (const stat of RATE_STATS) row.stats[stat] += w * lineValue(line, stat);
+    }
+  });
+  for (const stat of TEAM_STATS) {
+    made[stat] = (madeSum[stat] + TEAM_PRIOR_GAMES * league.team[stat]) / (weightSum + TEAM_PRIOR_GAMES);
+    allowed[stat] = (allowedSum[stat] + TEAM_PRIOR_GAMES * league.team[stat]) / (weightSum + TEAM_PRIOR_GAMES);
+  }
+  const players: PlanPlayer[] = [];
+  for (const [id, row] of seen) {
+    const listed = onRoster?.get(id);
+    if (onRoster && !listed) continue;
+    let play = playRates[Math.min(3, row.last)]!;
+    const injury = listed?.injury ?? null;
+    if (injury && OUT.test(injury)) play = 0;
+    else if (injury && DOUBT.test(injury)) play = Math.min(play, 0.5);
+    if (play <= 0) continue;
+    const mean = row.wMin / row.w;
+    const variance = Math.max(0, row.wMin2 / row.w - mean * mean);
+    const sd = Math.sqrt((row.n * variance + MINUTE_PRIOR_GAMES * MINUTE_PRIOR_SD ** 2) / (row.n + MINUTE_PRIOR_GAMES));
+    const prior = league.position[row.position];
+    const rates = Object.fromEntries(
+      RATE_STATS.map((stat) => [stat, (row.stats[stat] + prior[stat] * RATE_PRIOR_MINUTES) / (row.minutes + RATE_PRIOR_MINUTES)]),
+    ) as Record<RateStat, number>;
+    players.push({ id, name: listed?.name ?? row.name, position: listed?.position ?? row.position, play, min: mean, min_sd: sd, rates });
+  }
+  players.sort((a, b) => b.play * b.min - a.play * a.min || a.name.localeCompare(b.name));
+  return { id: teamId, abbr, games: history.length, players: players.filter((player) => player.min >= 1).slice(0, MAX_PLAYERS), made, allowed };
+}
+
+/** Per-game count `team` is expected to reach against `opp`: its own level times what `opp` allows, over the league's. */
+function expectedTeamStat(team: TeamPlan, opp: TeamPlan, league: LeagueRates, stat: TeamStat): number {
+  return (team.made[stat] * opp.allowed[stat]) / Math.max(1e-6, league.team[stat]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Simulation
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface Calibration {
+  /** Points spread shared by both sides in a draw (pace and officiating), and each side's own. */
+  shared_sd: number;
+  side_sd: number;
+  /** Win chances are softened (above 1) or sharpened (below 1) on the logit scale. */
+  temperature: number;
+  /** Multiplies each player stat's mean, fitted on earlier days. */
+  bias: Partial<Record<PlayerStat, number>>;
+  /** Widens (above 1) or narrows each published 10th to 90th range around the median. */
+  spread: Partial<Record<PlayerStat | 'margin' | 'combined' | 'points', number>>;
+}
+
+export const DEFAULT_CALIBRATION: Calibration = { shared_sd: 5, side_sd: 9, temperature: 1, bias: {}, spread: {} };
+
+export interface PlayerProjection {
+  id: string;
+  name: string;
+  position: CbbPosition;
+  side: 'home' | 'away';
+  /** Share of draws he played. */
+  play: number;
+  /** Bands over the draws he played. */
+  stats: Record<PlayerStat, Band>;
+}
+
+export interface GameProjection {
+  draws: number;
+  home_points: Band;
+  away_points: Band;
+  /** Home minus away. */
+  margin: Band;
+  combined: Band;
+  home_win: number;
+  /** Draws that needed overtime. */
+  overtime: number;
+  players: PlayerProjection[];
+}
+
+export interface GameInput {
+  home: TeamPlan;
+  away: TeamPlan;
+  home_points: number;
+  away_points: number;
+  league: LeagueRates;
+}
+
+const PLAYER_SHAPE = 6;
+const TEAM_SHAPE = 40;
+
+function quantile(sorted: ArrayLike<number>, q: number): number {
+  if (!sorted.length) return 0;
+  const position = (sorted.length - 1) * q;
+  const lo = Math.floor(position);
+  const hi = Math.ceil(position);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (position - lo);
+}
+
+export function band(values: ArrayLike<number>): Band {
+  const sorted = Float64Array.from(values).sort();
+  let sum = 0;
+  for (const value of sorted) sum += value;
+  return { mean: sorted.length ? sum / sorted.length : 0, p10: quantile(sorted, 0.1), p50: quantile(sorted, 0.5), p90: quantile(sorted, 0.9) };
+}
+
+/** Moves the band's mean and quantiles by `scale` and widens its range around the median by `spread`. */
+export function adjust(value: Band, scale = 1, spread = 1): Band {
+  const p50 = value.p50 * scale;
+  return { mean: value.mean * scale, p10: p50 - (p50 - value.p10 * scale) * spread, p50, p90: p50 + (value.p90 * scale - p50) * spread };
+}
+
+const logit = (p: number) => Math.log(clamp(p, 1e-6, 1 - 1e-6) / (1 - clamp(p, 1e-6, 1 - 1e-6)));
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+
+export function calibrateWin(p: number, temperature: number): number {
+  return sigmoid(logit(p) / temperature);
+}
+
+export function cbbSeed(gameId: string): number {
+  return fnv1a(`cbb:${gameId}`);
+}
+
+function gammaMean1(shape: number, rng: Rng): number {
+  return gamma(shape, rng) / shape;
+}
+
+interface SideDraw {
+  plan: TeamPlan;
+  points: number;
+  stats: Record<TeamStat, number>;
+}
+
+/** Splits one side's draw among its players. Writes NaN for a player who sits. */
+function playSide(draw: SideDraw, overtime: number, rng: Rng, out: Float64Array[][], index: number): void {
+  const players = draw.plan.players;
+  const minutes = new Float64Array(players.length);
+  let total = 0;
+  players.forEach((player, k) => {
+    if (rng() >= player.play) return;
+    minutes[k] = clamp(player.min + player.min_sd * normal(rng), 1, 40);
+    total += minutes[k]!;
+  });
+  if (total <= 0) {
+    for (const rows of out) for (const row of rows) row[index] = Number.NaN;
+    return;
+  }
+  const floor = 200 + 25 * overtime;
+  const scale = floor / total;
+  const cap = 40 + 5 * overtime;
+  for (let k = 0; k < players.length; k += 1) minutes[k] = Math.min(cap, minutes[k]! * scale);
+  const share = (stat: RateStat) => {
+    const weights = new Float64Array(players.length);
+    let sum = 0;
+    for (let k = 0; k < players.length; k += 1) {
+      if (minutes[k]! <= 0) continue;
+      weights[k] = minutes[k]! * players[k]!.rates[stat] * gammaMean1(PLAYER_SHAPE, rng);
+      sum += weights[k]!;
+    }
+    return { weights, sum };
+  };
+  const points = share('pts');
+  const others = Object.fromEntries((['reb', 'ast', 'tpm'] as const).map((stat) => [stat, share(stat)])) as Record<'reb' | 'ast' | 'tpm', { weights: Float64Array; sum: number }>;
+  for (let k = 0; k < players.length; k += 1) {
+    const row = out[k]!;
+    if (minutes[k]! <= 0) {
+      for (const series of row) series[index] = Number.NaN;
+      continue;
+    }
+    const pts = points.sum > 0 ? poisson((draw.points * points.weights[k]!) / points.sum, rng) : 0;
+    const reb = others.reb.sum > 0 ? poisson((draw.stats.reb * others.reb.weights[k]!) / others.reb.sum, rng) : 0;
+    const ast = others.ast.sum > 0 ? poisson((draw.stats.ast * others.ast.weights[k]!) / others.ast.sum, rng) : 0;
+    const tpm = others.tpm.sum > 0 ? Math.min(Math.floor(pts / 3), poisson((draw.stats.tpm * others.tpm.weights[k]!) / others.tpm.sum, rng)) : 0;
+    row[0]![index] = Math.round(minutes[k]!);
+    row[1]![index] = pts;
+    row[2]![index] = reb;
+    row[3]![index] = ast;
+    row[4]![index] = tpm;
+    row[5]![index] = pts + reb + ast;
+  }
+}
+
+export interface SimulatedGame {
+  projection: GameProjection;
+  raw: { homePoints: Float64Array; awayPoints: Float64Array; homeWin: number; players: Map<string, Float64Array[]> };
+}
+
+/** Plays one game `draws` times. Player bands are over the draws each player played. */
+export function simulateGame(input: GameInput, draws: number, seed: number, calibration: Calibration = DEFAULT_CALIBRATION): SimulatedGame {
+  const rng = mulberry32(seed);
+  const { home, away, league } = input;
+  const homePoints = new Float64Array(draws);
+  const awayPoints = new Float64Array(draws);
+  const series = (plan: TeamPlan) => plan.players.map(() => PLAYER_STATS.map(() => new Float64Array(draws)));
+  const homeRows = series(home);
+  const awayRows = series(away);
+  const expectedStats = (team: TeamPlan, opp: TeamPlan) => Object.fromEntries(TEAM_STATS.map((stat) => [stat, expectedTeamStat(team, opp, league, stat)])) as Record<TeamStat, number>;
+  const homeStats = expectedStats(home, away);
+  const awayStats = expectedStats(away, home);
+  let homeWins = 0;
+  let overtime = 0;
+  for (let draw = 0; draw < draws; draw += 1) {
+    const shared = calibration.shared_sd * normal(rng);
+    let h = Math.max(25, Math.round(input.home_points + shared + calibration.side_sd * normal(rng)));
+    let a = Math.max(25, Math.round(input.away_points + shared + calibration.side_sd * normal(rng)));
+    let periods = 0;
+    while (h === a && periods < 6) {
+      periods += 1;
+      h += Math.max(0, Math.round(input.home_points / 8 + 3 * normal(rng)));
+      a += Math.max(0, Math.round(input.away_points / 8 + 3 * normal(rng)));
+    }
+    if (h === a) h += rng() < 0.5 ? 1 : -1;
+    if (periods) overtime += 1;
+    homePoints[draw] = h;
+    awayPoints[draw] = a;
+    if (h > a) homeWins += 1;
+    const sideStats = (expected: Record<TeamStat, number>, points: number, mean: number) => {
+      const pace = points / Math.max(1, mean);
+      const length = (200 + 25 * periods) / 200;
+      return Object.fromEntries(
+        TEAM_STATS.map((stat) => [stat, expected[stat] * length * (SCORING_LINKED.has(stat) ? pace : 1) * gammaMean1(TEAM_SHAPE, rng)]),
+      ) as Record<TeamStat, number>;
+    };
+    playSide({ plan: home, points: h, stats: sideStats(homeStats, h, input.home_points) }, periods, rng, homeRows, draw);
+    playSide({ plan: away, points: a, stats: sideStats(awayStats, a, input.away_points) }, periods, rng, awayRows, draw);
+  }
+  const margins = homePoints.map((value, draw) => value - awayPoints[draw]!);
+  const combined = homePoints.map((value, draw) => value + awayPoints[draw]!);
+  const players: PlayerProjection[] = [];
+  const raw = new Map<string, Float64Array[]>();
+  for (const [side, plan, rows] of [['away', away, awayRows], ['home', home, homeRows]] as const) {
+    plan.players.forEach((player, k) => {
+      const row = rows[k]!;
+      raw.set(player.id, row);
+      const played = row[0]!.filter((value) => !Number.isNaN(value)).length;
+      const stats = Object.fromEntries(
+        PLAYER_STATS.map((stat, s) => {
+          const values = row[s]!.filter((value) => !Number.isNaN(value));
+          return [stat, adjust(band(values), calibration.bias[stat] ?? 1, calibration.spread[stat] ?? 1)];
+        }),
+      ) as Record<PlayerStat, Band>;
+      players.push({ id: player.id, name: player.name, position: player.position, side, play: played / draws, stats });
+    });
+  }
+  const rawWin = homeWins / draws;
+  return {
+    projection: {
+      draws,
+      home_points: adjust(band(homePoints), 1, calibration.spread.points ?? 1),
+      away_points: adjust(band(awayPoints), 1, calibration.spread.points ?? 1),
+      margin: adjust(band(margins), 1, calibration.spread.margin ?? 1),
+      combined: adjust(band(combined), 1, calibration.spread.combined ?? 1),
+      home_win: calibrateWin(rawWin, calibration.temperature),
+      overtime: overtime / draws,
+      players,
+    },
+    raw: { homePoints, awayPoints, homeWin: rawWin, players: raw },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Walk-forward check
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface WalkForwardResult {
+  games: number;
+  from: string | null;
+  through: string | null;
+  settings: RatingSettings;
+  win_brier: number;
+  win_log_loss: number;
+  /** Brier of always taking the home side's season-long share. */
+  base_brier: number;
+  margin_mae: number;
+  combined_mae: number;
+  /** Share of outcomes inside the published 10th to 90th range. */
+  coverage: Partial<Record<PlayerStat | 'margin' | 'combined', number>>;
+  mae: Partial<Record<PlayerStat, number>>;
+  player_rows: number;
+  play_rates: PlayRates;
+  calibration: Calibration;
+}
+
+interface Check {
+  band: Band;
+  actual: number;
+}
+
+function coverageAt(rows: readonly Check[], spread: number): number {
+  if (!rows.length) return Number.NaN;
+  let inside = 0;
+  for (const row of rows) {
+    const wide = adjust(row.band, 1, spread);
+    // Counting stats land on whole numbers; a range that rounds to include the value covers it.
+    if (row.actual >= Math.floor(wide.p10 + 1e-9) && row.actual <= Math.ceil(wide.p90 - 1e-9)) inside += 1;
+  }
+  return inside / rows.length;
+}
+
+function fitSpread(rows: readonly Check[]): number {
+  let best = 1;
+  let gap = Number.POSITIVE_INFINITY;
+  for (let spread = 0.3; spread <= 2.501; spread += 0.02) {
+    const miss = Math.abs(coverageAt(rows, spread) - 0.8);
+    if (miss < gap - 1e-9) {
+      gap = miss;
+      best = Number(spread.toFixed(2));
+    }
+  }
+  return best;
+}
+
+function fitBias(rows: readonly Check[]): number {
+  if (rows.length < 150) return 1;
+  let projected = 0;
+  let actual = 0;
+  for (const row of rows) {
+    projected += row.band.mean;
+    actual += row.actual;
+  }
+  return projected > 0 ? Number(clamp(actual / projected, 0.8, 1.25).toFixed(3)) : 1;
+}
+
+const dayMemo = new Map<string, string>();
+
+/** The Chicago date a game starts on. */
+export function chicagoDay(iso: string): string {
+  let day = dayMemo.get(iso);
+  if (day === undefined) {
+    day = chicagoDate(new Date(iso));
+    dayMemo.set(iso, day);
+  }
+  return day;
+}
+
+/** Start of a Chicago day, as the rating fit's cutoff: every game of earlier days has ended. */
+function dayStart(day: string): number {
+  return Date.parse(`${day}T09:00:00Z`);
+}
+
+function meanLogLoss(rows: readonly { p: number; y: number }[]): number {
+  if (!rows.length) return Number.NaN;
+  return rows.reduce((sum, row) => sum - (row.y ? Math.log(clamp(row.p, 1e-6, 1)) : Math.log(clamp(1 - row.p, 1e-6, 1))), 0) / rows.length;
+}
+
+/**
+ * Plays every major-conference box score from the season's third week on, each from what was known the morning of
+ * its game, and fits the calibration from how those draws compared with what happened.
+ */
+export function walkForward(results: readonly CbbResult[], games: readonly CbbBoxGame[], majors: ReadonlySet<string>, outside: OutsideTest, draws = 400, warmupDays = 14, maxGames = 900): WalkForwardResult {
+  const first = results.reduce((min, result) => (result.start_time < min ? result.start_time : min), '9999');
+  const start = first === '9999' ? null : chicagoDay(first);
+  // The latest `maxGames` box scores past the warm-up: enough to fit on, and a run's time stays bounded all season.
+  const scored = start
+    ? games
+        .filter((game) => chicagoDay(game.start_time) >= shiftDay(start, warmupDays))
+        .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id))
+        .slice(-maxGames)
+    : [];
+  const days = [...new Set(scored.map((game) => chicagoDay(game.start_time)))].sort();
+  const checkedResults = results.filter((result) => (majors.has(result.home) || majors.has(result.away)) && days.length && chicagoDay(result.start_time) >= days[0]!);
+
+  // 1. Rating settings and score spreads, from every major-conference score on the checked days.
+  let settings = DEFAULT_RATING_SETTINGS;
+  let bestError = Number.POSITIVE_INFINITY;
+  let residuals: { home: number; away: number }[] = [];
+  const resultDays = [...new Set(checkedResults.map((result) => chicagoDay(result.start_time)))].sort();
+  for (const candidate of RATING_GRID) {
+    let error = 0;
+    const rows: { home: number; away: number }[] = [];
+    for (const day of resultDays) {
+      const ratings = fitRatings(results, dayStart(day), outside, candidate);
+      for (const result of checkedResults) {
+        if (chicagoDay(result.start_time) !== day) continue;
+        const venue = result.neutral ? 0 : 1;
+        const home = expectedPoints(ratings, result.home, result.away, venue, outside);
+        const away = expectedPoints(ratings, result.away, result.home, -venue, outside);
+        rows.push({ home: result.home_score - home, away: result.away_score - away });
+        error += (result.home_score - result.away_score - (home - away)) ** 2;
+      }
+    }
+    if (rows.length && error / rows.length < bestError) {
+      bestError = error / rows.length;
+      settings = candidate;
+      residuals = rows;
+    }
+  }
+  let shared = DEFAULT_CALIBRATION.shared_sd;
+  let side = DEFAULT_CALIBRATION.side_sd;
+  if (residuals.length >= 40) {
+    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    const mh = mean(residuals.map((row) => row.home));
+    const ma = mean(residuals.map((row) => row.away));
+    const variance = mean(residuals.flatMap((row) => [(row.home - mh) ** 2, (row.away - ma) ** 2]));
+    const covariance = Math.max(0, mean(residuals.map((row) => (row.home - mh) * (row.away - ma))));
+    shared = Math.sqrt(covariance);
+    side = Math.sqrt(Math.max(1, variance - covariance));
+  }
+  const base: Calibration = { ...DEFAULT_CALIBRATION, shared_sd: Number(shared.toFixed(2)), side_sd: Number(side.toFixed(2)) };
+
+  // 2. Draws for every checked box score.
+  const wins: { p: number; y: number }[] = [];
+  const marginRows: Check[] = [];
+  const combinedRows: Check[] = [];
+  const pointRows: Check[] = [];
+  const playerRows: Record<PlayerStat, Check[]> = Object.fromEntries(PLAYER_STATS.map((stat) => [stat, []])) as unknown as Record<PlayerStat, Check[]>;
+  let playRates: PlayRates = DEFAULT_PLAY_RATES;
+  for (const day of days) {
+    const asOf = dayStart(day);
+    const ratings = fitRatings(results, asOf, outside, settings);
+    const league = leagueRates(games, asOf);
+    playRates = fitPlayRates(games, majors, asOf);
+    for (const game of scored) {
+      if (chicagoDay(game.start_time) !== day) continue;
+      const venue = game.neutral ? 0 : 1;
+      const home = teamPlan(games, game.home.id, game.home.abbr, asOf, league, playRates);
+      const away = teamPlan(games, game.away.id, game.away.abbr, asOf, league, playRates);
+      if (!home.players.length || !away.players.length) continue;
+      const input: GameInput = {
+        home,
+        away,
+        league,
+        home_points: expectedPoints(ratings, game.home.id, game.away.id, venue, outside),
+        away_points: expectedPoints(ratings, game.away.id, game.home.id, -venue, outside),
+      };
+      const sim = simulateGame(input, draws, cbbSeed(game.id), base);
+      const margin = game.home.points - game.away.points;
+      wins.push({ p: sim.raw.homeWin, y: margin > 0 ? 1 : 0 });
+      marginRows.push({ band: sim.projection.margin, actual: margin });
+      combinedRows.push({ band: sim.projection.combined, actual: game.home.points + game.away.points });
+      pointRows.push({ band: sim.projection.home_points, actual: game.home.points }, { band: sim.projection.away_points, actual: game.away.points });
+      for (const box of [game.home, game.away]) {
+        // Only majors' players are published, so only theirs are checked.
+        if (!majors.has(box.id)) continue;
+        const lines = new Map(box.players.map((line) => [line.id, line]));
+        for (const player of sim.projection.players) {
+          const line = lines.get(player.id);
+          if (!line || player.play === 0) continue;
+          const actual: Record<PlayerStat, number> = { min: line.min, pts: line.pts, reb: line.oreb + line.dreb, ast: line.ast, tpm: line.tpm, pra: line.pts + line.oreb + line.dreb + line.ast };
+          for (const stat of PLAYER_STATS) playerRows[stat].push({ band: player.stats[stat], actual: actual[stat] });
+        }
+      }
+    }
+  }
+  const empty = { games: 0, from: null, through: null, settings, win_brier: Number.NaN, win_log_loss: Number.NaN, base_brier: Number.NaN, margin_mae: Number.NaN, combined_mae: Number.NaN, coverage: {}, mae: {}, player_rows: 0, play_rates: playRates, calibration: base };
+  if (!wins.length) return empty;
+
+  // 3. Calibration on those draws.
+  let temperature = 1;
+  let bestLoss = meanLogLoss(wins);
+  for (let t = 0.6; t <= 2.001; t += 0.05) {
+    const loss = meanLogLoss(wins.map((row) => ({ p: calibrateWin(row.p, t), y: row.y })));
+    if (loss < bestLoss - 1e-9) {
+      bestLoss = loss;
+      temperature = Number(t.toFixed(2));
+    }
+  }
+  const bias: Calibration['bias'] = {};
+  const spread: Calibration['spread'] = {};
+  const coverage: WalkForwardResult['coverage'] = {};
+  const mae: WalkForwardResult['mae'] = {};
+  for (const stat of PLAYER_STATS) {
+    const rows = playerRows[stat];
+    if (!rows.length) continue;
+    const scale = fitBias(rows);
+    if (scale !== 1) bias[stat] = scale;
+    const scaled = rows.map((row) => ({ band: adjust(row.band, scale, 1), actual: row.actual }));
+    spread[stat] = fitSpread(scaled);
+    coverage[stat] = Number(coverageAt(scaled, spread[stat]!).toFixed(3));
+    mae[stat] = Number((scaled.reduce((sum, row) => sum + Math.abs(row.band.mean - row.actual), 0) / scaled.length).toFixed(2));
+  }
+  for (const [key, rows] of [['margin', marginRows], ['combined', combinedRows], ['points', pointRows]] as const) {
+    spread[key] = fitSpread(rows);
+    if (key !== 'points') coverage[key] = Number(coverageAt(rows, spread[key]!).toFixed(3));
+  }
+  const calibrated = wins.map((row) => ({ p: calibrateWin(row.p, temperature), y: row.y }));
+  const homeShare = wins.reduce((sum, row) => sum + row.y, 0) / wins.length;
+  const brier = (rows: readonly { p: number; y: number }[]) => rows.reduce((sum, row) => sum + (row.p - row.y) ** 2, 0) / rows.length;
+  return {
+    games: wins.length,
+    from: days[0] ?? null,
+    through: days.at(-1) ?? null,
+    settings,
+    win_brier: Number(brier(calibrated).toFixed(4)),
+    win_log_loss: Number(meanLogLoss(calibrated).toFixed(4)),
+    base_brier: Number(brier(wins.map((row) => ({ p: homeShare, y: row.y }))).toFixed(4)),
+    margin_mae: Number((marginRows.reduce((sum, row) => sum + Math.abs(row.band.mean - row.actual), 0) / marginRows.length).toFixed(2)),
+    combined_mae: Number((combinedRows.reduce((sum, row) => sum + Math.abs(row.band.mean - row.actual), 0) / combinedRows.length).toFixed(2)),
+    coverage,
+    mae,
+    player_rows: playerRows.pts.length,
+    play_rates: playRates.map((rate) => Number(rate.toFixed(3))) as unknown as PlayRates,
+    calibration: { ...base, temperature, bias, spread },
+  };
+}
+
+export function shiftDay(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}

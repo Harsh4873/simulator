@@ -2,50 +2,34 @@ name: CBB probe
 on:
   push:
     branches: [cbb-projections]
-    paths: [.github/workflows/cbb-probe.yml]
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
-      - name: Measure ESPN box-score coverage by conference
+          node-version: "22.21.1"
+          cache: npm
+      - run: npm ci
+      - name: Build the college basketball slate from live feeds
+        run: node --experimental-strip-types scripts/build-cbb-slate.ts
+      - name: Summarize what was built
         run: |
-          cat > probe.mjs <<'JS'
-          const B = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball';
-          const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(r.status + ' ' + u); return r.json(); };
-          const conf = new Map();
-          const groups = await get(`${B}/groups`);
-          for (const c of groups.groups[0].children) for (const t of c.teams ?? []) conf.set(String(t.id), c.abbreviation);
-          const rows = new Map();
-          const add = (k, f) => { const r = rows.get(k) ?? { games: 0, fullBox: 0, minutes: 0, fullPbp: 0, players: 0, shot: 0 }; f(r); rows.set(k, r); };
-          for (const d of ['20261121', '20261128', '20261202']) {
-            const sb = await get(`${B}/scoreboard?dates=${d}&groups=50&limit=400`);
-            const ids = sb.events.filter((e) => e.status?.type?.completed).map((e) => e.id);
-            let i = 0;
-            await Promise.all(Array.from({ length: 8 }, async () => {
-              while (i < ids.length) {
-                const id = ids[i++];
-                try {
-                  const s = await get(`${B}/summary?event=${id}`);
-                  const c = s.header.competitions[0];
-                  const box = s.boxscore?.players ?? [];
-                  for (const comp of c.competitors) {
-                    const k = conf.get(String(comp.team.id)) ?? 'non-D1';
-                    const side = box.find((p) => String(p.team.id) === String(comp.team.id));
-                    const played = (side?.statistics?.[0]?.athletes ?? []).filter((a) => a.stats?.length).length;
-                    add(k, (r) => { r.games++; if (c.boxscoreSource === 'full') r.fullBox++; if (c.boxscoreMinutes) r.minutes++; if (c.playByPlaySource === 'full') r.fullPbp++; if (c.shotChartAvailable) r.shot++; r.players += played; });
-                  }
-                } catch (e) { console.log('skip', id, e.message); }
-              }
-            }));
-          }
-          const out = [...rows].sort((a, b) => b[1].games - a[1].games).map(([k, r]) => `${k.padEnd(10)} games ${String(r.games).padStart(4)} fullBox ${(r.fullBox / r.games * 100).toFixed(0).padStart(3)}% minutes ${(r.minutes / r.games * 100).toFixed(0).padStart(3)}% pbp ${(r.fullPbp / r.games * 100).toFixed(0).padStart(3)}% shotchart ${(r.shot / r.games * 100).toFixed(0).padStart(3)}% players/game ${(r.players / r.games).toFixed(1)}`);
-          console.log(out.join('\n'));
-          const inj = await get(`${B}/injuries`);
-          console.log('injuries feed teams', (inj.injuries ?? []).length);
-          JS
-          node probe.mjs
+          ls -la public/data/cbb.json data/cbb-cache.json
+          jq -c '{dates, conferences, games: (.games|length), later: (.later|length), ratings: (.ratings|length), model: .model}' public/data/cbb.json
+          jq -c '.ratings[0:25][] | [.name, .conference, .record, .offense, .defense, .net]' public/data/cbb.json
+          jq -c '[.games[], .later[]] | .[] | [.status, .away.abbreviation, .away.score, .home.abbreviation, .home.score, .neutral_site, (.sim.home_win // null), (.sim.away_points.mean // null), (.sim.home_points.mean // null), (.sim.players|length? // 0)]' public/data/cbb.json | head -80
+          jq -c '[.games[] | select(.status=="final" and .sim != null)][0:3][] | {g: (.away.abbreviation + " @ " + .home.abbreviation), players: [.sim.players[] | {name, side, play, pts: .stats.pts, min: .stats.min, reb: .stats.reb, actual}]}' public/data/cbb.json
+          jq -c '[.later[] | select(.sim != null)][0:2][] | {g: (.away.abbreviation + " @ " + .home.abbreviation), players: [.sim.players[] | {name, side, play, pts: .stats.pts, min: .stats.min}]}' public/data/cbb.json
+      - name: Second run reads only what is new
+        run: node --experimental-strip-types scripts/build-cbb-slate.ts
+      - name: Verify
+        run: |
+          node --experimental-strip-types --test tests/cbb.test.ts tests/sport-toggle.test.ts
+          npm run typecheck
+          npm run build
+          npm run validate-artifact

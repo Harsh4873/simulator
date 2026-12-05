@@ -19,6 +19,7 @@ const KNOWN_DATA = [
   '/prop-calibration.json',
   '/sims/index.json',
   '/nfl.json',
+  '/cbb.json',
   '/esports.json',
 ];
 
@@ -46,6 +47,35 @@ function nflFile(now: Date): string {
       competition: null,
       projection: null,
       projection_note: 'Projection is not fitted.',
+    }],
+  });
+}
+
+function cbbFile(now: Date): string {
+  const today = chicagoDate(now);
+  const yesterday = shiftChicagoDate(today, -1);
+  const side = { score: null, logo_url: null, color: null, alternate_color: null, record: null, rank: null };
+  return JSON.stringify({
+    sport: 'cbb',
+    source: 'ESPN men\'s college basketball scoreboards and box scores',
+    generated_at: now.toISOString(),
+    timezone: 'America/Chicago',
+    dates: [yesterday, today],
+    conferences: ['ACC', 'Big East', 'Big Ten', 'Big 12', 'SEC'],
+    later: [],
+    ratings: [],
+    model: { fitted: false, name: 'none', note: 'Projection is not fitted yet: too few checked games this season.', validation: null },
+    games: [{
+      id: '501',
+      start_time: new Date(now.getTime() + 3_600_000).toISOString(),
+      status: 'scheduled',
+      venue: 'Rupp Arena',
+      neutral_site: false,
+      conference_game: false,
+      away: { ...side, id: '1', name: 'Gonzaga Bulldogs', short_name: 'Gonzaga', abbreviation: 'GONZ', conference: null },
+      home: { ...side, id: '2', name: 'Kentucky Wildcats', short_name: 'Kentucky', abbreviation: 'UK', conference: 'SEC' },
+      sim: null,
+      note: 'Projection is not fitted yet: too few checked games this season.',
     }],
   });
 }
@@ -134,16 +164,18 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     const fetched: string[] = [];
     globals.fetch = async (url: string) => {
       fetched.push(String(url));
-      const ok = url.endsWith('/slate.json') || url.endsWith('/rate-card.json') || (feeds && (url.endsWith('/nfl.json') || url.endsWith('/esports.json')));
+      const ok = url.endsWith('/slate.json') || url.endsWith('/rate-card.json') || (feeds && (url.endsWith('/nfl.json') || url.endsWith('/cbb.json') || url.endsWith('/esports.json')));
       const body = url.endsWith('/slate.json')
         ? JSON.stringify(slate)
         : url.endsWith('/rate-card.json')
           ? JSON.stringify(card)
           : url.endsWith('/nfl.json')
             ? nflFile(now)
-            : url.endsWith('/esports.json')
-              ? esportsFile(now)
-              : '';
+            : url.endsWith('/cbb.json')
+              ? cbbFile(now)
+              : url.endsWith('/esports.json')
+                ? esportsFile(now)
+                : '';
       return new Response(body, { status: ok ? 200 : 404 });
     };
     globals.setInterval = () => 0;
@@ -171,8 +203,8 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     assert.equal(group?.getAttribute('aria-label'), 'Sport');
     assert.match(document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '', /NBA simulator/);
     const buttons = [...document.querySelectorAll('[data-sport]')];
-    assert.deepEqual(buttons.map((button) => button.getAttribute('data-sport')), ['nba', 'nfl', 'esports']);
-    assert.deepEqual(buttons.map((button) => button.getAttribute('aria-label')), ['NBA', 'NFL', 'Esports']);
+    assert.deepEqual(buttons.map((button) => button.getAttribute('data-sport')), ['nba', 'cbb', 'nfl', 'esports']);
+    assert.deepEqual(buttons.map((button) => button.getAttribute('aria-label')), ['NBA', 'College basketball', 'NFL', 'Esports']);
     for (const button of buttons) {
       assert.equal(button.getAttribute('type'), 'button');
       assert.equal(button.getAttribute('role'), 'radio');
@@ -190,11 +222,26 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     assert.ok(document.querySelector('button[data-event]'));
     assert.equal(checked(document), 'nba');
     assert.equal(tab(document, 'nba'), '0');
+    assert.equal(tab(document, 'cbb'), '-1');
     assert.equal(tab(document, 'nfl'), '-1');
     assert.equal(tab(document, 'esports'), '-1');
     key(document, page.window, '[data-desk-tab="projections"]', 'ArrowRight');
     assert.equal(checked(document), 'nba');
     assert.ok(document.querySelector('button[data-event]'));
+
+    key(document, page.window, '[data-sport="nba"]', 'ArrowRight');
+    await flush();
+    assert.equal(checked(document), 'cbb');
+    assert.equal(tab(document, 'cbb'), '0');
+    assert.equal(tab(document, 'nba'), '-1');
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /Kentucky/);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /Gonzaga/);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /not fitted yet/);
+    assert.equal(document.querySelector('button[data-event]'), null);
+    assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), true);
+    assert.equal(/lean|spread|moneyline|odds/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
+    assert.equal(page.session.get('simulator.sport'), 'cbb');
 
     document.querySelector<HTMLButtonElement>('[data-sport="nfl"]')?.click();
     await flush();
