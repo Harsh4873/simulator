@@ -66,7 +66,9 @@ import { renderDailyPanel } from './daily-panel.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
 import { parseEsportsDocument, renderEsports } from './esports/props.ts';
-import { parseNhlSlate, renderNhlSlate, type NhlFeedSlate } from './nhl/feed.ts';
+import { nhlGameLineValues, playNhlGame, renderNhlBox, type NhlBoxResult } from './nhl/box.ts';
+import { parseNhlSlate, renderNhlSlate, type NhlFeedGame, type NhlFeedSlate } from './nhl/feed.ts';
+import { defaultNhlForm, defaultNhlLine, findNhlPlayer, isNhlMarket, nhlMarketValues, renderNhlPlayerPanel, renderNhlPropResults, type NhlPanelTab, type NhlPropForm } from './nhl/panel.ts';
 import { initialNhlPropsState, nhlPropsClick, parseNhlLine, renderNhlProps, type NhlPropsState } from './nhl/props.ts';
 import { parseCbbSlate, renderCbbSlate } from './cbb/view.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from './feed.ts';
@@ -188,6 +190,13 @@ let nflPanelTab: NflPanelTab = 'forecast';
 let nflForm: NflPropForm | null = null;
 let nflProj = initialNflProjectionState();
 let nflDrawTimer: ReturnType<typeof setTimeout> | null = null;
+/** Each NHL game played on this page, and the box score and player sheet open. */
+const nhlBoxes = new Map<string, NhlBoxResult>();
+let nhlRunning = false;
+let nhlView: { game: NhlFeedGame; box: NhlBoxResult } | null = null;
+let nhlPanelPlayer: string | null = null;
+let nhlPanelTab: NhlPanelTab = 'forecast';
+let nhlForm: NhlPropForm | null = null;
 let nbaFailed = false;
 
 function storedLineups(): string | null {
@@ -1255,6 +1264,16 @@ function onDeskClick(event: Event): void {
   }
   if (nflView && onNflPanelClick(target)) return;
   if (currentSport() === 'nfl' && feedTab === 'projections' && onNflProjectionClick(target)) return;
+  const nhlSimulate = target.closest('button[data-nhl-simulate]');
+  if (nhlSimulate instanceof HTMLButtonElement) {
+    if (!nhlSimulate.disabled) void onNhlSimulate(nhlSimulate);
+    return;
+  }
+  if (target.closest('[data-nhl-back]')) {
+    closeNhlBox();
+    return;
+  }
+  if (nhlView && onNhlPanelClick(target)) return;
   if (target.closest('[data-retry]')) {
     const selected = currentSport();
     if (selected === 'nba') {
@@ -1615,6 +1634,24 @@ function onPropEdit(event: Event): void {
     paintNflPropResults();
     return;
   }
+  if (event.target instanceof HTMLInputElement && event.target.matches('[data-game-line]') && nhlView && event.target.closest('[data-nhl-event]')) {
+    const kind = event.target.dataset.gameLine === 'margin' ? 'margin' : 'total';
+    const result = boxRoot?.querySelector(`[data-line-result="${kind}"]`);
+    if (!result) return;
+    const line = Number(event.target.value);
+    if (!event.target.value || !Number.isFinite(line)) {
+      result.textContent = 'Enter a line.';
+      return;
+    }
+    const p = lineProbability(nhlGameLineValues(nhlView.box, kind), line);
+    result.textContent = `Above ${(p.over * 100).toFixed(1)}%; below ${(p.under * 100).toFixed(1)}%; push ${(p.push * 100).toFixed(1)}%.`;
+    return;
+  }
+  if (event.target instanceof Element && event.target.closest('[data-nhl-prop-form]')) {
+    readNhlForm();
+    paintNhlPropResults();
+    return;
+  }
   if(event.target instanceof HTMLInputElement&&event.target.matches('[data-game-line]')&&view){
     const kind=event.target.dataset.gameLine,values=kind==='total'?view.result.combinedTotals:marginsOf(view.result);
     const result=document.querySelector(`[data-line-result="${kind}"]`);
@@ -1713,6 +1750,13 @@ function onKey(event: KeyboardEvent): void {
     next?.focus();
     return;
   }
+  if (event.target instanceof Element && event.target.matches('[data-panel-tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && nhlView && nhlPanelPlayer) {
+    event.preventDefault();
+    nhlPanelTab = event.key === 'Home' ? 'forecast' : event.key === 'End' ? 'props' : nhlPanelTab === 'forecast' ? 'props' : 'forecast';
+    syncNhlPanel();
+    document.getElementById(`${nhlPanelTab}-tab`)?.focus();
+    return;
+  }
   if(event.target instanceof Element && event.target.matches('[data-panel-tab]') && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key) && nflView && nflPanelPlayer){
     event.preventDefault();nflPanelTab=event.key==='Home'?'forecast':event.key==='End'?'props':nflPanelTab==='forecast'?'props':'forecast';syncNflPanel();document.getElementById(`${nflPanelTab}-tab`)?.focus();return;
   }
@@ -1741,6 +1785,10 @@ function onKey(event: KeyboardEvent): void {
     closeNflPanel();
     return;
   }
+  if (event.key === 'Escape' && nhlView && nhlPanelPlayer !== null) {
+    closeNhlPanel();
+    return;
+  }
   if (event.key !== 'Escape' || panelAthlete === null) return;
   document.querySelector<HTMLButtonElement>(`button[data-athlete="${CSS.escape(panelAthlete)}"]`)?.focus();
   panelAthlete = nextPanelAthlete(panelAthlete, null);
@@ -1756,7 +1804,7 @@ function bind(): void {
   desk.addEventListener('change', onPropEdit);
   desk.addEventListener('submit', (event) => {
     const target = event.target;
-    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form], [data-nflp-form]')) event.preventDefault();
+    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form], [data-nflp-form], [data-nhl-prop-form]')) event.preventDefault();
   });
   desk.addEventListener('error', onImageError, true);
   document.addEventListener('keydown', onKey);
@@ -1923,6 +1971,8 @@ function restoreNbaChrome(): void {
 function parkNbaViews(): void {
   nflView = null;
   nflPanelPlayer = null;
+  nhlView = null;
+  nhlPanelPlayer = null;
   stopPrefetch();
   leaveSimulation();
   view = null;
@@ -2496,6 +2546,171 @@ function navigateFeedTab(mode: 'games' | 'projections'): void {
   if (currentSport() === 'nfl') showNflTab();
 }
 
+function nhlGame(id: string): NhlFeedGame | null {
+  return nhlSlate ? [...nhlSlate.games, ...nhlSlate.later].find((game) => game.id === id) ?? null : null;
+}
+
+function showNhlBox(game: NhlFeedGame, box: NhlBoxResult): void {
+  if (!boxRoot) return;
+  nhlView = { game, box };
+  nhlPanelPlayer = null;
+  syncNhlPanel();
+  boxRoot.innerHTML = renderNhlBox(game, box, new Date());
+  applyHiddenSections(boxRoot);
+  const games = gamesFrame();
+  if (games) games.hidden = true;
+  if (stageFrame) stageFrame.hidden = false;
+  window.scrollTo(0, 0);
+  boxRoot.querySelector<HTMLButtonElement>('[data-nhl-back]')?.focus();
+}
+
+/** Plays the game's published plan on the page, as the NFL and NBA Simulate do, and opens its box score. */
+async function onNhlSimulate(button: HTMLButtonElement): Promise<void> {
+  const id = button.dataset.nhlSimulate ?? '';
+  const game = nhlGame(id);
+  if (!game || nhlRunning || currentSport() !== 'nhl') return;
+  const key = `${nhlSlate?.generated_at ?? ''}:${id}`;
+  const cached = nhlBoxes.get(key);
+  if (cached) {
+    showNhlBox(game, cached);
+    return;
+  }
+  nhlRunning = true;
+  button.disabled = true;
+  const screen = openSimClock(game);
+  paintSimClock(screen, 0.15);
+  try {
+    // Let the clock paint before the draws hold the page.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const box = playNhlGame(game);
+    if (!box) throw new Error('This game has no simulation yet. It is added at the next refresh.');
+    paintSimClock(screen, 1);
+    nhlBoxes.set(key, box);
+    if (currentSport() === 'nhl') showNhlBox(game, box);
+  } catch (error) {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'alert');
+    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
+    button.after(status);
+  } finally {
+    closeSimClock(screen);
+    nhlRunning = false;
+    if (button.isConnected) button.disabled = false;
+  }
+}
+
+function closeNhlBox(): void {
+  const id = boxRoot?.querySelector<HTMLElement>('[data-nhl-event]')?.dataset.nhlEvent ?? '';
+  nhlPanelPlayer = null;
+  syncNhlPanel();
+  nhlView = null;
+  if (stageFrame) stageFrame.hidden = true;
+  const games = gamesFrame();
+  if (games) games.hidden = false;
+  boxRoot?.replaceChildren();
+  if (id) slateRoot?.querySelector<HTMLButtonElement>(`[data-nhl-simulate="${CSS.escape(id)}"]`)?.focus();
+}
+
+/** Handles a click inside the NHL box score or its player sheet. True when the click was the panel's. */
+function onNhlPanelClick(target: Element): boolean {
+  const player = target.closest('button[data-nhl-athlete]');
+  if (player instanceof HTMLButtonElement) {
+    const id = player.dataset.nhlAthlete ?? '';
+    if (!id || !nhlView) return true;
+    if (nhlPanelPlayer === id) {
+      closeNhlPanel();
+      return true;
+    }
+    const found = findNhlPlayer(nhlView.game, id);
+    nhlPanelPlayer = found ? id : null;
+    nhlForm = found ? defaultNhlForm(nhlView.box, found) : null;
+    syncNhlPanel();
+    if (nhlPanelPlayer) document.getElementById(`${nhlPanelTab}-tab`)?.focus();
+    return true;
+  }
+  if (!nhlPanelPlayer || !target.closest('[data-nhl-panel], .panel-fallback')) return false;
+  if (target.closest('[data-close]')) {
+    closeNhlPanel();
+    return true;
+  }
+  const tab = target.closest('[data-panel-tab]');
+  if (tab instanceof HTMLButtonElement) {
+    nhlPanelTab = tab.dataset.panelTab === 'props' ? 'props' : 'forecast';
+    syncNhlPanel();
+    document.getElementById(`${nhlPanelTab}-tab`)?.focus();
+    return true;
+  }
+  const market = target.closest('button[data-nhl-market]');
+  if (market instanceof HTMLButtonElement && nhlView) {
+    const value = market.dataset.nhlMarket ?? '';
+    const found = findNhlPlayer(nhlView.game, nhlPanelPlayer);
+    if (!isNhlMarket(value) || !found) return true;
+    nhlForm = { ...defaultNhlForm(nhlView.box, found, value), side: nhlForm?.side ?? 'over', odds: nhlForm?.odds ?? '' };
+    syncNhlPanel();
+    playerFrame?.querySelector<HTMLButtonElement>(`button[data-nhl-market="${CSS.escape(value)}"]`)?.focus();
+    return true;
+  }
+  const nudge = target.closest('button[data-nhl-nudge]');
+  if (nudge instanceof HTMLButtonElement && nhlView && nhlForm) {
+    const found = findNhlPlayer(nhlView.game, nhlPanelPlayer);
+    if (!found) return true;
+    const step = nudge.dataset.nhlNudge ?? '';
+    let line: string;
+    if (step === 'median') line = defaultNhlLine(nhlMarketValues(nhlView.box, found, nhlForm.market));
+    else {
+      const current = Number(nhlForm.line);
+      const base = nhlForm.line.trim() === '' || !Number.isFinite(current) ? 0 : current;
+      line = String(Math.max(0, Math.round((base + Number(step)) * 2) / 2));
+    }
+    nhlForm = { ...nhlForm, line };
+    const input = playerFrame?.querySelector<HTMLInputElement>('[data-nhl-prop-line]');
+    if (input) input.value = line;
+    paintNhlPropResults();
+    return true;
+  }
+  return false;
+}
+
+function readNhlForm(): void {
+  if (!nhlForm) return;
+  const line = playerFrame?.querySelector<HTMLInputElement>('[data-nhl-prop-line]');
+  const odds = playerFrame?.querySelector<HTMLInputElement>('[data-nhl-prop-odds]');
+  const side = playerFrame?.querySelector<HTMLInputElement>('[data-nhl-prop-side]:checked');
+  nhlForm = { ...nhlForm, line: line?.value ?? nhlForm.line, odds: odds?.value ?? nhlForm.odds, side: side?.value === 'under' ? 'under' : 'over' };
+}
+
+function paintNhlPropResults(): void {
+  if (!nhlView || !nhlPanelPlayer || !nhlForm) return;
+  const found = findNhlPlayer(nhlView.game, nhlPanelPlayer);
+  const results = playerFrame?.querySelector<HTMLElement>('[data-nhl-prop-results]');
+  if (!found || !results) return;
+  results.innerHTML = renderNhlPropResults(nhlView.box, found, nhlForm);
+}
+
+/** Opens, refreshes or closes the NHL player sheet in the same frame the NBA and NFL sheets use. */
+function syncNhlPanel(): void {
+  if (!desk || !panelBody) return;
+  if (!nhlView || nhlPanelPlayer === null) {
+    desk.classList.remove('panel-open');
+    if (playerFrame) playerFrame.hidden = true;
+    panelBody.replaceChildren();
+    return;
+  }
+  const found = findNhlPlayer(nhlView.game, nhlPanelPlayer);
+  if (found && !nhlForm) nhlForm = defaultNhlForm(nhlView.box, found);
+  if (playerFrame) playerFrame.hidden = false;
+  desk.classList.add('panel-open');
+  panelBody.innerHTML = renderNhlPlayerPanel(nhlView.game, nhlView.box, nhlPanelPlayer, nhlPanelTab, nhlForm ?? { market: 'shots', side: 'over', line: '', odds: '' });
+  applyHiddenSections(panelBody);
+}
+
+function closeNhlPanel(): void {
+  const id = nhlPanelPlayer;
+  nhlPanelPlayer = null;
+  syncNhlPanel();
+  if (id) boxRoot?.querySelector<HTMLButtonElement>(`button[data-nhl-athlete="${CSS.escape(id)}"]`)?.focus();
+}
+
 async function showCbb(): Promise<void> {
   const token = openFeed('college basketball');
   if (token === null) return;
@@ -2537,6 +2752,8 @@ function applySport(next: Sport): void {
     feedToken += 1;
     nflView = null;
     nflPanelPlayer = null;
+    nhlView = null;
+    nhlPanelPlayer = null;
     restoreNbaChrome();
     if (slate && card) {
       const hash = readHash();

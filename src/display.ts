@@ -101,6 +101,13 @@ export function nflHeadshotUrl(athleteId: string | null | undefined): string | n
   return `${ESPN_CDN}i/headshots/nfl/players/full/${id}.png`;
 }
 
+/** ESPN's NHL headshot for a numeric athlete id. The page falls back to initials when the image does not load. */
+export function nhlHeadshotUrl(athleteId: string | null | undefined): string | null {
+  const id = (athleteId ?? '').trim();
+  if (!/^\d+$/.test(id)) return null;
+  return `${ESPN_CDN}i/headshots/nhl/players/full/${id}.png`;
+}
+
 type Rgb = [number, number, number];
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const FALLBACK_AWAY = '#4da6ff';

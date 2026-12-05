@@ -16,6 +16,7 @@ import {
   type FeedStatus,
 } from '../feed.ts';
 import { escapeHtml } from '../slate.ts';
+import type { PublishedNhlCalibration, TeamPlan } from './projection.ts';
 
 /**
  * The published NHL slate: every game of today and yesterday in Chicago time and the next day's, each with its
@@ -83,6 +84,16 @@ export interface NhlFeedSim {
   players: NhlFeedPlayer[];
   /** Each side's recent finished games before this one, oldest first. */
   recent?: { away: NhlRecentGame[]; home: NhlRecentGame[] };
+  /** What the page needs to play the game itself: both team plans and the calibration. Older files omit it. */
+  plan?: NhlFeedPlan | null;
+}
+
+export interface NhlFeedPlan {
+  neutral: boolean;
+  home: TeamPlan;
+  away: TeamPlan;
+  calibration: PublishedNhlCalibration;
+  assists_per_goal: number;
 }
 
 export interface NhlFeedGame {
@@ -232,6 +243,86 @@ function playerOf(value: unknown): NhlFeedPlayer | null {
   };
 }
 
+const within = (value: unknown, lo: number, hi: number): value is number => finite(value) && value >= lo && value <= hi;
+const SKATER_SPOTS = new Set(['C', 'W', 'D']);
+const CALIBRATED = new Set<string>([...NHL_FEED_STATS, 'margin', 'combined']);
+
+function teamPlanOf(value: unknown): TeamPlan | null {
+  const row = record(value);
+  const abbr = text(row?.abbr);
+  if (!row || !abbr || !Array.isArray(row.skaters) || !Array.isArray(row.goalies) || row.skaters.length > 40 || row.goalies.length > 4) return null;
+  if (!within(row.goals, 0, 12) || !within(row.shots, 0, 80) || !chance(row.savePct)) return null;
+  const skaters: TeamPlan['skaters'] = [];
+  for (const item of row.skaters) {
+    const skater = record(item);
+    const id = text(skater?.id);
+    const name = text(skater?.name);
+    if (!skater || !id || !name || typeof skater.position !== 'string' || !SKATER_SPOTS.has(skater.position)) return null;
+    if (skater.status !== null && text(skater.status) === null) return null;
+    if (!chance(skater.play) || !within(skater.toi, 0, 40) || !chance(skater.shotShare) || !chance(skater.shPct) || !chance(skater.assistShare) || !within(skater.blocks, 0, 10)) return null;
+    skaters.push({
+      id,
+      name,
+      position: skater.position as TeamPlan['skaters'][number]['position'],
+      status: skater.status === null ? null : text(skater.status),
+      play: skater.play,
+      toi: skater.toi,
+      shotShare: skater.shotShare,
+      shPct: skater.shPct,
+      assistShare: skater.assistShare,
+      blocks: skater.blocks,
+    });
+  }
+  const goalies: TeamPlan['goalies'] = [];
+  for (const item of row.goalies) {
+    const goalie = record(item);
+    const id = text(goalie?.id);
+    const name = text(goalie?.name);
+    if (!goalie || !id || !name || !chance(goalie.start) || !chance(goalie.savePct)) return null;
+    if (goalie.status !== null && text(goalie.status) === null) return null;
+    goalies.push({ id, name, status: goalie.status === null ? null : text(goalie.status), start: goalie.start, savePct: goalie.savePct });
+  }
+  return { abbr, goals: row.goals, shots: row.shots, savePct: row.savePct, skaters, goalies };
+}
+
+function plattOf(value: unknown): { a: number; b: number } | null {
+  const row = record(value);
+  return row && finite(row.a) && finite(row.b) ? { a: row.a, b: row.b } : null;
+}
+
+function calibrationOf(value: unknown): PublishedNhlCalibration | null {
+  const row = record(value);
+  const ranges = record(row?.ranges);
+  const bias = record(row?.bias);
+  const goal = plattOf(row?.goal);
+  const point = plattOf(row?.point);
+  const assist = plattOf(row?.assist);
+  if (!row || !ranges || !bias || !goal || !point || !assist || !within(row.sigma, 0, 2) || !within(row.temperature, 0.1, 5)) return null;
+  const rangeOut: PublishedNhlCalibration['ranges'] = {};
+  for (const [key, item] of Object.entries(ranges)) {
+    if (!CALIBRATED.has(key) || !within(item, 0.1, 5)) return null;
+    rangeOut[key as NhlFeedStat] = item;
+  }
+  const biasOut: Record<string, number> = {};
+  for (const [key, item] of Object.entries(bias)) {
+    const [position, stat] = key.split(':');
+    if (!position || !stat || !POSITIONS.has(position) || !STAT_SET.has(stat) || !within(item, 0.2, 5)) return null;
+    biasOut[key] = item;
+  }
+  return { sigma: row.sigma, temperature: row.temperature, goal, point, assist, ranges: rangeOut, bias: biasOut };
+}
+
+function planOf(value: unknown): NhlFeedPlan | null | undefined {
+  if (value === null) return null;
+  const row = record(value);
+  if (!row || typeof row.neutral !== 'boolean' || !within(row.assists_per_goal, 0.5, 2.5)) return undefined;
+  const home = teamPlanOf(row.home);
+  const away = teamPlanOf(row.away);
+  const calibration = calibrationOf(row.calibration);
+  if (!home || !away || !calibration) return undefined;
+  return { neutral: row.neutral, home, away, calibration, assists_per_goal: row.assists_per_goal };
+}
+
 function simOf(value: unknown): NhlFeedSim | null | undefined {
   if (value === null) return null;
   const row = record(value);
@@ -255,6 +346,8 @@ function simOf(value: unknown): NhlFeedSim | null | undefined {
     if (!away || !home) return undefined;
     recent = { away, home };
   }
+  const plan = row.plan === undefined ? undefined : planOf(row.plan);
+  if (row.plan !== undefined && plan === undefined) return undefined;
   return {
     draws: row.draws as number,
     away_goals: awayGoals!,
@@ -267,6 +360,7 @@ function simOf(value: unknown): NhlFeedSim | null | undefined {
     regulation: { home: regulation.home, tie: regulation.tie, away: regulation.away },
     players,
     ...(recent ? { recent } : {}),
+    ...(plan !== undefined ? { plan } : {}),
   };
 }
 
@@ -454,7 +548,10 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
 function renderGame(game: NhlFeedGame): string {
   const where = game.neutral_site ? 'Neutral site' : game.venue;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  const body = game.sim
+  // A game with a published plan reads like an NFL or NBA card: the matchup, then Simulate, which opens the box score.
+  const body = game.sim?.plan
+    ? `<div class="card-actions"><button type="button" data-nhl-simulate="${escapeHtml(game.id)}">Simulate</button></div>`
+    : game.sim
     ? simMarkup(game, game.sim)
     : `${game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : ''}<p class="note">${escapeHtml(game.projection_note)}</p>`;
   return `<article class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">

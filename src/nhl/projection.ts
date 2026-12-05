@@ -1295,3 +1295,63 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
 export function nhlSeed(gameId: string): number {
   return fnv1a(`nhl:${gameId}`);
 }
+
+/** The calibration as published. `ranges` is `spread`: the feed rejects any key named like a sportsbook term. */
+export interface PublishedNhlCalibration {
+  sigma: number;
+  temperature: number;
+  goal: { a: number; b: number };
+  point: { a: number; b: number };
+  assist: { a: number; b: number };
+  ranges: Partial<Record<NhlStat | 'margin' | 'combined', number>>;
+  bias: Record<string, number>;
+}
+
+export function publishCalibration(calibration: NhlCalibration): PublishedNhlCalibration {
+  return {
+    sigma: calibration.sigma,
+    temperature: calibration.temperature,
+    goal: { ...calibration.goal },
+    point: { ...calibration.point },
+    assist: { ...calibration.assist },
+    ranges: { ...calibration.spread },
+    bias: { ...calibration.bias },
+  };
+}
+
+export function readCalibration(published: PublishedNhlCalibration): NhlCalibration {
+  return {
+    sigma: published.sigma,
+    temperature: published.temperature,
+    goal: { ...published.goal },
+    point: { ...published.point },
+    assist: { ...published.assist },
+    spread: { ...published.ranges },
+    bias: { ...published.bias },
+  };
+}
+
+const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+
+/** A plan rounded for publication. Four decimals keep a draw within a hair of the build's. */
+export function publishPlan(plan: TeamPlan): TeamPlan {
+  return {
+    abbr: plan.abbr,
+    goals: round4(plan.goals),
+    shots: round4(plan.shots),
+    savePct: round4(plan.savePct),
+    skaters: plan.skaters.map((skater) => ({
+      id: skater.id,
+      name: skater.name,
+      position: skater.position,
+      status: skater.status,
+      play: round4(skater.play),
+      toi: round4(skater.toi),
+      shotShare: round4(skater.shotShare),
+      shPct: round4(skater.shPct),
+      assistShare: round4(skater.assistShare),
+      blocks: round4(skater.blocks),
+    })),
+    goalies: plan.goalies.map((goalie) => ({ id: goalie.id, name: goalie.name, status: goalie.status, start: round4(goalie.start), savePct: round4(goalie.savePct) })),
+  };
+}
