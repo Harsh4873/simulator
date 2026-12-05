@@ -516,15 +516,6 @@ function statText(stat: FeedStat | 'points', value: number): string {
   return value.toFixed(1);
 }
 
-/** A widened range can reach below what a stat can be: counts, passing and receiving yards stop at 0. */
-const FLOOR: Partial<Record<FeedStat | 'points' | 'margin', number>> = { rush_yds: -10, margin: Number.NEGATIVE_INFINITY };
-
-function rangeText(stat: FeedStat | 'points' | 'margin', band: FeedBand): string {
-  const floor = FLOOR[stat] ?? 0;
-  const shown = stat === 'margin' ? 'points' : stat;
-  return `${statText(shown, Math.max(floor, band.p10))} to ${statText(shown, band.p90)}`;
-}
-
 function signedMargin(sim: FeedGameSim, game: FeedGame): string {
   const mean = sim.margin.mean;
   if (Math.abs(mean) < 0.5) return 'Even';
@@ -535,7 +526,7 @@ function playerTiles(player: FeedPlayerSim): string {
   return (Object.entries(player.stats) as [FeedStat, FeedBand][])
     .map(([stat, band]) => {
       const did = player.actual && typeof player.actual[stat] === 'number' ? `<p class="tile-sub" data-actual>Played ${escapeHtml(statText(stat, player.actual[stat]!))}</p>` : '';
-      return `<div class="tile"><p class="tile-label">${escapeHtml(STAT_LABEL[stat])}</p><p class="tile-value">${escapeHtml(statText(stat, band.p50))}</p><p class="tile-sub">${escapeHtml(rangeText(stat, band))}</p>${did}</div>`;
+      return `<div class="tile"><p class="tile-label">${escapeHtml(STAT_LABEL[stat])}</p><p class="tile-value">${escapeHtml(statText(stat, band.p50))}</p>${did}</div>`;
     })
     .join('');
 }
@@ -561,8 +552,8 @@ function simMarkup(game: FeedGame, sim: FeedGameSim): string {
     <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${escapeHtml(statText('points', sim.away_points.mean))} <span class="feed-proj-dash">–</span> ${escapeHtml(statText('points', sim.home_points.mean))} ${home}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${chance(awayWin)}, ${home} ${chance(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${chance(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${chance(sim.home_win)}</span></p>
-    <p class="feed-proj-range">Margin ${escapeHtml(rangeText('margin', sim.margin))} for ${home} · ${escapeHtml(rangeText('points', sim.combined))} points, 8 in 10 games</p>
-    ${sim.plan ? '' : `<details class="nfl-players"><summary>Player projections</summary><p class="note">Big number is the median of the draws he plays in; below it, the 10th to 90th percentile.</p>${team('away')}${team('home')}</details>`}
+    <p class="feed-proj-range">Total ${escapeHtml(sim.combined.mean.toFixed(1))} points</p>
+    ${sim.plan ? '' : `<details class="nfl-players"><summary>Player projections</summary><p class="note">Median of the draws he plays in.</p>${team('away')}${team('home')}</details>`}
   </div>`;
 }
 

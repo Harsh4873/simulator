@@ -254,9 +254,7 @@ function tile(market: NflMarket, box: NflBoxResult, values: readonly number[], t
   if (market === 'td') {
     return `<div class="${cls}"><dt>TD</dt><dd>${escapeHtml(percent(touchdownChance(box, values)))}</dd><span class="stat-name">Anytime touchdown</span></div>`;
   }
-  const sorted = Float64Array.from(values).sort();
-  const range = values.length ? `${shown(market, quantile(sorted, 0.1))}–${shown(market, quantile(sorted, 0.9))}` : '';
-  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(shown(market, meanOf(values))) : '—'}</dd><span class="stat-name">${escapeHtml(range ? `${MARKETS[market].label}, 8 in 10: ${range}` : MARKETS[market].label)}</span></div>`;
+  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(shown(market, meanOf(values))) : '—'}</dd><span class="stat-name">${escapeHtml(MARKETS[market].label)}</span></div>`;
 }
 
 function forecast(box: NflBoxResult, player: PlanPlayer, share: number): string {

@@ -224,7 +224,7 @@ test('the NFL page shows the simulated score, the player table, and the walk-for
   assert.doesNotMatch(html, /How these projections work/);
   assert.match(html, /<summary>Player projections<\/summary>/);
   assert.match(html, /Josh Allen/);
-  assert.match(html, /Pass yds<\/p><p class="tile-value">225<\/p><p class="tile-sub">119 to 336/);
+  assert.match(html, /Pass yds<\/p><p class="tile-value">225<\/p><\/div>/);
   assert.match(html, /Questionable · plays in 75% of draws · anytime TD 23%/);
   assert.equal(/odds|spread|moneyline/i.test(html), false);
   // A broken projection block fails the file, as a price would.

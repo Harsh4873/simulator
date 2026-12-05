@@ -313,15 +313,6 @@ const percent = (share: number) => `${Math.round(share * 100)}%`;
 const oneDecimal = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
 const whole = (value: number) => String(Math.round(value));
 
-function signed(value: number): string {
-  const rounded = Math.round(value);
-  return rounded > 0 ? `+${rounded}` : rounded < 0 ? `−${Math.abs(rounded)}` : '0';
-}
-
-function rangeText(band: NhlBand, floor = 0): string {
-  return `${whole(Math.max(floor, band.p10))}–${whole(band.p90)}`;
-}
-
 function statusText(game: NhlFeedGame): string {
   if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return game.status;
   const word = game.status === 'in_progress' ? 'in progress' : game.ended ? `final/${game.ended}` : 'final';
@@ -344,7 +335,7 @@ function skaterRow(player: NhlFeedPlayer): string {
   const points = player.stats.points;
   const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
   const plays = player.play < 0.99 ? ` · dresses ${percent(player.play)}` : '';
-  const shotCell = shots ? `${escapeHtml(oneDecimal(shots.mean))}<span class="nhl-sub">${escapeHtml(rangeText(shots))}</span>${actualLine(player, 'shots')}` : '–';
+  const shotCell = shots ? `${escapeHtml(oneDecimal(shots.mean))}${actualLine(player, 'shots')}` : '–';
   const pointCell = `${escapeHtml(percent(player.point))}${points ? `<span class="nhl-sub">${escapeHtml(oneDecimal(points.mean))} avg</span>` : ''}${actualLine(player, 'points')}`;
   return `<tr data-nhl-player="${escapeHtml(player.id)}"><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">${escapeHtml(player.position)}${status}${plays}</span></th><td>${shotCell}</td><td>${escapeHtml(percent(player.goal))}${actualLine(player, 'goals')}</td><td>${escapeHtml(percent(player.assist))}${actualLine(player, 'assists')}</td><td>${pointCell}</td></tr>`;
 }
@@ -353,8 +344,8 @@ function goalieRow(player: NhlFeedPlayer): string {
   const saves = player.stats.saves;
   const against = player.stats.goals_against;
   const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
-  const saveCell = saves ? `${escapeHtml(oneDecimal(saves.mean))} saves<span class="nhl-sub">${escapeHtml(rangeText(saves))}</span>${actualLine(player, 'saves')}` : '–';
-  const againstCell = against ? `${escapeHtml(oneDecimal(against.mean))} allowed<span class="nhl-sub">${escapeHtml(rangeText(against))}</span>${actualLine(player, 'goals_against')}` : '';
+  const saveCell = saves ? `${escapeHtml(oneDecimal(saves.mean))} saves${actualLine(player, 'saves')}` : '–';
+  const againstCell = against ? `${escapeHtml(oneDecimal(against.mean))} allowed${actualLine(player, 'goals_against')}` : '';
   return `<tr data-nhl-player="${escapeHtml(player.id)}" data-goalie><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">G · starts ${escapeHtml(percent(player.play))}${status}</span></th><td colspan="2">${saveCell}</td><td colspan="2">${againstCell}</td></tr>`;
 }
 
@@ -377,7 +368,7 @@ function playersTable(game: NhlFeedGame, sim: NhlFeedSim): string {
     .join('');
   if (!body) return '';
   const final = sim.players.some((player) => player.actual);
-  const legend = `Shots on goal: the average and the range 8 in 10 games land in. Goal, assist and point: the chance of at least one, with average points beneath.${final ? ' "had" is what the player recorded.' : ''}`;
+  const legend = `Shots on goal: the average. Goal, assist and point: the chance of at least one, with average points beneath.${final ? ' "had" is what the player recorded.' : ''}`;
   return `<details class="nhl-players"><summary>Player projections</summary><p class="note nhl-legend">${escapeHtml(legend)}</p><table class="nhl-table"><thead><tr><th scope="col">Player</th><th scope="col">Shots</th><th scope="col">Goal</th><th scope="col">Assist</th><th scope="col">Point</th></tr></thead><tbody>${body}</tbody></table></details>`;
 }
 
@@ -391,7 +382,7 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${percent(sim.home_win)}</span></p>
     <p class="feed-proj-range">After 60 minutes: ${away} ${percent(regulation.away)} · tied ${percent(regulation.tie)} · ${home} ${percent(regulation.home)}</p>
-    <p class="feed-proj-range">8 in 10 games: ${escapeHtml(whole(sim.combined.p10))} to ${escapeHtml(whole(sim.combined.p90))} goals combined, ${home} margin ${escapeHtml(signed(sim.margin.p10))} to ${escapeHtml(signed(sim.margin.p90))} · shots ${away} ${escapeHtml(oneDecimal(sim.away_shots.mean))}, ${home} ${escapeHtml(oneDecimal(sim.home_shots.mean))}</p>
+    <p class="feed-proj-range">Total ${escapeHtml(oneDecimal(sim.combined.mean))} goals · shots ${away} ${escapeHtml(oneDecimal(sim.away_shots.mean))}, ${home} ${escapeHtml(oneDecimal(sim.home_shots.mean))}</p>
     ${playersTable(game, sim)}
   </div>`;
 }

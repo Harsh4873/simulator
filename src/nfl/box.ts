@@ -169,7 +169,7 @@ function table(title: string, columns: Column[], lead: Column['key'], min: numbe
           const line = lines[index]!;
           const shown = column.yards ? String(Math.round(line.mean)) : line.mean.toFixed(1);
           const did = played && typeof played[column.key as FeedStat] === 'number' ? `<span class="pct" data-actual>Played ${played[column.key as FeedStat]}</span>` : '';
-          return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}"><span class="stat">${shown}</span><span class="pct">${line.p10}–${line.p90}</span>${did}</td>`;
+          return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}"><span class="stat">${shown}</span>${did}</td>`;
         })
         .join('');
       return `<tr><th scope="row"><span class="who-cell">${avatarMarkup(player.name, player.id, nflHeadshotUrl(player.id))}<button type="button" class="player-btn" data-nfl-athlete="${escapeHtml(player.id)}">${escapeHtml(player.name)}</button><span class="side-role">${escapeHtml(player.position)}</span>${statusMark(player)}</span></th>${cells}</tr>`;
@@ -209,7 +209,7 @@ function keyTiles(game: FeedGame, box: NflBoxResult, draws: number): string {
   return `<div class="tiles" aria-label="Key numbers">
     ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(shares.home, shares.away))}%`, `share of ${draws.toLocaleString('en-US')} games, calibrated`)}
     ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${Math.abs(projection.margin.mean).toFixed(1)}`, `median home margin ${signed(projection.margin.p50)}`)}
-    ${tile('Projected total', projection.combined.mean.toFixed(1), `80% between ${Math.round(projection.combined.p10)} and ${Math.round(projection.combined.p90)}`)}
+    ${tile('Projected total', projection.combined.mean.toFixed(1), 'mean of all draws')}
     ${top ? tile('Top passer', String(Math.round(top.yards)), `${escapeHtml(top.player.name)} passing yards`) : ''}
   </div>`;
 }
