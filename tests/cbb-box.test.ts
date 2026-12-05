@@ -32,8 +32,8 @@ const CALIBRATION: Calibration = {
   shared_sd: 5.5,
   side_sd: 8.5,
   temperature: 1.1,
-  bias: { min: 0.98, pts: 1.02 },
-  spread: { min: 1.1, pts: 0.95, reb: 1.05, margin: 1.02, combined: 0.98, points: 1 },
+  bias: { min: 0.98, pts: 1.02, tpm: 1.22 },
+  spread: { min: 1.1, pts: 0.95, reb: 1.05, tpm: 0.3, margin: 1.02, combined: 0.98, points: 1 },
 };
 
 /** A game card with a published plan, built the way the college basketball builder builds one. */
@@ -169,6 +169,16 @@ test('the college basketball player sheet reads a line against the draws he play
   const points = cbbMarketValues(box, found, 'pts');
   assert.ok(points.length > 9000, 'a starter plays nearly every draw');
   assert.ok(points.every((value) => Number.isInteger(value) && value >= 0));
+  // A scaled count stays whole and keeps the scaled mean; the range scale does not squeeze it toward the median.
+  const raw = box.result.raw.players.get(player.id)![4]!.filter((value) => !Number.isNaN(value));
+  const threes = cbbMarketValues(box, found, 'tpm');
+  assert.equal(threes.length, raw.length);
+  assert.ok(threes.every((value) => Number.isInteger(value) && value >= 0));
+  const mean = (values: ArrayLike<number>) => Array.from(values).reduce((sum, value) => sum + value, 0) / values.length;
+  assert.ok(Math.abs(mean(threes) - 1.22 * mean(raw)) < 0.03, `threes ${mean(threes)} vs ${1.22 * mean(raw)}`);
+  assert.ok(new Set(threes).size >= new Set(raw).size, 'the spread of threes is kept');
+  assert.deepEqual(cbbMarketValues(box, found, 'tpm'), threes, 'the same draws every time');
+  assert.deepEqual(cbbMarketValues(box, found, 'reb'), Array.from(box.result.raw.players.get(player.id)![2]!).filter((value) => !Number.isNaN(value)), 'an unscaled stat reads the draws as they are');
   const chances = cbbChances(points, 14.5);
   assert.ok(chances.over !== null && chances.under !== null && Math.abs(chances.over + chances.under - 1) < 1e-9);
   const form = defaultCbbForm(box, found);
