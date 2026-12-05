@@ -59,7 +59,8 @@ import {
   type SupportMode,
 } from './projections.ts';
 import { unpackPlayerGames, type DefenseSlot } from './projection-context.ts';
-import { dailyPanelState, nflDailyPanelState, parseDailyFile, type DailyFile } from './daily-ledger.ts';
+import { dailyPanelState, leagueDailyPanelState, nflDailyPanelState, parseDailyFile, type DailyFile } from './daily-ledger.ts';
+import type { LeagueGame } from './daily-price.ts';
 import { renderDailyPanel } from './daily-panel.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
@@ -152,6 +153,8 @@ let sport: Sport = 'nba';
 let feedToken = 0;
 /** The NFL file on screen, and each game it has played on this page, by file and game. */
 let nflSlate: FeedSlate | null = null;
+/** The NHL or college basketball games the open league's bets panel reads. */
+let leagueGames: { sport: 'nhl' | 'cbb'; games: LeagueGame[] } | null = null;
 const nflBoxes = new Map<string, NflBoxResult>();
 let nflRunning = false;
 /** The NFL box score on screen, and the player whose sheet is open beside it. */
@@ -368,6 +371,20 @@ function paintNflDailyPanel(): void {
   const root = document.getElementById('nfl-daily-panel');
   if (!root || !nflSlate || currentSport() !== 'nfl') return;
   root.innerHTML = nflDailyMarkup(nflSlate, new Date());
+}
+
+const LEAGUE_CATEGORY = { nhl: 'nhl_spread', cbb: 'cbb_spread' } as const;
+
+/** The NHL and college basketball team bets of the day sit above the league's games, in every view of it. */
+function leagueDailyMarkup(league: 'nhl' | 'cbb', games: LeagueGame[], now: Date): string {
+  leagueGames = { sport: league, games };
+  return `<div id="league-daily-panel">${renderDailyPanel(leagueDailyPanelState(daily, LEAGUE_CATEGORY[league], games, now))}</div>`;
+}
+
+function paintLeagueDailyPanel(): void {
+  const root = document.getElementById('league-daily-panel');
+  if (!root || !leagueGames || currentSport() !== leagueGames.sport) return;
+  root.innerHTML = renderDailyPanel(leagueDailyPanelState(daily, LEAGUE_CATEGORY[leagueGames.sport], leagueGames.games, new Date()));
 }
 
 function markDeskTabs(): void {
@@ -2110,7 +2127,8 @@ async function showNhl(): Promise<void> {
   if (token === null) return;
   let text: string | null = null;
   try {
-    text = await getData('nhl.json');
+    // A page opened on NHL may not have read the bets of the day yet.
+    [text] = await Promise.all([getData('nhl.json'), daily ? null : loadDaily()]);
   } catch {
     text = null;
   }
@@ -2121,7 +2139,8 @@ async function showNhl(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
-  slateRoot.innerHTML = renderNhlSlate(parsed, new Date());
+  const now = new Date();
+  slateRoot.innerHTML = `${leagueDailyMarkup('nhl', [...parsed.games, ...parsed.later], now)}${renderNhlSlate(parsed, now)}`;
   if (desk) desk.dataset.mode = 'sport';
 }
 
@@ -2130,7 +2149,7 @@ async function showCbb(): Promise<void> {
   if (token === null) return;
   let text: string | null = null;
   try {
-    text = await getData('cbb.json');
+    [text] = await Promise.all([getData('cbb.json'), daily ? null : loadDaily()]);
   } catch {
     text = null;
   }
@@ -2141,7 +2160,8 @@ async function showCbb(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
-  slateRoot.innerHTML = renderCbbSlate(parsed, new Date());
+  const now = new Date();
+  slateRoot.innerHTML = `${leagueDailyMarkup('cbb', [...parsed.games, ...parsed.later], now)}${renderCbbSlate(parsed, now)}`;
   if (desk) desk.dataset.mode = 'sport';
 }
 
@@ -2253,6 +2273,7 @@ void load();
 function recheckFreshness(): void {
   paintFreshness();
   if (currentSport() === 'nfl') paintNflDailyPanel();
+  if (currentSport() === 'nhl' || currentSport() === 'cbb') paintLeagueDailyPanel();
   if (currentSport() !== 'nba') return;
   if (slate && card && freshnessIssue(slate, card, new Date(), health)) showSlate();
   else paintDailyPanel();

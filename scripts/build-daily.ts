@@ -1,6 +1,7 @@
-// Posts and grades the bets of the day: NBA team bets and player props, and NFL team bets. The refresh job runs this after
-// the picks step and the NFL slate, on the card, slates, prices and box scores that same run wrote. NFL spreads are read
-// from the NFL scoreboard here, because the NFL slate carries no prices. Each day's posted picks are kept in
+// Posts and grades the bets of the day: NBA team bets and player props, and NFL, NHL and college basketball team bets. The
+// refresh job runs this after the picks step and the slates, on the card, slates, prices and box scores that same run
+// wrote. NFL spreads are read from the NFL scoreboard here, because the NFL slate carries no prices. The NHL and college
+// basketball slate builders leave today's simulated margins and current spreads in data/daily-lines. Each day's posted picks are kept in
 // data/daily-ledger/<date>.json, and public/data/daily.json carries the slate's two days of picks and the record over every day.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,6 +11,7 @@ import {
   DAILY_CATEGORIES, dailyFile, emptyDay, openSlots, parseDailyDay, postDailyPicks, serializeDailyDay, settleDailyPicks, stamp,
   type DailyCategory, type DailyFile, type DailyFinal, type DailyLedgerDay, type PostedDailyPick,
 } from '../src/daily-ledger.ts';
+import { dailyLineSpread, dailyLinesPath, parseDailyLines, type DailyLinesFile, type LineLeague } from '../src/daily-lines.ts';
 import { dailyNflSpreadForGame } from '../src/daily-nfl.ts';
 import { nflUpcomingToday, upcomingToday, type DailyOffer } from '../src/daily-price.ts';
 import { dailyPropForGame, dailyPropOffer } from '../src/daily-prop.ts';
@@ -26,6 +28,14 @@ import type { RateCard, RateGame, Slate } from '../src/types.ts';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
 export const NFL_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+export const NHL_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard';
+/** Every Division I game, not only the default featured ones. */
+export const CBB_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=500';
+/** Where each category's finals are read. */
+export const FINALS_SCOREBOARD: Readonly<Record<DailyCategory, string>> = {
+  prop: SCOREBOARD, spread: SCOREBOARD, nfl_spread: NFL_SCOREBOARD, nhl_spread: NHL_SCOREBOARD, cbb_spread: CBB_SCOREBOARD,
+};
+const LINE_CATEGORY: Readonly<Record<LineLeague, 'nhl_spread' | 'cbb_spread'>> = { nhl: 'nhl_spread', cbb: 'cbb_spread' };
 const FETCH_TIMEOUT_MS = 20000;
 
 export interface DailyInput {
@@ -45,6 +55,8 @@ export interface DailyInput {
   nfl?: { games: readonly FeedGame[]; quotes: ReadonlyMap<string, PregameQuotes> } | null;
   /** Replays an NFL game's published plan; by default the same draws as its box score. */
   nflDraw?: (game: FeedGame) => readonly number[] | null;
+  /** Today's NHL and college basketball games with their simulated margins and current spreads, from the slate builders. */
+  lines?: Partial<Record<LineLeague, DailyLinesFile | null>>;
 }
 
 /** Pure step: posts what each category needs, grades what has finished, and builds the published file. */
@@ -56,8 +68,8 @@ export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; sett
   const day = days.get(today) ?? emptyDay(today);
   const needed = DAILY_CATEGORIES.filter((category) => openSlots(day, category, now) > 0);
   const taken = (category: DailyCategory) => new Set(day.picks.filter((pick) => pick.category === category).map((pick) => pick.eventId));
-  const candidates: Record<DailyCategory, DailyOffer[]> = { prop: [], spread: [], nfl_spread: [] };
-  const nbaNeeded = needed.filter((category) => category !== 'nfl_spread');
+  const candidates: Record<DailyCategory, DailyOffer[]> = { prop: [], spread: [], nfl_spread: [], nhl_spread: [], cbb_spread: [] };
+  const nbaNeeded = needed.filter((category) => category === 'spread' || category === 'prop');
   if (nbaNeeded.length && slate.date === today) {
     const takenBy = new Map(nbaNeeded.map((category) => [category, taken(category)]));
     for (const game of slate.games) {
@@ -86,6 +98,17 @@ export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; sett
       if (!priced || Date.parse(priced.start) !== Date.parse(game.start_time)) continue;
       const offer = dailyNflSpreadForGame(game, priced.quotes, now, input.nflDraw);
       if (offer) candidates.nfl_spread.push(offer);
+    }
+  }
+  for (const league of ['nhl', 'cbb'] as const) {
+    const category = LINE_CATEGORY[league];
+    const file = input.lines?.[league];
+    if (!needed.includes(category) || !file) continue;
+    const takenLeague = taken(category);
+    for (const game of file.games) {
+      if (takenLeague.has(game.eventId)) continue;
+      const offer = dailyLineSpread(game, league, now);
+      if (offer) candidates[category].push(offer);
     }
   }
   const posted = postDailyPicks(day, candidates, now);
@@ -124,7 +147,7 @@ export function finalsFromScoreboard(payload: unknown): Map<string, DailyFinal> 
 }
 
 /** Dates whose posted spreads in the category have started and still wait on a final. */
-export function pendingSpreadDates(days: Iterable<DailyLedgerDay>, now: Date, category: 'spread' | 'nfl_spread' = 'spread'): string[] {
+export function pendingSpreadDates(days: Iterable<DailyLedgerDay>, now: Date, category: Exclude<DailyCategory, 'prop'> = 'spread'): string[] {
   const dates = new Set<string>();
   for (const day of days) {
     for (const pick of day.picks) if (pick.category === category && !pick.result && Date.parse(pick.tip) < now.getTime()) dates.add(pick.date);
@@ -136,7 +159,7 @@ export async function fetchFinals(dates: readonly string[], scoreboard = SCOREBO
   const finals = new Map<string, DailyFinal>();
   for (const date of dates) {
     try {
-      const response = await fetch(`${scoreboard}?dates=${date.replaceAll('-', '')}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const response = await fetch(`${scoreboard}${scoreboard.includes('?') ? '&' : '?'}dates=${date.replaceAll('-', '')}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       for (const [id, final] of finalsFromScoreboard(await response.json())) finals.set(id, final);
     } catch (error) {
@@ -217,12 +240,15 @@ async function main(): Promise<void> {
   }
   const finals = await fetchFinals([...nbaDates]);
   // ESPN event ids are unique across sports, so the NFL finals share the map.
-  for (const [id, final] of await fetchFinals(pendingSpreadDates(days.values(), now, 'nfl_spread'), NFL_SCOREBOARD)) finals.set(id, final);
+  for (const category of ['nfl_spread', 'nhl_spread', 'cbb_spread'] as const) {
+    for (const [id, final] of await fetchFinals(pendingSpreadDates(days.values(), now, category), FINALS_SCOREBOARD[category])) finals.set(id, final);
+  }
   const today = chicagoDate(now);
   const nflGames = nflGamesOf(optional('public/data/nfl.json'));
   const nflWanted = openSlots(days.get(today) ?? emptyDay(today), 'nfl_spread', now) > 0 && nflGames.some((game) => nflUpcomingToday(game, now));
   const nfl = { games: nflGames, quotes: nflWanted ? await fetchNflQuotes(today, now) : new Map<string, PregameQuotes>() };
-  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl });
+  const lines = { nhl: parseDailyLines(optional(dailyLinesPath('nhl')), 'nhl'), cbb: parseDailyLines(optional(dailyLinesPath('cbb')), 'cbb') };
+  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl, lines });
   mkdirSync(ledgerDir, { recursive: true });
   for (const date of result.changed) writeFileSync(join(ledgerDir, `${date}.json`), serializeDailyDay(days.get(date)!));
   const publishedPath = join(root, 'public/data/daily.json');

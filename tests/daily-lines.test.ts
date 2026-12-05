@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseHTML } from 'linkedom';
+import { buildDaily, FINALS_SCOREBOARD } from '../scripts/build-daily.ts';
+import { dailyFile, emptyDay, leagueDailyPanelState, parseDailyDay, parseDailyFile, serializeDailyDay, type DailyLedgerDay } from '../src/daily-ledger.ts';
+import { dailyLineSpread, expandMargins, lineGame, marginCounts, parseDailyLines, type DailyLinesFile } from '../src/daily-lines.ts';
+import { renderDailyPanel } from '../src/daily-panel.ts';
+import type { RateCard, Slate } from '../src/types.ts';
+
+const morning = new Date('2026-12-05T18:00:00Z');
+const start = '2026-12-06T00:00:00Z';
+const team = (name: string, abbreviation: string) => ({ name, abbreviation });
+const board = {
+  events: [{
+    id: '401', date: '2026-12-06T00:00Z',
+    competitions: [{
+      status: { type: { state: 'pre', completed: false } },
+      odds: [{ provider: { name: 'DraftKings' }, pointSpread: { home: { close: { line: '-1.5', odds: '+170' } }, away: { close: { line: '+1.5', odds: '-205' } } } }],
+    }],
+  }],
+};
+// The home team wins by two or more in 4,200 of 10,000 draws.
+const margins = Float64Array.from([...Array(4200).fill(2), ...Array(2000).fill(1), ...Array(3800).fill(-1)]);
+const game = { id: '401', start_time: '2026-12-06T00:00:00.000Z', home: team('Boston Bruins', 'BOS'), away: team('Buffalo Sabres', 'BUF') };
+
+test('a line entry keeps the margins as counts and the scoreboard’s current puck line', () => {
+  assert.deepEqual(marginCounts([1, -1, 1, 2.0]), [[-1, 1], [1, 2], [2, 1]]);
+  assert.deepEqual(expandMargins([[-1, 1], [1, 2]]), [-1, 1, 1]);
+  const entry = lineGame(game, margins, board, morning)!;
+  assert.equal(entry.start, start);
+  assert.deepEqual(entry.margins, [[-1, 3800], [1, 2000], [2, 4200]]);
+  assert.deepEqual(entry.quotes, [{ source: 'ESPN scoreboard', book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z', home_spread: -1.5, home_odds: 170, away_odds: -205 }]);
+  assert.equal(lineGame({ ...game, start_time: '2026-12-06T01:00:00Z' }, margins, board, morning), null, 'a moved start waits for the next slate');
+  assert.equal(lineGame({ ...game, id: '402' }, margins, board, morning), null, 'an unpriced game has no entry');
+  const file: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [entry] };
+  assert.deepEqual(parseDailyLines(JSON.stringify(file), 'nhl'), file);
+  assert.equal(parseDailyLines(JSON.stringify(file), 'cbb'), null, 'one league never reads the other’s file');
+});
+
+test('an NHL puck line is priced from the simulated margins and is never a qualified pick', () => {
+  const entry = lineGame(game, margins, board, morning)!;
+  const pick = dailyLineSpread(entry, 'nhl', morning)!;
+  assert.equal(pick.title, 'Boston Bruins -1.5');
+  assert.equal(pick.matchup, 'BUF at BOS');
+  assert.equal(pick.modelProbability, 0.42);
+  assert.equal(pick.grade, 'EDGE');
+  assert.match(pick.evidence ?? '', /^Not a qualified pick: NHL puck line leans/);
+  assert.deepEqual(pick.settle, { kind: 'spread', side: 'home', home_spread: -1.5, home: 'BOS', away: 'BUF' });
+  assert.equal(dailyLineSpread(entry, 'nhl', new Date('2026-12-06T00:30:00Z')), null, 'not after the start');
+  assert.equal(dailyLineSpread(entry, 'nhl', new Date('2026-12-05T05:00:00Z')), null, 'not before its Chicago day');
+});
+
+test('the bets step posts one NHL and one college basketball team bet, grades them on the final, and keeps their own records', () => {
+  const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [lineGame(game, margins, board, morning)!] };
+  const cbbBoard = structuredClone(board);
+  cbbBoard.events[0]!.id = '501';
+  cbbBoard.events[0]!.competitions[0]!.odds[0]!.pointSpread = { home: { close: { line: '-6.5', odds: '-110' } }, away: { close: { line: '+6.5', odds: '-110' } } };
+  const cbbMargins = Float64Array.from([...Array(4000).fill(10), ...Array(6000).fill(3)]);
+  const cbb: DailyLinesFile = {
+    schema_version: 1, league: 'cbb', built_at: morning.toISOString(),
+    games: [lineGame({ ...game, id: '501', home: team('Kansas Jayhawks', 'KU'), away: team('Auburn Tigers', 'AUB') }, cbbMargins, cbbBoard, morning)!],
+  };
+  const slate = { date: '2026-12-04', games: [] } as unknown as Slate;
+  const card = { games: [] } as unknown as RateCard;
+  const days = new Map<string, DailyLedgerDay>();
+  const base = { slate, card, picks: null, calibration: null, events: new Map(), days, lines: { nhl, cbb } };
+  const first = buildDaily({ ...base, finals: new Map(), now: morning });
+  assert.deepEqual(first.posted.map((pick) => [pick.category, pick.title]), [['nhl_spread', 'Boston Bruins -1.5'], ['cbb_spread', 'Auburn Tigers +6.5']]);
+  assert.equal(buildDaily({ ...base, finals: new Map(), now: morning }).posted.length, 0, 'an open pick holds its slot');
+  const later = new Date('2026-12-06T04:00:00Z');
+  const graded = buildDaily({ ...base, finals: new Map([['401', { home: 4, away: 2 }], ['501', { home: 70, away: 66 }]]), now: later });
+  assert.equal(graded.settled, 2);
+  assert.equal(graded.file.record.nhl_spread.wins, 1);
+  assert.equal(graded.file.record.nhl_spread.units, 1.7);
+  assert.equal(graded.file.record.cbb_spread.wins, 1);
+  assert.equal(parseDailyDay(serializeDailyDay(days.get('2026-12-05')!))?.picks.length, 2);
+  assert.equal(FINALS_SCOREBOARD.nhl_spread, 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard');
+  assert.match(FINALS_SCOREBOARD.cbb_spread, /mens-college-basketball\/scoreboard\?groups=50/);
+});
+
+test('an older published file without the new leagues still reads, and each league panel shows its own picks', () => {
+  const day = emptyDay('2026-12-05');
+  const file = dailyFile(new Map([['2026-12-05', day]]), ['2026-12-05'], morning);
+  const { nhl_spread: _nhl, cbb_spread: _cbb, ...older } = file.record;
+  const parsed = parseDailyFile(JSON.stringify({ ...file, record: older }))!;
+  assert.equal(parsed.record.nhl_spread.picks, 0);
+  assert.equal(parsed.record.cbb_spread.picks, 0);
+  const games = [{ status: 'scheduled', start_time: start }];
+  const nhlState = leagueDailyPanelState(parsed, 'nhl_spread', games, morning);
+  assert.deepEqual(nhlState.notes, ['No NHL team bet has been posted yet today. One posts at the next update once a game still to start has a current spread.']);
+  const { document } = parseHTML(renderDailyPanel(nhlState));
+  assert.equal(document.querySelector('h2')?.textContent, 'NHL team bets of the day');
+  const cbbState = leagueDailyPanelState(parsed, 'cbb_spread', [{ status: 'scheduled', start_time: '2026-12-07T01:00:00Z' }], morning);
+  assert.match(cbbState.notes[0] ?? '', /^No college basketball games left today\. The next team bet posts on game day, Sunday, Dec 6\.$/);
+  assert.equal(leagueDailyPanelState(null, 'nhl_spread', games, morning).status, 'unavailable');
+});

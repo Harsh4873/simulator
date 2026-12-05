@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { writeDailyLines } from './daily-lines-file.ts';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
+import { lineGame, type DailyLineGame } from '../src/daily-lines.ts';
 import { parseCbbCache, serializeCbbCache, type CbbCache, type CbbResult } from '../src/cbb/cache.ts';
 import { MAJOR_CONFERENCES, parseCbbRoster, parseCbbScoreboard, parseCbbSummary, parseMajorTeams, type CbbGame, type CbbRosterPlayer, type CbbTeam } from '../src/cbb/espn.ts';
 import {
@@ -309,6 +311,8 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   const boxes = new Map(cache.games.map((game) => [game.id, game]));
   const involved = (game: CbbGame) => majors.has(game.home.id) || majors.has(game.away.id);
 
+  // Today's games still to tip, with their simulated margins and current spreads, for the bets of the day.
+  const priced: (DailyLineGame | null)[] = [];
   const card = async (game: CbbGame): Promise<CbbCard> => {
     const base = {
       id: game.id,
@@ -343,6 +347,9 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
         cbbSeed(game.id),
         walk.calibration,
       );
+      if (!tipped && game.status === 'scheduled' && chicagoDay(game.start_time) === today) {
+        priced.push(lineGame(game, sim.raw.homePoints.map((points, draw) => points - sim.raw.awayPoints[draw]!), todayPayload, now));
+      }
       const projection = sim.projection;
       const box = game.status === 'final' ? boxes.get(game.id) : undefined;
       const lines = new Map(box ? [...box.home.players, ...box.away.players].map((line) => [line.id, line]) : []);
@@ -412,6 +419,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   const note = fitted && walk
     ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times. Team points come from offense and defense ratings fitted on all ${cache.results.length.toLocaleString('en-US')} Division I scores this season, with a home-floor edge${walk.settings.halfLifeDays < 3650 ? ' and recent games counting more' : ''}${prior && walk.settings.carry ? `, each team starting from ${Math.round(walk.settings.carry * 100)}% of its rating at the end of last season` : ''}. Players' minutes, points, rebounds, assists and threes come from their recent box scores (${cache.games.length.toLocaleString('en-US')} games involving ${conferences.join(', ')} teams), split by minutes and per-minute rates. A player who missed his team's latest games plays only as often as such players have this season; ESPN publishes no college injury report. No market line was used.`
     : 'Projection is not fitted yet: too few checked games this season.';
+  writeDailyLines('cbb', priced, now);
   publish({
     sport: 'cbb',
     source: 'ESPN men\'s college basketball scoreboards and box scores',
