@@ -9,33 +9,43 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch sample ESPN college basketball payloads
-        run: |
-          mkdir -p out && cd out
-          B=https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball
-          C=https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball
-          curl -sf "$B/scoreboard?dates=20261204&groups=50&limit=400" -o sb-all.json || echo fail all
-          for g in 2 4 7 8 23; do curl -sf "$B/scoreboard?dates=20261204&groups=$g&limit=400" -o sb-$g.json || echo fail $g; done
-          curl -sf "$B/scoreboard?dates=20261206&groups=50&limit=400" -o sb-next.json || echo fail next
-          curl -sf "$B/scoreboard?dates=20261201-20261204&groups=50&limit=400" -o sb-range.json || echo fail range
-          curl -sf "$B/groups" -o groups.json || echo fail groups
-          curl -sf "$C/seasons/2027/types/2/groups/8/teams?limit=60" -o core-g8.json || echo fail core
-          curl -sf "$C/groups/8?season=2027" -o core-group8.json || echo fail coregroup
-          ID=$(jq -r '[.events[] | select(.status.type.completed==true)][0].id' sb-8.json)
-          curl -sf "$B/summary?event=$ID" -o summary.json || echo fail summary
-          TEAM=$(jq -r '.events[0].competitions[0].competitors[0].team.id' sb-8.json)
-          curl -sf "$B/teams/$TEAM/roster" -o roster.json || echo fail roster
-          curl -sf "$B/injuries" -o injuries.json || echo fail injuries
-          curl -sf "$B/teams?groups=8&limit=60" -o teams-g8.json || echo fail teams
-          ls -la
-          jq -c '{header,boxscore,injuries,gameInfo,keys:keys}' summary.json > s2.json
-          jq -c '{leagues,season,day,events:[.events[0:3][]]}' sb-8.json > sb8s.json
-          jq -c '{n:(.events|length), confs:[.events[].competitions[0].competitors[].team.conferenceId]|group_by(.)|map({k:.[0],n:length})}' sb-all.json > sball.json
-          jq -c '[.. | objects | select(has("groupId") or has("abbreviation") and has("name") and has("children")) ] | .[0:3]' groups.json > g3.json || true
-          jq -c 'paths(scalars) as $p | select(($p|length)<5) | [$p, getpath($p)]' groups.json | head -60 > gpaths.txt || true
-          jq -c '{team:.team.displayName, athletes:[.athletes[0:2][]]}' roster.json > r2.json
-          for f in s2.json sb8s.json sball.json g3.json gpaths.txt r2.json injuries.json core-g8.json core-group8.json; do echo "=====$f"; gzip -c $f | base64 -w0; echo; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: cbb-probe
-          path: out
+          node-version: 22
+      - name: Measure ESPN box-score coverage by conference
+        run: |
+          cat > probe.mjs <<'JS'
+          const B = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball';
+          const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(r.status + ' ' + u); return r.json(); };
+          const conf = new Map();
+          const groups = await get(`${B}/groups`);
+          for (const c of groups.groups[0].children) for (const t of c.teams ?? []) conf.set(String(t.id), c.abbreviation);
+          const rows = new Map();
+          const add = (k, f) => { const r = rows.get(k) ?? { games: 0, fullBox: 0, minutes: 0, fullPbp: 0, players: 0, shot: 0 }; f(r); rows.set(k, r); };
+          for (const d of ['20261121', '20261128', '20261202']) {
+            const sb = await get(`${B}/scoreboard?dates=${d}&groups=50&limit=400`);
+            const ids = sb.events.filter((e) => e.status?.type?.completed).map((e) => e.id);
+            let i = 0;
+            await Promise.all(Array.from({ length: 8 }, async () => {
+              while (i < ids.length) {
+                const id = ids[i++];
+                try {
+                  const s = await get(`${B}/summary?event=${id}`);
+                  const c = s.header.competitions[0];
+                  const box = s.boxscore?.players ?? [];
+                  for (const comp of c.competitors) {
+                    const k = conf.get(String(comp.team.id)) ?? 'non-D1';
+                    const side = box.find((p) => String(p.team.id) === String(comp.team.id));
+                    const played = (side?.statistics?.[0]?.athletes ?? []).filter((a) => a.stats?.length).length;
+                    add(k, (r) => { r.games++; if (c.boxscoreSource === 'full') r.fullBox++; if (c.boxscoreMinutes) r.minutes++; if (c.playByPlaySource === 'full') r.fullPbp++; if (c.shotChartAvailable) r.shot++; r.players += played; });
+                  }
+                } catch (e) { console.log('skip', id, e.message); }
+              }
+            }));
+          }
+          const out = [...rows].sort((a, b) => b[1].games - a[1].games).map(([k, r]) => `${k.padEnd(10)} games ${String(r.games).padStart(4)} fullBox ${(r.fullBox / r.games * 100).toFixed(0).padStart(3)}% minutes ${(r.minutes / r.games * 100).toFixed(0).padStart(3)}% pbp ${(r.fullPbp / r.games * 100).toFixed(0).padStart(3)}% shotchart ${(r.shot / r.games * 100).toFixed(0).padStart(3)}% players/game ${(r.players / r.games).toFixed(1)}`);
+          console.log(out.join('\n'));
+          const inj = await get(`${B}/injuries`);
+          console.log('injuries feed teams', (inj.injuries ?? []).length);
+          JS
+          node probe.mjs
