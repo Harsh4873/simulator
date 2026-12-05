@@ -70,7 +70,25 @@ import { nhlGameLineValues, playNhlGame, renderNhlBox, type NhlBoxResult } from 
 import { parseNhlSlate, renderNhlSlate, type NhlFeedGame, type NhlFeedSlate } from './nhl/feed.ts';
 import { defaultNhlForm, defaultNhlLine, findNhlPlayer, isNhlMarket, nhlMarketValues, renderNhlPlayerPanel, renderNhlPropResults, type NhlPanelTab, type NhlPropForm } from './nhl/panel.ts';
 import { initialNhlPropsState, nhlPropsClick, parseNhlLine, renderNhlProps, type NhlPropsState } from './nhl/props.ts';
-import { parseCbbSlate, renderCbbSlate } from './cbb/view.ts';
+import {
+  cbbGameLineValues,
+  cbbMarketValues,
+  defaultCbbForm,
+  defaultCbbLine,
+  findCbbPlayer,
+  isCbbMarket,
+  parseCbbSlate,
+  playCbbGame,
+  renderCbbBox,
+  renderCbbPlayerPanel,
+  renderCbbPropResults,
+  renderCbbSlate,
+  type CbbBoxResult,
+  type CbbCard,
+  type CbbPanelTab,
+  type CbbPropForm,
+  type CbbSlate,
+} from './cbb/view.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from './feed.ts';
 import { nflGameLineValues, playNflGame, renderNflBox, type NflBoxResult } from './nfl/box.ts';
 import { defaultNflForm, defaultNflLine, findNflPlayer, isNflMarket, marketsFor, nflMarketValues, renderNflPlayerPanel, renderNflPropResults, type NflPanelTab, type NflPropForm } from './nfl/panel.ts';
@@ -194,6 +212,14 @@ let nhlView: { game: NhlFeedGame; box: NhlBoxResult } | null = null;
 let nhlPanelPlayer: string | null = null;
 let nhlPanelTab: NhlPanelTab = 'forecast';
 let nhlForm: NhlPropForm | null = null;
+/** The loaded college basketball slate, each game played on this page, and the box score and player sheet open. */
+let cbbSlate: CbbSlate | null = null;
+const cbbBoxes = new Map<string, CbbBoxResult>();
+let cbbRunning = false;
+let cbbView: { card: CbbCard; box: CbbBoxResult } | null = null;
+let cbbPanelPlayer: string | null = null;
+let cbbPanelTab: CbbPanelTab = 'forecast';
+let cbbForm: CbbPropForm | null = null;
 let nbaFailed = false;
 
 function storedLineups(): string | null {
@@ -1271,6 +1297,16 @@ function onDeskClick(event: Event): void {
     return;
   }
   if (nhlView && onNhlPanelClick(target)) return;
+  const cbbSimulate = target.closest('button[data-cbb-simulate]');
+  if (cbbSimulate instanceof HTMLButtonElement) {
+    if (!cbbSimulate.disabled) void onCbbSimulate(cbbSimulate);
+    return;
+  }
+  if (target.closest('[data-cbb-back]')) {
+    closeCbbBox();
+    return;
+  }
+  if (cbbView && onCbbPanelClick(target)) return;
   if (target.closest('[data-retry]')) {
     const selected = currentSport();
     if (selected === 'nba') {
@@ -1649,6 +1685,24 @@ function onPropEdit(event: Event): void {
     paintNhlPropResults();
     return;
   }
+  if (event.target instanceof HTMLInputElement && event.target.matches('[data-game-line]') && cbbView && event.target.closest('[data-cbb-event]')) {
+    const kind = event.target.dataset.gameLine === 'margin' ? 'margin' : 'total';
+    const result = boxRoot?.querySelector(`[data-line-result="${kind}"]`);
+    if (!result) return;
+    const line = Number(event.target.value);
+    if (!event.target.value || !Number.isFinite(line)) {
+      result.textContent = 'Enter a line.';
+      return;
+    }
+    const p = lineProbability(cbbGameLineValues(cbbView.box, kind), line);
+    result.textContent = `Above ${(p.over * 100).toFixed(1)}%; below ${(p.under * 100).toFixed(1)}%; push ${(p.push * 100).toFixed(1)}%.`;
+    return;
+  }
+  if (event.target instanceof Element && event.target.closest('[data-cbb-prop-form]')) {
+    readCbbForm();
+    paintCbbPropResults();
+    return;
+  }
   if(event.target instanceof HTMLInputElement&&event.target.matches('[data-game-line]')&&view){
     const kind=event.target.dataset.gameLine,values=kind==='total'?view.result.combinedTotals:marginsOf(view.result);
     const result=document.querySelector(`[data-line-result="${kind}"]`);
@@ -1747,6 +1801,13 @@ function onKey(event: KeyboardEvent): void {
     next?.focus();
     return;
   }
+  if (event.target instanceof Element && event.target.matches('[data-panel-tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && cbbView && cbbPanelPlayer) {
+    event.preventDefault();
+    cbbPanelTab = event.key === 'Home' ? 'forecast' : event.key === 'End' ? 'props' : cbbPanelTab === 'forecast' ? 'props' : 'forecast';
+    syncCbbPanel();
+    document.getElementById(`${cbbPanelTab}-tab`)?.focus();
+    return;
+  }
   if (event.target instanceof Element && event.target.matches('[data-panel-tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) && nhlView && nhlPanelPlayer) {
     event.preventDefault();
     nhlPanelTab = event.key === 'Home' ? 'forecast' : event.key === 'End' ? 'props' : nhlPanelTab === 'forecast' ? 'props' : 'forecast';
@@ -1786,6 +1847,10 @@ function onKey(event: KeyboardEvent): void {
     closeNhlPanel();
     return;
   }
+  if (event.key === 'Escape' && cbbView && cbbPanelPlayer !== null) {
+    closeCbbPanel();
+    return;
+  }
   if (event.key !== 'Escape' || panelAthlete === null) return;
   document.querySelector<HTMLButtonElement>(`button[data-athlete="${CSS.escape(panelAthlete)}"]`)?.focus();
   panelAthlete = nextPanelAthlete(panelAthlete, null);
@@ -1801,7 +1866,7 @@ function bind(): void {
   desk.addEventListener('change', onPropEdit);
   desk.addEventListener('submit', (event) => {
     const target = event.target;
-    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form], [data-nflp-form], [data-nhl-prop-form]')) event.preventDefault();
+    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form], [data-nflp-form], [data-nhl-prop-form], [data-cbb-prop-form]')) event.preventDefault();
   });
   desk.addEventListener('error', onImageError, true);
   document.addEventListener('keydown', onKey);
@@ -1969,6 +2034,8 @@ function parkNbaViews(): void {
   nflPanelPlayer = null;
   nhlView = null;
   nhlPanelPlayer = null;
+  cbbView = null;
+  cbbPanelPlayer = null;
   stopPrefetch();
   leaveSimulation();
   view = null;
@@ -2728,9 +2795,180 @@ async function showCbb(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
+  cbbSlate = parsed;
   const now = new Date();
   slateRoot.innerHTML = `${leagueDailyMarkup('cbb', [...parsed.games, ...parsed.later], now)}${renderCbbSlate(parsed, now)}`;
   if (desk) desk.dataset.mode = 'sport';
+}
+
+function cbbCard(id: string): CbbCard | null {
+  return cbbSlate ? [...cbbSlate.games, ...cbbSlate.later].find((card) => card.id === id) ?? null : null;
+}
+
+function showCbbBox(card: CbbCard, box: CbbBoxResult): void {
+  if (!boxRoot) return;
+  cbbView = { card, box };
+  cbbPanelPlayer = null;
+  syncCbbPanel();
+  boxRoot.innerHTML = renderCbbBox(card, box);
+  applyHiddenSections(boxRoot);
+  const games = gamesFrame();
+  if (games) games.hidden = true;
+  if (stageFrame) stageFrame.hidden = false;
+  window.scrollTo(0, 0);
+  boxRoot.querySelector<HTMLButtonElement>('[data-cbb-back]')?.focus();
+}
+
+/** Plays the game's published plan on the page, as the NBA, NFL and NHL Simulate do, and opens its box score. */
+async function onCbbSimulate(button: HTMLButtonElement): Promise<void> {
+  const id = button.dataset.cbbSimulate ?? '';
+  const card = cbbCard(id);
+  if (!card || cbbRunning || currentSport() !== 'cbb') return;
+  const key = `${cbbSlate?.generated_at ?? ''}:${id}`;
+  const cached = cbbBoxes.get(key);
+  if (cached) {
+    showCbbBox(card, cached);
+    return;
+  }
+  cbbRunning = true;
+  button.disabled = true;
+  const screen = openSimClock(card);
+  paintSimClock(screen, 0.15);
+  try {
+    // Let the clock paint before the draws hold the page.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const box = playCbbGame(card);
+    if (!box) throw new Error('This game has no simulation yet. It is added at the next refresh.');
+    paintSimClock(screen, 1);
+    cbbBoxes.set(key, box);
+    if (currentSport() === 'cbb') showCbbBox(card, box);
+  } catch (error) {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'alert');
+    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
+    button.after(status);
+  } finally {
+    closeSimClock(screen);
+    cbbRunning = false;
+    if (button.isConnected) button.disabled = false;
+  }
+}
+
+/** Puts the college basketball games back in place of the box score and its player sheet. */
+function leaveCbbBox(): void {
+  cbbPanelPlayer = null;
+  syncCbbPanel();
+  cbbView = null;
+  if (stageFrame) stageFrame.hidden = true;
+  const games = gamesFrame();
+  if (games) games.hidden = false;
+  boxRoot?.replaceChildren();
+}
+
+function closeCbbBox(): void {
+  const id = boxRoot?.querySelector<HTMLElement>('[data-cbb-event]')?.dataset.cbbEvent ?? '';
+  leaveCbbBox();
+  if (id) slateRoot?.querySelector<HTMLButtonElement>(`[data-cbb-simulate="${CSS.escape(id)}"]`)?.focus();
+}
+
+/** Handles a click inside the college basketball box score or its player sheet. True when the click was the panel's. */
+function onCbbPanelClick(target: Element): boolean {
+  const player = target.closest('button[data-cbb-athlete]');
+  if (player instanceof HTMLButtonElement) {
+    const id = player.dataset.cbbAthlete ?? '';
+    if (!id || !cbbView) return true;
+    if (cbbPanelPlayer === id) {
+      closeCbbPanel();
+      return true;
+    }
+    const found = findCbbPlayer(cbbView.card, id);
+    cbbPanelPlayer = found ? id : null;
+    cbbForm = found ? defaultCbbForm(cbbView.box, found, cbbForm?.market ?? 'pts') : null;
+    syncCbbPanel();
+    if (cbbPanelPlayer) document.getElementById(`${cbbPanelTab}-tab`)?.focus();
+    return true;
+  }
+  if (!cbbPanelPlayer || !target.closest('[data-cbb-panel], .panel-fallback')) return false;
+  if (target.closest('[data-close]')) {
+    closeCbbPanel();
+    return true;
+  }
+  const tab = target.closest('[data-panel-tab]');
+  if (tab instanceof HTMLButtonElement) {
+    cbbPanelTab = tab.dataset.panelTab === 'props' ? 'props' : 'forecast';
+    syncCbbPanel();
+    document.getElementById(`${cbbPanelTab}-tab`)?.focus();
+    return true;
+  }
+  const market = target.closest('button[data-cbb-market]');
+  if (market instanceof HTMLButtonElement && cbbView) {
+    const value = market.dataset.cbbMarket ?? '';
+    const found = findCbbPlayer(cbbView.card, cbbPanelPlayer);
+    if (!isCbbMarket(value) || !found) return true;
+    cbbForm = { ...defaultCbbForm(cbbView.box, found, value), side: cbbForm?.side ?? 'over', odds: cbbForm?.odds ?? '' };
+    syncCbbPanel();
+    playerFrame?.querySelector<HTMLButtonElement>(`button[data-cbb-market="${CSS.escape(value)}"]`)?.focus();
+    return true;
+  }
+  const nudge = target.closest('button[data-cbb-nudge]');
+  if (nudge instanceof HTMLButtonElement && cbbView && cbbForm) {
+    const found = findCbbPlayer(cbbView.card, cbbPanelPlayer);
+    if (!found) return true;
+    const step = nudge.dataset.cbbNudge ?? '';
+    let line: string;
+    if (step === 'median') line = defaultCbbLine(cbbMarketValues(cbbView.box, found, cbbForm.market));
+    else {
+      const current = Number(cbbForm.line);
+      const base = cbbForm.line.trim() === '' || !Number.isFinite(current) ? 0 : current;
+      line = String(Math.max(0, Math.round((base + Number(step)) * 2) / 2));
+    }
+    cbbForm = { ...cbbForm, line };
+    const input = playerFrame?.querySelector<HTMLInputElement>('[data-cbb-prop-line]');
+    if (input) input.value = line;
+    paintCbbPropResults();
+    return true;
+  }
+  return false;
+}
+
+function readCbbForm(): void {
+  if (!cbbForm) return;
+  const line = playerFrame?.querySelector<HTMLInputElement>('[data-cbb-prop-line]');
+  const odds = playerFrame?.querySelector<HTMLInputElement>('[data-cbb-prop-odds]');
+  const side = playerFrame?.querySelector<HTMLInputElement>('[data-cbb-prop-side]:checked');
+  cbbForm = { ...cbbForm, line: line?.value ?? cbbForm.line, odds: odds?.value ?? cbbForm.odds, side: side?.value === 'under' ? 'under' : 'over' };
+}
+
+function paintCbbPropResults(): void {
+  if (!cbbView || !cbbPanelPlayer || !cbbForm) return;
+  const found = findCbbPlayer(cbbView.card, cbbPanelPlayer);
+  const results = playerFrame?.querySelector<HTMLElement>('[data-cbb-prop-results]');
+  if (!found || !results) return;
+  results.innerHTML = renderCbbPropResults(cbbView.box, found, cbbForm);
+}
+
+/** Opens, refreshes or closes the college basketball player sheet in the same frame the other sheets use. */
+function syncCbbPanel(): void {
+  if (!desk || !panelBody) return;
+  if (!cbbView || cbbPanelPlayer === null) {
+    desk.classList.remove('panel-open');
+    if (playerFrame) playerFrame.hidden = true;
+    panelBody.replaceChildren();
+    return;
+  }
+  const found = findCbbPlayer(cbbView.card, cbbPanelPlayer);
+  if (found && !cbbForm) cbbForm = defaultCbbForm(cbbView.box, found);
+  if (playerFrame) playerFrame.hidden = false;
+  desk.classList.add('panel-open');
+  panelBody.innerHTML = renderCbbPlayerPanel(cbbView.card, cbbView.box, cbbPanelPlayer, cbbPanelTab, cbbForm ?? { market: 'pts', side: 'over', line: '', odds: '' });
+  applyHiddenSections(panelBody);
+}
+
+function closeCbbPanel(): void {
+  const id = cbbPanelPlayer;
+  cbbPanelPlayer = null;
+  syncCbbPanel();
+  if (id) boxRoot?.querySelector<HTMLButtonElement>(`button[data-cbb-athlete="${CSS.escape(id)}"]`)?.focus();
 }
 
 function applySport(next: Sport): void {
@@ -2755,6 +2993,8 @@ function applySport(next: Sport): void {
     nflPanelPlayer = null;
     nhlView = null;
     nhlPanelPlayer = null;
+    cbbView = null;
+    cbbPanelPlayer = null;
     restoreNbaChrome();
     if (slate && card) {
       const hash = readHash();

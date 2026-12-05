@@ -101,6 +101,13 @@ export function nflHeadshotUrl(athleteId: string | null | undefined): string | n
   return `${ESPN_CDN}i/headshots/nfl/players/full/${id}.png`;
 }
 
+/** ESPN's men's college basketball headshot for a numeric athlete id. Many players have none; the page falls back to initials. */
+export function cbbHeadshotUrl(athleteId: string | null | undefined): string | null {
+  const id = (athleteId ?? '').trim();
+  if (!/^\d+$/.test(id)) return null;
+  return `${ESPN_CDN}i/headshots/mens-college-basketball/players/full/${id}.png`;
+}
+
 /** ESPN's NHL headshot for a numeric athlete id. The page falls back to initials when the image does not load. */
 export function nhlHeadshotUrl(athleteId: string | null | undefined): string | null {
   const id = (athleteId ?? '').trim();
