@@ -1,0 +1,26 @@
+/* NHL projections tab. Board cards, pills, charts and the game strip reuse the NBA projection classes. */
+.nhl-props .nhlp-detail { display: grid; gap: 14px; }
+.nhl-props .nhlp-detail-head { display: flex; align-items: center; gap: 12px; }
+.nhl-props .nhlp-detail-head .pick-who { flex: 1 1 auto; min-width: 0; }
+.nhl-props .nhlp-detail-head h2.pick-name { margin: 0; font-size: 1.25rem; }
+.nhl-props .nhlp-detail-head .pick-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.nhl-props .nhlp-detail-head .avatar,
+.nhl-props .nhlp-detail-head .avatar > img { width: 56px; height: 56px; }
+.nhl-props .nhlp-line-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; }
+.nhl-props .nhlp-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.nhl-props .nhlp-stepper input { width: 4.5rem; text-align: center; font-family: var(--mono); font-weight: 800; }
+.nhl-props .nhlp-stepper button { min-width: 36px; padding: 6px 0; }
+.nhl-props .nhlp-chances { display: flex; flex-wrap: wrap; gap: 8px; }
+.nhl-props .nhlp-chances .pick-side {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-2);
+}
+.nhl-props .nhlp-chances .pick-side[data-lead] { border-color: var(--accent); }
+.nhl-props .nhlp-sub { margin: 4px 0 0; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+@media (max-width: 640px) {
+  .nhl-props .history-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

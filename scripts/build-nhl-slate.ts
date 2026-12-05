@@ -9,6 +9,7 @@ import { parseEspnScoreboard, parseInjuries, type EspnGame } from '../src/nfl/es
 import { packGame, parseNhlCache, parseNhlSummary, serializeNhlCache, unpackGame, type NhlBoxGame, type NhlCache } from '../src/nhl/boxscore.ts';
 import { datesBetween, nhlStatuses, parseNhlRoster, type NhlRosterPlayer } from '../src/nhl/espn.ts';
 import { parseNhlSlate, type NhlBand, type NhlFeedGame, type NhlFeedPlayer, type NhlFeedSim, type NhlFeedSlate, type NhlFeedStat, type NhlFeedValidation } from '../src/nhl/feed.ts';
+import { playerDists, recentLog } from '../src/nhl/props-data.ts';
 import {
   leagueAssistsPerGoal,
   nhlSeed,
@@ -21,6 +22,7 @@ import {
   type Band,
   type GameProjection,
   type RosterEntry,
+  type SimulatedGame,
   type WalkForwardResult,
 } from '../src/nhl/projection.ts';
 
@@ -172,7 +174,21 @@ const SHOWN: Record<'skater' | 'goalie', { ranges: NhlFeedStat[]; recorded: NhlF
   goalie: { ranges: ['saves', 'goals_against'], recorded: ['saves', 'goals_against'] },
 };
 
-function players(projection: GameProjection, actual: NhlBoxGame | null): NhlFeedPlayer[] {
+/** What the projections tab reads beside the game card: each player's histograms and recent game log. */
+export interface PropsExtras {
+  dists: ReturnType<typeof playerDists>;
+  recent: Map<string, Partial<Record<NhlFeedStat, (number | null)[]>>>;
+  games: NonNullable<NhlFeedSim['recent']>;
+}
+
+export function propsExtras(result: SimulatedGame, boxGames: readonly NhlBoxGame[], away: string, home: string, asOf: number): PropsExtras {
+  const listed = (side: 'away' | 'home') => result.projection.players.filter((player) => player.side === side);
+  const awayLog = recentLog(boxGames, away, asOf, listed('away'));
+  const homeLog = recentLog(boxGames, home, asOf, listed('home'));
+  return { dists: playerDists(result), recent: new Map([...awayLog.values, ...homeLog.values]), games: { away: awayLog.games, home: homeLog.games } };
+}
+
+function players(projection: GameProjection, actual: NhlBoxGame | null, extras?: PropsExtras): NhlFeedPlayer[] {
   const lines = new Map(actual ? [...actual.home.players, ...actual.away.players].map((line) => [line.id, line]) : []);
   return projection.players
     .filter((player) => player.position === 'G' ? player.play >= 0.05 : true)
@@ -201,11 +217,13 @@ function players(projection: GameProjection, actual: NhlBoxGame | null): NhlFeed
         point: round3(player.point),
         assist: round3(player.assist),
         ...(actual ? { actual: recorded } : {}),
+        ...(extras?.dists.get(player.id) ? { dist: extras.dists.get(player.id)! } : {}),
+        ...(extras?.recent.get(player.id) ? { recent: extras.recent.get(player.id)! } : {}),
       };
     });
 }
 
-export function publishedSim(projection: GameProjection, actual: NhlBoxGame | null): NhlFeedSim {
+export function publishedSim(projection: GameProjection, actual: NhlBoxGame | null, extras?: PropsExtras): NhlFeedSim {
   return {
     draws: projection.draws,
     away_goals: publishedBand(projection.away_goals),
@@ -216,7 +234,8 @@ export function publishedSim(projection: GameProjection, actual: NhlBoxGame | nu
     combined: publishedBand(projection.combined),
     home_win: round3(projection.home_win),
     regulation: { home: round3(projection.regulation.home), tie: round3(projection.regulation.tie), away: round3(projection.regulation.away) },
-    players: players(projection, actual),
+    players: players(projection, actual, extras),
+    ...(extras ? { recent: extras.games } : {}),
   };
 }
 
@@ -367,7 +386,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       const note = played
         ? 'Simulated from box scores before puck drop, with the lineup and goalie that played. Not a spread or a total.'
         : 'Simulated from box scores before puck drop, with this game\'s injury report. The starting goalie is a chance, not a confirmation. Not a spread or a total.';
-      return { ...base, projection, projection_note: note, sim: publishedSim(result.projection, played ?? null) };
+      return { ...base, projection, projection_note: note, sim: publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)) };
     } catch (error) {
       console.error(`NHL simulation ${game.id} failed: ${message(error)}`);
       return { ...base, projection: null, projection_note: 'Projection failed for this game. It is tried again at the next refresh.', sim: null };

@@ -1,4 +1,5 @@
 import './styles.css';
+import './nhl/props.css';
 import {lineProbability} from './distributions.ts';
 import {loadGeneration} from './load-generation.ts';
 import type {RefreshHealth} from './generation.ts';
@@ -65,7 +66,8 @@ import { renderDailyPanel } from './daily-panel.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
 import { parseEsportsDocument, renderEsports } from './esports/props.ts';
-import { parseNhlSlate, renderNhlSlate } from './nhl/feed.ts';
+import { parseNhlSlate, renderNhlSlate, type NhlFeedSlate } from './nhl/feed.ts';
+import { initialNhlPropsState, nhlPropsClick, parseNhlLine, renderNhlProps, type NhlPropsState } from './nhl/props.ts';
 import { parseCbbSlate, renderCbbSlate } from './cbb/view.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from './feed.ts';
 import { nflGameLineValues, playNflGame, renderNflBox, type NflBoxResult } from './nfl/box.ts';
@@ -151,6 +153,12 @@ let drawingEvent: string | null = null;
 let drawingProgress = 0;
 let sport: Sport = 'nba';
 let feedToken = 0;
+/** The Games/Projections tab for a feed sport (NFL, NHL); reset to Games on a sport switch. NBA uses the URL hash. */
+let feedTab: 'games' | 'projections' = 'games';
+/** Feed sports whose desk shows the Games/Projections tabs. */
+const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nhl']);
+let nhlSlate: NhlFeedSlate | null = null;
+let nhlProps: NhlPropsState = initialNhlPropsState();
 /** The NFL file on screen, and each game it has played on this page, by file and game. */
 let nflSlate: FeedSlate | null = null;
 /** The NHL or college basketball games the open league's bets panel reads. */
@@ -350,6 +358,7 @@ function unmountSheet(): void {
 
 /** Score, empty, error, loading, and lineups stay on the Games tab. */
 function deskTabName(): 'games' | 'projections' {
+  if (currentSport() !== 'nba') return feedTab;
   return desk?.dataset.mode === 'projections' ? 'projections' : 'games';
 }
 
@@ -1153,6 +1162,7 @@ function onSectionToggle(button: HTMLButtonElement): void {
 function onDeskClick(event: Event): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
+  if (onNhlPropsClick(target)) return;
   const modeButton = target.closest('button[data-proj-mode]');
   if (modeButton instanceof HTMLButtonElement) {
     const next = modeButton.dataset.projMode ?? '';
@@ -1565,6 +1575,8 @@ function paintPropResults(): void {
 }
 
 function onPropEdit(event: Event): void {
+  if (event.type === 'input' && onNhlPropsInput(event.target)) return;
+  if (event.type === 'change' && event.target instanceof HTMLInputElement && event.target.matches('[data-nhlp-line], [data-nhlp-search]')) return;
   if (event.target instanceof HTMLInputElement && event.target.matches('[data-game-line]') && nflView && event.target.closest('[data-nfl-event]')) {
     const kind = event.target.dataset.gameLine === 'margin' ? 'margin' : 'total';
     const result = boxRoot?.querySelector(`[data-line-result="${kind}"]`);
@@ -1689,6 +1701,10 @@ function onKey(event: KeyboardEvent): void {
   }
   if (event.target instanceof Element && event.target.matches('[data-history-bar]') && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
+    if (onNhlPropsClick(event.target)) {
+      slateRoot?.querySelector<HTMLElement>(`.nhlp-detail [data-history-bar="${event.target.getAttribute('data-history-bar')}"]`)?.focus();
+      return;
+    }
     const idx = Number(event.target.getAttribute('data-history-bar'));
     if (Number.isInteger(idx) && idx >= 0) {
       projectionSelectedBar = idx;
@@ -1898,12 +1914,13 @@ function parkNbaViews(): void {
   boxRoot?.replaceChildren();
 }
 
-function openFeed(label: string): number | null {
+function openFeed(label: string, withTabs = false): number | null {
   const token = ++feedToken;
   const sub = document.querySelector<HTMLElement>('.brand .sub');
   if (sub) sub.textContent = 'Today and yesterday, Chicago time';
   const tabs = document.querySelector<HTMLElement>('.desk-tabs');
-  if (tabs) tabs.hidden = true;
+  if (tabs) tabs.hidden = !withTabs;
+  if (withTabs) markDeskTabs();
   const pill = document.querySelector<HTMLElement>('[data-fresh]');
   if (pill) pill.hidden = true;
   if (foot) foot.textContent = FEED_FOOT;
@@ -2123,7 +2140,7 @@ async function showEsports(): Promise<void> {
 }
 
 async function showNhl(): Promise<void> {
-  const token = openFeed('NHL');
+  const token = openFeed('NHL', true);
   if (token === null) return;
   let text: string | null = null;
   try {
@@ -2139,9 +2156,76 @@ async function showNhl(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
+  nhlSlate = parsed;
+  paintNhl();
+}
+
+/** Repaints the NHL desk from the loaded slate: the bets of the day, then the game cards or the projections board. */
+function paintNhl(): void {
+  if (!slateRoot || !nhlSlate || currentSport() !== 'nhl') return;
   const now = new Date();
-  slateRoot.innerHTML = `${leagueDailyMarkup('nhl', [...parsed.games, ...parsed.later], now)}${renderNhlSlate(parsed, now)}`;
+  const daily = leagueDailyMarkup('nhl', [...nhlSlate.games, ...nhlSlate.later], now);
+  slateRoot.innerHTML = `${daily}${feedTab === 'projections' ? renderNhlProps(nhlSlate, nhlProps, now) : renderNhlSlate(nhlSlate, now)}`;
   if (desk) desk.dataset.mode = 'sport';
+  markDeskTabs();
+}
+
+/** Repaints the NHL projections tab and puts the caret back in the field that was being typed in. */
+function paintNhlProps(): void {
+  const active = document.activeElement;
+  const field = active instanceof HTMLInputElement && slateRoot?.contains(active) ? (active.matches('[data-nhlp-line]') ? '[data-nhlp-line]' : active.matches('[data-nhlp-search]') ? '[data-nhlp-search]' : null) : null;
+  const caret = field && active instanceof HTMLInputElement ? active.selectionStart : null;
+  paintNhl();
+  if (!field) return;
+  const input = slateRoot?.querySelector<HTMLInputElement>(field);
+  if (!input) return;
+  input.focus();
+  if (caret !== null) {
+    try {
+      input.setSelectionRange(caret, caret);
+    } catch {
+      // Inputs without a text selection keep the focus only.
+    }
+  }
+}
+
+function onNhlPropsClick(target: Element): boolean {
+  if (currentSport() !== 'nhl' || feedTab !== 'projections' || !slateRoot?.contains(target)) return false;
+  const next = nhlPropsClick(target, nhlProps, nhlSlate);
+  if (!next) return false;
+  const opened = next.player !== null && next.player !== nhlProps.player;
+  nhlProps = next;
+  paintNhlProps();
+  if (opened) slateRoot.querySelector('.nhlp-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+
+function onNhlPropsInput(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLInputElement) || currentSport() !== 'nhl' || feedTab !== 'projections') return false;
+  if (target.matches('[data-nhlp-search]')) {
+    nhlProps = { ...nhlProps, query: target.value };
+    paintNhlProps();
+    return true;
+  }
+  if (target.matches('[data-nhlp-line]')) {
+    // A half-typed line ("1.") waits; a whole one regrades the chart and the board.
+    if (!target.value.trim() || parseNhlLine(target.value) === null) return true;
+    nhlProps = { ...nhlProps, line: target.value.trim() };
+    paintNhlProps();
+    return true;
+  }
+  return false;
+}
+
+/** The Games/Projections tabs for a feed sport. */
+function navigateFeedTab(mode: 'games' | 'projections'): void {
+  if (!FEED_PROJECTION_SPORTS.has(currentSport())) return;
+  feedTab = mode;
+  markDeskTabs();
+  if (currentSport() === 'nhl') {
+    if (nhlSlate) paintNhl();
+    else void showNhl();
+  }
 }
 
 async function showCbb(): Promise<void> {
@@ -2179,6 +2263,7 @@ function applySport(next: Sport): void {
     button.setAttribute('tabindex', on ? '0' : '-1');
   });
   if (!changed) return;
+  feedTab = 'games';
   if (next === 'nba') {
     feedToken += 1;
     nflView = null;
@@ -2239,8 +2324,9 @@ function navigateDesk(mode: 'games' | 'projections'): void {
 
 document.querySelectorAll<HTMLButtonElement>('[data-desk-tab]').forEach((button) => {
   button.addEventListener('click', () => {
-    const tab = button.dataset.deskTab;
-    navigateDesk(tab === 'projections' ? 'projections' : 'games');
+    const tab = button.dataset.deskTab === 'projections' ? 'projections' : 'games';
+    if (currentSport() !== 'nba') navigateFeedTab(tab);
+    else navigateDesk(tab);
   });
 });
 
