@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { minutesOf, packGame, parseNhlCache, parseNhlSummary, serializeNhlCache, unpackGame } from '../src/nhl/boxscore.ts';
+import { datesBetween, nhlStatuses, parseNhlRoster } from '../src/nhl/espn.ts';
+import { parseNhlSlate, renderNhlSlate } from '../src/nhl/feed.ts';
+import {
+  assistMixFor,
+  crps,
+  fitRatings,
+  goalieStarts,
+  IDENTITY_CALIBRATION,
+  planGame,
+  playChance,
+  playedDayBefore,
+  playedRoster,
+  simulateGame,
+  starterOf,
+  walkForward,
+} from '../src/nhl/projection.ts';
+import { publishedSim, simulationEarned } from '../scripts/build-nhl-slate.ts';
+import { nhlSeason, summaryOf } from './helpers/nhl-season.ts';
+
+test('an NHL summary reads goals without the shootout winner, shots, ice time and the goalie of record', () => {
+  const { games } = nhlSeason(2, 9, 4);
+  const game = games[0]!;
+  game.home.score = game.home.goals + 1;
+  game.periods = 5;
+  const parsed = parseNhlSummary(summaryOf(game));
+  assert.ok(parsed);
+  assert.equal(parsed.periods, 5);
+  assert.equal(parsed.home.score, game.home.goals + 1);
+  assert.equal(parsed.home.goals, game.home.players.reduce((sum, line) => sum + line.goals, 0));
+  assert.equal(parsed.away.shots, game.away.shots);
+  assert.equal(parsed.home.players.length, 19);
+  const keeper = starterOf(parsed.home)!;
+  assert.equal(keeper.position, 'G');
+  assert.equal(keeper.saves, game.home.players.find((line) => line.position === 'G')!.saves);
+  assert.equal(minutesOf('23:12'), 23.2);
+  assert.equal(parseNhlSummary({ header: { competitions: [{ status: { type: { state: 'pre' } } }] } }), null);
+});
+
+test('the NHL cache round-trips and keeps its settled date', () => {
+  const { games } = nhlSeason(3, 4, 4);
+  const names: Record<string, string> = { stale: 'Nobody Now' };
+  const cache = { schema_version: 1 as const, season: 2027, through: '2026-10-10', names, games: games.map((game) => packGame(game, names)) };
+  const text = serializeNhlCache(cache);
+  const parsed = parseNhlCache(text);
+  assert.ok(parsed);
+  assert.equal(parsed.through, '2026-10-10');
+  assert.equal(parsed.names.stale, undefined, 'a name no game uses is dropped');
+  assert.deepEqual(unpackGame(parsed.games[0]!, parsed), [...games].sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id))[0]);
+  assert.equal(parseNhlCache(text.replace('"names":{', '"nameless":{')), null);
+  assert.equal(parseNhlCache('{"schema_version":2}'), null);
+  assert.deepEqual(datesBetween('2026-10-30', '2026-11-02'), ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']);
+});
+
+test('an NHL roster keeps skaters and goalies with their injury notes, and the injury report outranks them', () => {
+  const roster = parseNhlRoster(
+    {
+      team: { id: '12' },
+      athletes: [
+        { position: 'Centers', items: [{ id: '1', displayName: 'A Center', position: { abbreviation: 'C' }, injuries: [] }] },
+        { position: 'Defense', items: [{ id: '2', displayName: 'A Defender', position: { abbreviation: 'D' }, injuries: [{ date: '2026-10-19T13:56Z', status: 'Injured Reserve' }] }] },
+        { position: 'Goalies', items: [{ id: '3', displayName: 'A Goalie', position: { abbreviation: 'G' }, injuries: [] }] },
+      ],
+    },
+    '12',
+  );
+  assert.deepEqual(roster.map((player) => player.position), ['C', 'D', 'G']);
+  const statuses = nhlStatuses(new Map([['1', 'Day-To-Day']]), roster);
+  assert.equal(statuses.get('1'), 'Day-To-Day');
+  assert.equal(statuses.get('2'), 'Injured Reserve');
+  assert.equal(playChance('Injured Reserve'), 0);
+  assert.equal(playChance('Out'), 0);
+  assert.equal(playChance('Day-To-Day'), 0.6);
+  assert.equal(playChance(null), 1);
+  assert.throws(() => parseNhlRoster({ team: { id: '9' }, athletes: [] }, '12'));
+});
+
+test('a back-to-back marks down the goalie who started last night', () => {
+  const starts = goalieStarts([{ id: 'a', starts: 3, lastStart: 2 }, { id: 'b', starts: 1, lastStart: 1 }], null);
+  assert.ok(starts.get('a')! > 0.7);
+  const tired = goalieStarts([{ id: 'a', starts: 3, lastStart: 2 }, { id: 'b', starts: 1, lastStart: 1 }], 'a');
+  assert.ok(tired.get('a')! < starts.get('a')!);
+  assert.ok(Math.abs([...tired.values()].reduce((sum, value) => sum + value, 0) - 1) < 1e-9);
+  const mix = assistMixFor(1.65);
+  assert.ok(Math.abs(mix[1]! + 2 * mix[2]! - 1.65) < 0.06);
+});
+
+test('ratings rank the synthetic teams by the strength they were built with', () => {
+  const { games, teams } = nhlSeason(40, 5, 8);
+  const asOf = Date.parse(games.at(-1)!.start_time) + 86_400_000;
+  const shots = fitRatings(games, asOf, (side) => side.shots, { ridge: 4, halfLifeDays: 1000 });
+  const ranked = [...teams].sort((a, b) => shots.off.get(b.abbr)! - shots.off.get(a.abbr)!).map((team) => team.abbr);
+  // Teams were built strongest last: the fitted order should nearly match (rank correlation above 0.8).
+  const n = teams.length;
+  const d2 = teams.reduce((sum, team, index) => sum + (ranked.indexOf(team.abbr) - (n - 1 - index)) ** 2, 0);
+  assert.ok(1 - (6 * d2) / (n * (n * n - 1)) > 0.8, ranked.join(','));
+  assert.ok(shots.mu > 25 && shots.mu < 31);
+});
+
+test('each draw adds up: skater goals and the shootout make the score, and a goalie saves what he faced', () => {
+  const { games } = nhlSeason(30, 6, 8);
+  const last = games.at(-1)!;
+  const asOf = Date.parse(last.start_time) + 86_400_000;
+  const plan = planGame(games, last.home.abbr, last.away.abbr, false, asOf);
+  assert.equal(plan.home.skaters.length > 0, true);
+  assert.ok(Math.abs(plan.home.goalies.reduce((sum, goalie) => sum + goalie.start, 0) - 1) < 1e-9);
+  const draws = 2000;
+  const sim = simulateGame(plan.home, plan.away, false, draws, 11, IDENTITY_CALIBRATION);
+  const again = simulateGame(plan.home, plan.away, false, draws, 11, IDENTITY_CALIBRATION);
+  assert.deepEqual(sim.projection.home_win, again.projection.home_win);
+  const regulation = sim.projection.regulation;
+  assert.ok(Math.abs(regulation.home + regulation.tie + regulation.away - 1) < 1e-9);
+  assert.ok(regulation.tie > 0.12 && regulation.tie < 0.35, `regulation ties ${regulation.tie}`);
+  for (let draw = 0; draw < draws; draw += 1) {
+    for (const [plan2, score] of [[plan.home, sim.raw.homeScore], [plan.away, sim.raw.awayScore]] as const) {
+      let goals = 0;
+      for (const skater of plan2.skaters) goals += sim.raw.tally.get(skater.id)!.goals[draw]!;
+      const margin = sim.raw.homeScore[draw]! - sim.raw.awayScore[draw]!;
+      // A shootout adds one to the winner's score and nothing to any line.
+      assert.ok(score[draw]! - goals === 0 || (score[draw]! - goals === 1 && Math.abs(margin) === 1), `draw ${draw}`);
+    }
+    assert.notEqual(sim.raw.homeScore[draw], sim.raw.awayScore[draw]);
+  }
+  const keeper = sim.projection.players.find((player) => player.position === 'G' && player.side === 'home')!;
+  assert.ok(keeper.stats.saves!.mean > 15 && keeper.stats.saves!.mean < 40);
+  const combined = sim.projection.combined.mean;
+  assert.ok(combined > 4.5 && combined < 7.5, `combined ${combined}`);
+  const shooter = sim.projection.players.filter((player) => player.position !== 'G').sort((a, b) => b.stats.shots!.mean - a.stats.shots!.mean)[0]!;
+  assert.ok(shooter.goal > 0.1 && shooter.goal < 0.6);
+  assert.ok(shooter.point >= shooter.goal);
+});
+
+test('a lineup from a roster dresses twelve forwards and six defensemen and sits injured players', () => {
+  const { games } = nhlSeason(20, 8, 4);
+  const last = games.at(-1)!;
+  const side = last.home;
+  const roster = [...playedRoster(side), { id: 'extra-f', name: 'Depth Forward', position: 'C', status: null }, { id: 'extra-d', name: 'Depth Defender', position: 'D', status: null }];
+  roster[0] = { ...roster[0]!, status: 'Out' };
+  const plan = planGame(games, side.abbr, last.away.abbr, false, Date.parse(last.start_time) + 86_400_000, { home: roster, away: null });
+  assert.equal(plan.home.skaters.filter((skater) => skater.position !== 'D').length, 12);
+  assert.equal(plan.home.skaters.filter((skater) => skater.position === 'D').length, 6);
+  assert.equal(plan.home.skaters.some((skater) => skater.id === roster[0]!.id), false);
+  assert.ok(plan.home.skaters.some((skater) => skater.id === 'extra-f'));
+  assert.equal(playedDayBefore(games, side.abbr, Date.parse(last.start_time) + 20 * 3_600_000), true);
+  assert.equal(playedDayBefore(games, side.abbr, Date.parse(last.start_time) + 3 * 86_400_000), false);
+});
+
+test('CRPS rewards a sample centered on what happened', () => {
+  assert.ok(crps([2, 3, 3, 4], 3) < crps([5, 6, 6, 7], 3));
+  assert.equal(crps([3, 3, 3], 3), 0);
+});
+
+test('the walk-forward check scores earlier games only and publishes a valid slate', () => {
+  const { games } = nhlSeason(36, 12, 10);
+  const walk = walkForward(games, 200, [0.1, 0.2]);
+  assert.ok(walk.games > 100);
+  assert.ok(Number.isFinite(walk.winBrier) && walk.winBrier < 0.27);
+  assert.ok(Number.isFinite(walk.baselineBrier));
+  assert.ok(walk.coverage.combined! > 0.6);
+  assert.ok(walk.mae.shots! > 0 && walk.mae.shots! < 2);
+  assert.ok([0.1, 0.2].includes(walk.calibration.sigma));
+  assert.equal(simulationEarned(null), false);
+  assert.equal(simulationEarned({ ...walk, games: 10 }), false);
+  assert.equal(simulationEarned({ ...walk, winBrier: 0.24, baselineBrier: 0.249 }), true);
+  assert.equal(simulationEarned({ ...walk, winBrier: 0.249, baselineBrier: 0.24 }), false);
+
+  const last = games.at(-1)!;
+  const plan = planGame(games, last.home.abbr, last.away.abbr, false, Date.parse(last.start_time), { home: playedRoster(last.home), away: playedRoster(last.away) }, walk.settings);
+  const sim = simulateGame(plan.home, plan.away, false, 1000, 3, walk.calibration);
+  const side = { logo_url: null, color: null, alternate_color: null };
+  const now = new Date(last.start_time);
+  const slate = {
+    sport: 'nhl',
+    source: 'ESPN NHL scoreboard and box scores',
+    generated_at: now.toISOString(),
+    timezone: 'America/Chicago',
+    dates: ['2026-11-12', '2026-11-13'],
+    games: [{
+      id: last.id,
+      start_time: last.start_time,
+      status: 'final',
+      away: { ...side, name: 'Away Team', abbreviation: last.away.abbr, score: last.away.score },
+      home: { ...side, name: 'Home Team', abbreviation: last.home.abbr, score: last.home.score },
+      venue: null,
+      neutral_site: false,
+      ended: null,
+      projection: { kind: 'game', away_win: 0.5, home_win: 0.5, summary: 'even' },
+      projection_note: 'Simulated.',
+      sim: publishedSim(sim.projection, last),
+    }],
+    later: [],
+    model: { fitted: true, name: 'nhl-sim-v1', note: 'Played 10,000 times.', validation: null },
+  };
+  const parsed = parseNhlSlate(JSON.stringify(slate));
+  assert.ok(parsed);
+  const first = parsed.games[0]!.sim!.players[0]!;
+  assert.ok(first.actual && typeof first.actual.shots === 'number');
+  const html = renderNhlSlate(parsed, now);
+  assert.match(html, /Player projections/);
+  assert.match(html, /After 60 minutes/);
+  assert.match(html, new RegExp(first.name));
+  assert.equal(parseNhlSlate(JSON.stringify({ ...slate, odds: 1 })), null);
+  assert.equal(parseNhlSlate(JSON.stringify({ ...slate, sport: 'nfl' })), null);
+});

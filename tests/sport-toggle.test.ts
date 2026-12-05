@@ -19,6 +19,7 @@ const KNOWN_DATA = [
   '/prop-calibration.json',
   '/sims/index.json',
   '/nfl.json',
+  '/nhl.json',
   '/esports.json',
 ];
 
@@ -46,6 +47,49 @@ function nflFile(now: Date): string {
       competition: null,
       projection: null,
       projection_note: 'Projection is not fitted.',
+    }],
+  });
+}
+
+function nhlFile(now: Date): string {
+  const today = chicagoDate(now);
+  const yesterday = shiftChicagoDate(today, -1);
+  const side = { score: null, logo_url: null, color: null, alternate_color: null };
+  const band = (mean: number) => ({ mean, p10: Math.max(0, Math.round(mean) - 2), p50: Math.round(mean), p90: Math.round(mean) + 2 });
+  return JSON.stringify({
+    sport: 'nhl',
+    source: 'ESPN NHL scoreboard and box scores',
+    generated_at: now.toISOString(),
+    timezone: 'America/Chicago',
+    dates: [yesterday, today],
+    later: [],
+    model: { fitted: true, name: 'nhl-sim-v1', note: 'Each game is played 10,000 times.', validation: null },
+    games: [{
+      id: '402',
+      start_time: new Date(now.getTime() + 3_600_000).toISOString(),
+      status: 'scheduled',
+      away: { ...side, name: 'Boston Bruins', abbreviation: 'BOS' },
+      home: { ...side, name: 'Toronto Maple Leafs', abbreviation: 'TOR' },
+      venue: 'Scotiabank Arena',
+      neutral_site: false,
+      ended: null,
+      projection: { kind: 'game', away_win: 0.45, home_win: 0.55, summary: 'BOS 45.0% · TOR 55.0%' },
+      projection_note: 'Simulated from box scores before puck drop.',
+      sim: {
+        draws: 10000,
+        away_goals: band(2.9),
+        home_goals: band(3.2),
+        away_shots: band(28),
+        home_shots: band(31),
+        margin: { mean: 0.3, p10: -2, p50: 0, p90: 3 },
+        combined: band(6.1),
+        home_win: 0.55,
+        regulation: { home: 0.45, tie: 0.21, away: 0.34 },
+        players: [
+          { id: '9', name: 'Auston Example', side: 'home', position: 'C', status: null, play: 1, stats: { shots: band(4.1), goals: band(0.5), assists: band(0.5), points: band(1), blocks: band(0.4) }, goal: 0.41, point: 0.66, assist: 0.4 },
+          { id: '10', name: 'Keeper Example', side: 'away', position: 'G', status: null, play: 0.8, stats: { saves: band(28), goals_against: band(3) }, goal: 0, point: 0, assist: 0 },
+        ],
+      },
     }],
   });
 }
@@ -84,7 +128,7 @@ function esportsFile(now: Date): string {
   });
 }
 
-test('the sport switch keeps the NBA slate and parks the other two', async () => {
+test('the sport switch keeps the NBA slate and parks the other sports', async () => {
   const timer = globalThis.setInterval;
   const boots: string[] = [];
   const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -134,13 +178,15 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     const fetched: string[] = [];
     globals.fetch = async (url: string) => {
       fetched.push(String(url));
-      const ok = url.endsWith('/slate.json') || url.endsWith('/rate-card.json') || (feeds && (url.endsWith('/nfl.json') || url.endsWith('/esports.json')));
+      const ok = url.endsWith('/slate.json') || url.endsWith('/rate-card.json') || (feeds && (url.endsWith('/nfl.json') || url.endsWith('/nhl.json') || url.endsWith('/esports.json')));
       const body = url.endsWith('/slate.json')
         ? JSON.stringify(slate)
         : url.endsWith('/rate-card.json')
           ? JSON.stringify(card)
           : url.endsWith('/nfl.json')
             ? nflFile(now)
+            : url.endsWith('/nhl.json')
+            ? nhlFile(now)
             : url.endsWith('/esports.json')
               ? esportsFile(now)
               : '';
@@ -171,8 +217,8 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     assert.equal(group?.getAttribute('aria-label'), 'Sport');
     assert.match(document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '', /NBA simulator/);
     const buttons = [...document.querySelectorAll('[data-sport]')];
-    assert.deepEqual(buttons.map((button) => button.getAttribute('data-sport')), ['nba', 'nfl', 'esports']);
-    assert.deepEqual(buttons.map((button) => button.getAttribute('aria-label')), ['NBA', 'NFL', 'Esports']);
+    assert.deepEqual(buttons.map((button) => button.getAttribute('data-sport')), ['nba', 'nfl', 'nhl', 'esports']);
+    assert.deepEqual(buttons.map((button) => button.getAttribute('aria-label')), ['NBA', 'NFL', 'NHL', 'Esports']);
     for (const button of buttons) {
       assert.equal(button.getAttribute('type'), 'button');
       assert.equal(button.getAttribute('role'), 'radio');
@@ -220,6 +266,23 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
 
     key(document, page.window, '[data-sport="nfl"]', 'ArrowRight');
     await flush();
+    assert.equal(checked(document), 'nhl');
+    assert.equal(tab(document, 'nhl'), '0');
+    assert.equal(tab(document, 'nfl'), '-1');
+    assert.equal(page.session.get('simulator.sport'), 'nhl');
+    const nhlText = document.querySelector('#slate')?.textContent ?? '';
+    assert.match(nhlText, /Toronto Maple Leafs/);
+    assert.match(nhlText, /BOS 2\.9/);
+    assert.match(nhlText, /After 60 minutes/);
+    assert.match(nhlText, /Auston Example/);
+    assert.match(nhlText, /Keeper Example/);
+    assert.match(nhlText, /41%/);
+    assert.equal(/lean|spread|moneyline|odds/i.test(nhlText), false);
+    assert.equal(document.querySelector('button[data-event]'), null);
+    assert.equal(document.querySelector('#desk')?.getAttribute('data-mode'), 'sport');
+
+    key(document, page.window, '[data-sport="nhl"]', 'ArrowRight');
+    await flush();
     assert.equal(checked(document), 'esports');
     assert.equal(tab(document, 'esports'), '0');
     assert.equal(tab(document, 'nfl'), '-1');
@@ -234,9 +297,13 @@ test('the sport switch keeps the NBA slate and parks the other two', async () =>
     assert.equal(document.querySelector('[data-desk-tab="projections"]')?.closest('.desk-tabs')?.hasAttribute('hidden'), true);
     key(document, page.window, '[data-sport="esports"]', 'ArrowLeft');
     await flush();
+    assert.equal(checked(document), 'nhl');
+    assert.equal(tab(document, 'nhl'), '0');
+    assert.equal(tab(document, 'esports'), '-1');
+    key(document, page.window, '[data-sport="nhl"]', 'ArrowLeft');
+    await flush();
     assert.equal(checked(document), 'nfl');
     assert.equal(tab(document, 'nfl'), '0');
-    assert.equal(tab(document, 'esports'), '-1');
     key(document, page.window, '[data-sport="nfl"]', 'Home');
     await flush();
     assert.equal(checked(document), 'nba');
