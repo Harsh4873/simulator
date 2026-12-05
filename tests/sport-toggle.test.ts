@@ -302,7 +302,9 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(/lean|spread|moneyline|odds/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('#projections')?.textContent, '');
     assert.equal(document.querySelector('[data-region="projections"]')?.hasAttribute('hidden'), true);
-    assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), true);
+    // NFL has a Projections tab, and a sport switch opens it on Games.
+    assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), false);
+    assert.equal(document.querySelector('[data-desk-tab="games"]')?.getAttribute('aria-selected'), 'true');
     assert.equal(document.querySelector('[data-fresh]')?.hasAttribute('hidden'), true);
     assert.match(document.querySelector('.foot')?.textContent ?? '', /No line or price is shown/);
     assert.equal(document.querySelector('#desk')?.getAttribute('data-mode'), 'sport');

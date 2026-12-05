@@ -66,6 +66,35 @@ export interface FeedPlayerSim {
   td: number;
   /** What he recorded, once the game is final. */
   actual?: Partial<Record<FeedStat, number>> | null;
+  /** His latest games before kickoff, oldest first. Older files omit it. */
+  recent?: FeedRecentGame[];
+}
+
+/** One past game for the Projections history chart: the date, the opponent, and his line. */
+export interface FeedRecentGame {
+  date: string;
+  opp: string;
+  home: boolean;
+  stats: Record<FeedStat, number>;
+  /** Rushing plus receiving touchdowns. */
+  td: number;
+}
+
+/** Published as [date, opponent, 1 at home else 0, ...FEED_STATS in order, touchdowns] to keep the file small. */
+export type FeedRecentRow = [string, string, 0 | 1, ...number[]];
+
+export function packRecent(game: FeedRecentGame): FeedRecentRow {
+  return [game.date, game.opp, game.home ? 1 : 0, ...FEED_STATS.map((stat) => game.stats[stat]), game.td];
+}
+
+function recentOf(value: unknown): FeedRecentGame | null {
+  if (!Array.isArray(value) || value.length !== 4 + FEED_STATS.length) return null;
+  const [date, opp, home, ...numbers] = value as unknown[];
+  if (typeof date !== 'string' || !DAY.test(date) || typeof opp !== 'string' || !opp.trim() || (home !== 0 && home !== 1)) return null;
+  if (!numbers.every((item) => typeof item === 'number' && Number.isFinite(item))) return null;
+  const values = numbers as number[];
+  const stats = Object.fromEntries(FEED_STATS.map((stat, index) => [stat, values[index]!])) as Record<FeedStat, number>;
+  return { date, opp, home: home === 1, stats, td: values[FEED_STATS.length]! };
 }
 
 export interface FeedGameSim {
@@ -221,7 +250,28 @@ function playerSimOf(value: unknown): FeedPlayerSim | null {
     actual = row.actual === null ? null : statMap(row.actual, (item) => (finiteNumber(item) ? item : null));
     if (actual === undefined || (row.actual !== null && actual === null)) return null;
   }
-  return { id, name, side: row.side, position, status: row.status === null ? null : text(row.status), play: row.play, stats, td: row.td, ...(actual !== undefined ? { actual } : {}) };
+  let recent: FeedRecentGame[] | undefined;
+  if (row.recent !== undefined) {
+    if (!Array.isArray(row.recent) || row.recent.length > 20) return null;
+    recent = [];
+    for (const item of row.recent) {
+      const game = recentOf(item);
+      if (!game) return null;
+      recent.push(game);
+    }
+  }
+  return {
+    id,
+    name,
+    side: row.side,
+    position,
+    status: row.status === null ? null : text(row.status),
+    play: row.play,
+    stats,
+    td: row.td,
+    ...(actual !== undefined ? { actual } : {}),
+    ...(recent !== undefined ? { recent } : {}),
+  };
 }
 
 const POSITIONS = new Set(['QB', 'RB', 'WR', 'TE']);
