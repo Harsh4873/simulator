@@ -1,0 +1,754 @@
+{
+ "header": {
+  "id": "401909801",
+  "season": {
+   "year": 2027,
+   "current": true,
+   "type": 2
+  },
+  "competitions": [
+   {
+    "date": "2026-12-05T00:00Z",
+    "neutralSite": false,
+    "conferenceCompetition": false,
+    "status": {
+     "type": {
+      "id": "3",
+      "name": "STATUS_FINAL",
+      "state": "post",
+      "completed": true,
+      "description": "Final",
+      "detail": "Final",
+      "shortDetail": "Final"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "72",
+      "winner": true,
+      "team": {
+       "id": "2550",
+       "abbreviation": "HALL",
+       "displayName": "Seton Hall Pirates",
+       "location": "Seton Hall"
+      }
+     },
+     {
+      "homeAway": "away",
+      "score": "57",
+      "winner": false,
+      "team": {
+       "id": "2306",
+       "abbreviation": "KSU",
+       "displayName": "Kansas State Wildcats",
+       "location": "Kansas State"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "players": [
+   {
+    "team": {
+     "id": "2306",
+     "abbreviation": "KSU"
+    },
+    "statistics": [
+     {
+      "names": [
+       "MIN",
+       "PTS",
+       "FG",
+       "3PT",
+       "FT",
+       "REB",
+       "AST",
+       "TO",
+       "STL",
+       "BLK",
+       "OREB",
+       "DREB",
+       "PF"
+      ],
+      "keys": [
+       "minutes",
+       "points",
+       "fieldGoalsMade-fieldGoalsAttempted",
+       "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+       "freeThrowsMade-freeThrowsAttempted",
+       "rebounds",
+       "assists",
+       "turnovers",
+       "steals",
+       "blocks",
+       "offensiveRebounds",
+       "defensiveRebounds",
+       "fouls"
+      ],
+      "athletes": [
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5281366",
+         "displayName": "Timo Malovec",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "29",
+         "2",
+         "1-6",
+         "0-3",
+         "0-0",
+         "2",
+         "2",
+         "3",
+         "0",
+         "0",
+         "0",
+         "2",
+         "3"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5175357",
+         "displayName": "Brock Vice",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "27",
+         "15",
+         "6-11",
+         "3-4",
+         "0-0",
+         "5",
+         "0",
+         "3",
+         "1",
+         "0",
+         "1",
+         "4",
+         "3"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5457338",
+         "displayName": "Jaylen Alexander",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "30",
+         "6",
+         "2-7",
+         "0-2",
+         "2-3",
+         "3",
+         "2",
+         "1",
+         "4",
+         "0",
+         "1",
+         "2",
+         "2"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5103590",
+         "displayName": "Brandon Rechsteiner",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "32",
+         "12",
+         "3-13",
+         "2-7",
+         "4-5",
+         "5",
+         "4",
+         "0",
+         "0",
+         "1",
+         "1",
+         "4",
+         "2"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "4712846",
+         "displayName": "Jaden Schutt",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "32",
+         "6",
+         "3-7",
+         "0-3",
+         "0-0",
+         "6",
+         "4",
+         "0",
+         "2",
+         "0",
+         "1",
+         "5",
+         "4"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5239600",
+         "displayName": "Dez Lindsay",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "19",
+         "6",
+         "2-7",
+         "0-1",
+         "2-4",
+         "2",
+         "0",
+         "1",
+         "0",
+         "0",
+         "0",
+         "2",
+         "3"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5152658",
+         "displayName": "Pape N'Diaye",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "10",
+         "0",
+         "0-3",
+         "0-1",
+         "0-0",
+         "3",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "3",
+         "2"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5061598",
+         "displayName": "JT Rock",
+         "position": {
+          "abbreviation": "C"
+         }
+        },
+        "stats": [
+         "6",
+         "2",
+         "1-2",
+         "0-1",
+         "0-0",
+         "2",
+         "1",
+         "0",
+         "0",
+         "0",
+         "2",
+         "0",
+         "2"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5101794",
+         "displayName": "Montana Wheeler",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "15",
+         "8",
+         "2-3",
+         "2-2",
+         "2-2",
+         "1",
+         "0",
+         "1",
+         "0",
+         "0",
+         "0",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5457340",
+         "displayName": "Nash Stark",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5457339",
+         "displayName": "Devin Hutcherson",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5311511",
+         "displayName": "Matt Gilhool",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5093403",
+         "displayName": "Isaiah Abraham",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5311923",
+         "displayName": "Andrej Kostic",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "team": {
+     "id": "2550",
+     "abbreviation": "HALL"
+    },
+    "statistics": [
+     {
+      "names": [
+       "MIN",
+       "PTS",
+       "FG",
+       "3PT",
+       "FT",
+       "REB",
+       "AST",
+       "TO",
+       "STL",
+       "BLK",
+       "OREB",
+       "DREB",
+       "PF"
+      ],
+      "keys": [
+       "minutes",
+       "points",
+       "fieldGoalsMade-fieldGoalsAttempted",
+       "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+       "freeThrowsMade-freeThrowsAttempted",
+       "rebounds",
+       "assists",
+       "turnovers",
+       "steals",
+       "blocks",
+       "offensiveRebounds",
+       "defensiveRebounds",
+       "fouls"
+      ],
+      "athletes": [
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "4685685",
+         "displayName": "Devin Williams",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "35",
+         "9",
+         "3-6",
+         "0-1",
+         "3-4",
+         "9",
+         "0",
+         "2",
+         "0",
+         "8",
+         "5",
+         "4",
+         "0"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5311835",
+         "displayName": "Mihailo Petrovic",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "29",
+         "16",
+         "4-9",
+         "1-5",
+         "7-8",
+         "4",
+         "4",
+         "3",
+         "1",
+         "0",
+         "0",
+         "4",
+         "2"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5107148",
+         "displayName": "Roddie Anderson",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "33",
+         "5",
+         "1-8",
+         "1-5",
+         "2-3",
+         "3",
+         "2",
+         "1",
+         "4",
+         "0",
+         "1",
+         "2",
+         "0"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5106288",
+         "displayName": "Elijah Fisher",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "29",
+         "11",
+         "3-7",
+         "1-2",
+         "4-7",
+         "9",
+         "3",
+         "2",
+         "0",
+         "2",
+         "1",
+         "8",
+         "3"
+        ]
+       },
+       {
+        "starter": true,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5037870",
+         "displayName": "Rodney Brown Jr.",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "21",
+         "7",
+         "3-6",
+         "1-4",
+         "0-0",
+         "6",
+         "3",
+         "1",
+         "0",
+         "0",
+         "1",
+         "5",
+         "0"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5459480",
+         "displayName": "Ilay Dolinski",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "5",
+         "2",
+         "0-1",
+         "0-0",
+         "2-2",
+         "1",
+         "0",
+         "1",
+         "0",
+         "0",
+         "1",
+         "0",
+         "2"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5459479",
+         "displayName": "Theo Airhienbuwa",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "6",
+         "2",
+         "1-2",
+         "0-0",
+         "0-0",
+         "2",
+         "0",
+         "0",
+         "0",
+         "0",
+         "1",
+         "1",
+         "0"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5102799",
+         "displayName": "Mayar Wol",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": [
+         "3",
+         "0",
+         "0-0",
+         "0-0",
+         "0-0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "3"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5241721",
+         "displayName": "Kareem Thomas",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "13",
+         "8",
+         "2-2",
+         "1-1",
+         "3-4",
+         "1",
+         "0",
+         "1",
+         "0",
+         "0",
+         "0",
+         "1",
+         "1"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": false,
+        "athlete": {
+         "id": "5238170",
+         "displayName": "Trey Parker",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": [
+         "26",
+         "12",
+         "5-10",
+         "2-4",
+         "0-0",
+         "6",
+         "2",
+         "1",
+         "0",
+         "2",
+         "0",
+         "6",
+         "3"
+        ]
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5243058",
+         "displayName": "Terry Copeland Jr.",
+         "position": {
+          "abbreviation": "F"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5241916",
+         "displayName": "Abdulai Fanta Kabba",
+         "position": {
+          "abbreviation": "C"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "5210796",
+         "displayName": "Darien Moore Jr.",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "4873143",
+         "displayName": "Del Jones",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": []
+       },
+       {
+        "starter": false,
+        "didNotPlay": true,
+        "athlete": {
+         "id": "4683785",
+         "displayName": "Simeon Wilcher",
+         "position": {
+          "abbreviation": "G"
+         }
+        },
+        "stats": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

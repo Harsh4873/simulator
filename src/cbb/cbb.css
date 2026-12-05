@@ -1,0 +1,66 @@
+/* College basketball: projected score on the card, players in a table under it, and a team ratings table. */
+
+.cbb-rank {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  color: var(--muted);
+  vertical-align: 0.15em;
+}
+
+.cbb-count {
+  margin-left: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cbb-players > summary,
+.cbb-ratings > summary {
+  cursor: pointer;
+  padding: 8px 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.cbb-players > summary:hover { color: var(--text); }
+.cbb-players > .note { margin: 6px 0 8px; }
+.cbb-players .table-scroll { margin: 0 -18px -16px; }
+
+.cbb-table td { vertical-align: top; }
+
+.cbb-table th[scope="row"] {
+  font-family: var(--sans);
+  font-weight: 600;
+  white-space: normal;
+  min-width: 9.5rem;
+}
+
+.cbb-name { display: block; }
+
+.cbb-pos,
+.cbb-play {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.cbb-mid { display: block; font-weight: 800; }
+
+.cbb-range {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.cbb-actual {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.cbb-ratings { margin: 0 0 16px; }
+.cbb-ratings > .note { margin: 0 0 8px; }
