@@ -59,13 +59,13 @@ export function themeFromStorage(stored: string | null, prefersLight: boolean): 
   return prefersLight ? 'light' : 'dark';
 }
 
-export type Sport = 'nba' | 'nfl' | 'nhl' | 'esports';
+export type Sport = 'nba' | 'cbb' | 'nfl' | 'nhl' | 'esports';
 
-/** Exact `nfl`, `nhl` and `esports` pass through. Anything else, including a throw from the reader, is `nba`. */
+/** Exact `cbb`, `nfl`, `nhl` and `esports` pass through. Anything else, including a throw from the reader, is `nba`. */
 export function sportFromStorage(source: string | null | (() => string | null)): Sport {
   try {
     const stored = typeof source === 'function' ? source() : source;
-    if (stored === 'nfl' || stored === 'nhl' || stored === 'esports') return stored;
+    if (stored === 'cbb' || stored === 'nfl' || stored === 'nhl' || stored === 'esports') return stored;
     return 'nba';
   } catch {
     return 'nba';

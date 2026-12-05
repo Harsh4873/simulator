@@ -46,6 +46,14 @@
                 <path d="M3 16h26M16 3v26M7 7.5c4 3 4 14 0 17M25 7.5c-4 3-4 14 0 17"></path>
               </svg>
             </button>
+            <button type="button" data-sport="cbb" role="radio" aria-checked="false" aria-label="College basketball" tabindex="-1">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M6 8h20"></path>
+                <path d="M9 8l2 12h10l2-12"></path>
+                <path d="M11.5 11.5l9 6M20.5 11.5l-9 6"></path>
+                <path d="M13 20l-1 6M19 20l1 6"></path>
+              </svg>
+            </button>
             <button type="button" data-sport="nfl" role="radio" aria-checked="false" aria-label="NFL" tabindex="-1">
               <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M16 4c4.2 3.2 7 7.4 7 12s-2.8 8.8-7 12c-4.2-3.2-7-7.4-7-12s2.8-8.8 7-12z"></path>
@@ -74,7 +82,7 @@
               try {
                 stored = sessionStorage.getItem("simulator.sport");
               } catch (e) {}
-              if (stored !== "nfl" && stored !== "nhl" && stored !== "esports") return;
+              if (stored !== "cbb" && stored !== "nfl" && stored !== "nhl" && stored !== "esports") return;
               var buttons = document.querySelectorAll("[data-sport]");
               for (var i = 0; i < buttons.length; i++) {
                 var on = buttons[i].getAttribute("data-sport") === stored;
