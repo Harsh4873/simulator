@@ -287,14 +287,12 @@ function forecast(box: NflBoxResult, player: PlanPlayer, share: number): string 
   const width = Math.max(0, Math.min(100, share * 100)).toFixed(1);
   return `<section class="panel-section" data-block="nfl-panel-line">
       <h3>Expected line</h3>
-      <p class="panel-lede">Averages in the games he plays. The range is his 10th to 90th percentile.</p>
       <dl class="line line-hero">${tiles}</dl>
       <div class="play-meter"><p class="play-meter-label"><span>Share of games played</span><span class="play-meter-value">${escapeHtml(percent(share))}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>
     </section>
-    ${charts ? `<section class="panel-section" data-block="nfl-panel-charts"><h3>Distribution</h3><p class="panel-lede">How his ${escapeHtml(MARKETS[markets[0]!].label.toLowerCase())} spread across the games he plays.</p><div class="charts">${charts}</div></section>` : ''}
+    ${charts ? `<section class="panel-section" data-block="nfl-panel-charts"><h3>Distribution</h3><div class="charts">${charts}</div></section>` : ''}
     <section class="panel-section" data-block="nfl-panel-why">
       <h3>Playing time</h3>
-      <p class="panel-lede">Recent share of the offense, and his injury status.</p>
       ${whyList(player)}
     </section>`;
 }
@@ -366,12 +364,12 @@ export function renderNflPropResults(box: NflBoxResult, player: PlanPlayer, form
       ? ''
       : `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(label)} in 10,000 simulated games</span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>${nflDistributionSvg(values, form.market, line, `${label} in the simulated games he plays, against ${line}`)}</figure>`;
   const sits = 1 - values.length / Math.max(1, box.result.raw.tally.get(player.id)?.active?.length ?? values.length);
-  const note = `<p class="prop-note">${form.market === 'td' ? 'Calibrated on earlier weeks.' : `${chances.pushes.toLocaleString('en-US')} pushes.`}${sits > 0.0005 ? ` He sits in ${escapeHtml(percent(sits))} of games; a game he sits voids the line and stays out of the chance.` : ''}</p>`;
+  const note = `<p class="prop-note">${form.market === 'td' ? '' : `${chances.pushes.toLocaleString('en-US')} pushes.`}${sits > 0.0005 ? ` Sits ${escapeHtml(percent(sits))} of games.` : ''}</p>`;
   return `<div class="prop-results" data-nfl-prop-chances>${tiles}${chart}${priceCompare(form, chances)}${note}</div>`;
 }
 
 function priceCompare(form: NflPropForm, chances: NflChances): string {
-  if (form.odds.trim() === '') return '<p class="prop-note">Add a price to compare it with the model chance. The price is not used in the simulation.</p>';
+  if (form.odds.trim() === '') return '<p class="prop-note">Add a price to compare.</p>';
   const price = parseBookPrice(form.odds, 'american');
   const model = form.side === 'over' ? chances.over : chances.under;
   if (!price) return '<p class="prop-note" role="status">That price is not valid. American odds are -100 or lower, or +100 or higher.</p>';
@@ -421,7 +419,6 @@ export function renderNflPlayerPanel(game: FeedGame, box: NflBoxResult, playerId
       <div role="tabpanel" id="props-panel" aria-labelledby="props-tab" data-panel-view="props"${tab === 'forecast' ? ' hidden' : ''}>
         <section class="panel-section">
           <h3>Check a line</h3>
-          <p class="panel-lede">Pick a stat, set a line, and see how often he clears it in the 10,000 games.</p>
           ${marketPills(markets, shownForm)}
           ${nflPropFormMarkup(shownForm)}
           <div data-nfl-prop-results aria-live="polite">${renderNflPropResults(box, player, shownForm)}</div>

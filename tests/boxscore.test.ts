@@ -324,16 +324,15 @@ test('the scoreboard shows the median-nearest game and its interval', () => {
   assert.equal(html.includes('undefined'), false);
   assert.equal(html.includes('<a '), false);
   assert.equal(html.includes('Mid-CDF'), false);
-  assert.match(html, /Averages from 10,000 simulated games\. The range under minutes and points is the 10th to 90th percentile in games he plays\./);
+  assert.equal(html.includes('Averages from 10,000 simulated games'), false);
+  assert.equal(html.includes('data-block="box-notes"'), false);
   assert.equal(html.includes('This box score is the simulated game nearest the median combined score.'), false);
   assert.equal(html.includes('The minutes column totals team-minutes'), false);
   assert.match(html, /240 team-minutes · 5 × 48/);
   assert.equal(html.includes('not a five-man lineup'), false);
   assert.equal(html.includes('265 minutes'), false);
   assert.equal(html.includes('265 team-minutes'), false);
-  const tableAt = html.indexOf('<table');
-  const noteAt = html.indexOf('Averages from 10,000 simulated games');
-  assert.ok(tableAt >= 0 && noteAt > tableAt);
+  assert.ok(html.indexOf('<table') >= 0);
   assert.equal(html.includes('Brighter blue'), false);
   assert.equal(html.includes('data-bucket'), false);
   assert.equal(html.includes('Probability colors'), false);
@@ -353,7 +352,7 @@ test('the single high-total game view is gone; the board and panel show forecast
   assert.equal(html.includes('95th percentile of the combined score'), false);
   const panel = renderPlayerPanel(game, rates(), model, '1');
   assert.equal(panel.includes('upside scenario'), false);
-  assert.match(panel, /average across all 10,000 games/);
+  assert.equal(panel.includes('average across all 10,000 games'), false);
 });
 
 test('an empty abbreviation falls back to the team name', () => {
@@ -405,7 +404,6 @@ test('the panel opens, swaps, and closes from the player button', () => {
   assert.match(open, /Minutes: 32\.0\./);
   assert.match(open, /PG/);
   assert.match(open, /Guard/);
-  assert.match(open, /The table shows this player's average across all 10,000 games\./);
   assert.equal(open.includes('<a '), false);
   assert.equal(open.includes('title='), false);
   const swapped = renderPlayerPanel(game, card, model, '9');
@@ -440,8 +438,7 @@ test('thin sample follows the 2026 and 2027 counts', () => {
   assert.match(thin, /Shooting sample: 5 games\./);
   assert.match(thin, /No injury tag\./);
   assert.equal(thin.includes('Shot rates are the team and position prior.'), false);
-  assert.match(thin, /Projected minutes: 32\.0\./);
-  assert.match(thin, /The lineup adds to 240 team-minutes \(5 × 48\)/);
+  assert.match(thin, /Projected minutes: 32\.0</);
   assert.equal(thin.includes('Team volume shock'), false);
   assert.equal(thin.includes('265 minutes'), false);
   assert.equal(thin.includes('265 team-minutes'), false);
@@ -455,7 +452,6 @@ test('thin sample follows the 2026 and 2027 counts', () => {
   assert.match(out, /Out of the rotation \(out\)\./);
   assert.equal(out.includes('data-bucket'), false);
   const overtime = renderPlayerPanel(game, card, score(true), '1');
-  assert.match(overtime, /The lineup adds to 265 team-minutes \(5 × 53\)/);
   assert.equal(overtime.includes('265 minutes'), false);
   assert.equal(overtime.includes('scaled to 240 team-minutes'), false);
 });
@@ -504,7 +500,7 @@ test('missing optional fields do not throw', () => {
   assert.match(html, /<dt>PTS<\/dt><dd>17<\/dd>/);
   assert.match(html, /Injury status is not in the data\./);
   assert.match(html, /Position is not in the data\./);
-  assert.match(html, /Projected minutes: not in the data\./);
+  assert.match(html, /Projected minutes: not in the data</);
   assert.match(html, /Field-goal attempts per minute: not in the data/);
   assert.equal(html.includes('Team volume shock'), false);
   assert.equal(html.includes('Thin sample:'), false);

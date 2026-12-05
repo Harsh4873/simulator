@@ -281,10 +281,10 @@ export function nflBoardInnerHtml(view: NflProjectionView): string {
   if (chosen && !shown.includes(chosen)) shown.push(chosen);
   const cards = shown.map((row) => cardHtml(row, state.market, row === chosen)).join('');
   const more = shown.length < rows.length ? `<button type="button" class="ghost board-more" data-nflp-more>Show all ${rows.length} players</button>` : '';
-  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game is' : 'games are'} still drawing 10,000 simulations; over and under fill in as each lands.</p>` : '';
+  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game' : 'games'} still loading.</p>` : '';
   const empty = rows.length ? '' : `<p class="prop-note">${state.query.trim() ? 'No player on the board matches that search.' : 'No player on the board for this stat.'}</p>`;
-  const note = state.market === 'td' ? 'Anytime touchdown, rushing or receiving.' : 'Line is the half point under his projection. Open a player to set your own.';
-  return `<div class="board-tools">${sortBarHtml(state.sort)}</div><p class="board-grade-note">${note}</p>${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
+  const note = state.market === 'td' ? 'Anytime touchdown, rushing or receiving.' : '';
+  return `<div class="board-tools">${sortBarHtml(state.sort)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
 }
 
 function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | null, bar: number | null): string {
@@ -339,7 +339,7 @@ function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | nu
       <div class="section-head">
         <div>
           <h3 class="section-kicker">${escapeHtml(label)} · recent games</h3>
-          <p class="section-sub">His last ${rows.length} games against the same line. Real games, not simulations. Tap a bar for the game.</p>
+          <p class="section-sub">Last ${rows.length} games.</p>
         </div>
       </div>
       <dl class="line line-pair">${tileHtml}</dl>
@@ -488,7 +488,7 @@ export function renderNflProjections(view: NflProjectionView): string {
   const scoped = nflGameById(view.slate, state.scope);
   const title = scoped ? `${nflMarketLabel(state.market)} · ${scoped.away.abbreviation} @ ${scoped.home.abbreviation}` : `${nflMarketLabel(state.market)} · every game`;
   return `<div class="projection-page nflp-page" data-proj-view="players">
-      <header class="projection-intro"><div class="projection-titles"><h2>Projections</h2><p class="projection-note">Every player, 10,000 simulated games. Pick a stat, then tap a player for the full breakdown.</p></div></header>
+      <header class="projection-intro"><div class="projection-titles"><h2>Projections</h2></div></header>
       ${gameStripHtml(view)}
       <div class="projection-controls">
         ${marketPillsHtml(state.market)}

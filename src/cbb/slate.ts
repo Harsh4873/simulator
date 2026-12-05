@@ -366,8 +366,7 @@ function playersTable(card: CbbCard, sim: CbbGameSim): string {
     .join('');
   if (!body) return '';
   const head = CBB_PLAYER_STATS.map((stat) => `<th scope="col">${STAT_LABEL[stat]}</th>`).join('');
-  const final = card.status === 'final' ? ' The number beneath is what he recorded.' : '';
-  return `<details class="nfl-players cbb-players"><summary>Player projections</summary><p class="note">Median of the draws he plays in.${final}</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Player</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
+  return `<details class="nfl-players cbb-players"><summary>Player projections</summary><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Player</th>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
 }
 
 function simMarkup(card: CbbCard, sim: CbbGameSim): string {
@@ -393,7 +392,7 @@ function renderCard(card: CbbCard): string {
       ? ''
       : `<p class="status">${card.status === 'final' ? 'final' : 'in progress'} · ${escapeHtml(card.away.abbreviation)} ${card.away.score}, ${escapeHtml(card.home.abbreviation)} ${card.home.score}</p>`;
   const accent = (side: CbbSlateSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  const body = card.sim ? simMarkup(card, card.sim) : `<p class="note">${escapeHtml(card.note)}</p>`;
+  const body = card.sim ? simMarkup(card, card.sim) : '';
   return `<article class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${chip(card.status)}</div>
     <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>
@@ -422,19 +421,7 @@ function ratingsMarkup(slate: CbbSlate): string {
         `<tr><th scope="row"><span class="cbb-name">${index + 1}. ${escapeHtml(row.name)}</span><span class="cbb-pos">${escapeHtml(row.conference)}</span></th><td>${escapeHtml(row.record ?? '–')}</td><td>${signed(row.offense)}</td><td>${signed(-row.defense)}</td><td><strong>${signed(row.net)}</strong></td></tr>`,
     )
     .join('');
-  return `<details class="method-note cbb-ratings"><summary>Team ratings</summary><p class="note">Points per game against an average Division I team on a neutral floor, from every Division I score this season. Offense is points scored above average; defense is points kept below average; net is the margin.</p><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Offense</th><th scope="col">Defense</th><th scope="col">Net</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
-}
-
-function methodMarkup(slate: CbbSlate): string {
-  const check = slate.model.validation;
-  const lines = [slate.model.note];
-  if (check && check.games) {
-    const cover = (key: keyof CbbValidation['coverage']) => (typeof check.coverage[key] === 'number' ? `${Math.round(check.coverage[key]! * 100)}%` : '–');
-    lines.push(
-      `Checked on ${check.games} major-conference games from ${check.from ?? '?'} to ${check.through ?? '?'}, each played from what was known the morning of the game: win Brier ${check.win_brier.toFixed(3)} (picking the home side every time: ${check.base_brier.toFixed(3)}), margin off by ${check.margin_mae.toFixed(1)} points on average, combined points by ${check.combined_mae.toFixed(1)}. Share of actual results inside the published 8-in-10 range: margin ${cover('margin')}, combined ${cover('combined')}, player points ${cover('pts')}, rebounds ${cover('reb')}, assists ${cover('ast')} over ${check.player_rows} player games.`,
-    );
-  }
-  return `<details class="method-note"><summary>How these are made</summary>${lines.map((line) => `<p class="note">${escapeHtml(line)}</p>`).join('')}</details>`;
+  return `<details class="method-note cbb-ratings"><summary>Team ratings</summary><div class="table-scroll"><table class="esports-table cbb-table"><thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Offense</th><th scope="col">Defense</th><th scope="col">Net</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 
 /** "Sunday, Dec 6" for a Chicago date. */
@@ -460,9 +447,9 @@ export function renderCbbSlate(slate: CbbSlate, now: Date): string {
   }
   const next = cards.find((card) => card.status === 'scheduled' && Date.parse(card.start_time) > now.getTime());
   const meta = [`College basketball · ${slate.conferences.join(', ')}`, next ? `next tip ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
-  const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Published ${formatTip(slate.generated_at)} · ${slate.source}`)}</p></div></div>`;
+  const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(slate.generated_at)}`)}</p></div></div>`;
   const windowHtml = [today, yesterday].map((day) => (byDay.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDay.get(day)!) : '')).join('');
   const later = [...byDay.entries()].filter(([day]) => day > today).map(([day, rows]) => section(dayTitle(day), rows)).join('');
   const empty = windowHtml ? '' : `<p class="state">${current ? 'No major-conference games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
-  return `${stale}${head}${methodMarkup(slate)}${ratingsMarkup(slate)}${windowHtml}${empty}${later}`;
+  return `${stale}${head}${ratingsMarkup(slate)}${windowHtml}${empty}${later}`;
 }

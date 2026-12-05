@@ -29,11 +29,9 @@ test('Games carries the team bets and Projections the player props, each under i
   const games = parseHTML(renderDailyPanel(state({ today: [at(spread, 'open')] }))).document;
   assert.equal(games.querySelector('section.daily-picks')?.getAttribute('data-category'), 'spread');
   assert.equal(games.querySelector('h2')?.textContent, 'NBA team bets of the day');
-  assert.match(games.querySelector('.daily-intro')?.textContent ?? '', /strongest game spread left on the slate.*Player props are on Projections\.$/);
   const props = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(spread, prop).prop, today: [at(prop, 'open')] }))).document;
   assert.equal(props.querySelector('section.daily-picks')?.getAttribute('data-category'), 'prop');
   assert.equal(props.querySelector('h2')?.textContent, 'NBA player prop bets of the day');
-  assert.match(props.querySelector('.daily-intro')?.textContent ?? '', /strongest player prop left on the slate.*Team bets are on Games\.$/);
   for (const [category, first] of [['spread', 'team bet'], ['prop', 'player prop']] as const) {
     const empty = parseHTML(renderDailyPanel(state({ category, record: dailyRecord([])[category] }))).document;
     assert.equal(empty.querySelector('.daily-record')?.textContent, `The record starts with the first posted ${first}.`);
@@ -99,9 +97,7 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
   assert.equal(past.hasAttribute('open'), false);
   assert.equal(past.querySelector('.daily-past-tally')?.textContent, '1–1–1 · −0.13u');
   assert.equal(past.querySelectorAll('article.daily-offer').length, 4);
-  const about = document.querySelector('details.daily-about')!;
-  assert.equal(about.hasAttribute('open'), false);
-  assert.ok(about.querySelector('.daily-intro'));
+  assert.equal(document.querySelector('details.daily-about'), null);
   assert.deepEqual([...document.querySelectorAll('.daily-status')].map((el) => el.textContent), ['Won +0.87u', 'Lost −1.00u', 'Push', 'Void · no result']);
   assert.deepEqual([...document.querySelectorAll('.daily-result')].map((el) => el.textContent), ['Final: CHI by 2', 'Final: CHA by 9', 'Final: CHA by 4']);
   assert.equal(document.querySelector('.daily-empty')?.textContent, 'No team bets were posted today.');
@@ -113,18 +109,15 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
   assert.equal(formatUnits(1.2), '+1.20u');
 });
 
-test('notes say why a tab has no pick, and an unproven edge is explained whenever one is shown', () => {
+test('notes say why a tab has no pick', () => {
   const { document } = parseHTML(renderDailyPanel(state({ today: [at(spread, 'open')] })));
   assert.equal(document.querySelector('.daily-offer[data-grade="EDGE"] .daily-grade')?.textContent, 'Unproven edge');
-  assert.equal(document.querySelector('.daily-evidence')?.textContent, spread.evidence);
-  assert.match(document.querySelector('.daily-note')?.textContent ?? '', /An unproven edge clears the price, noise and data checks/);
-  assert.match(document.querySelector('.daily-note')?.textContent ?? '', /grades each pick at its posted line and price, one unit each/);
+  assert.equal(document.querySelector('.daily-evidence'), null);
+  assert.equal(document.querySelector('.daily-note'), null);
   const note = 'No player prop has cleared the model’s price, noise and data checks yet today.';
   const waiting = parseHTML(renderDailyPanel(state({ category: 'prop', record: dailyRecord([]).prop, notes: [note] }))).document;
   assert.deepEqual([...waiting.querySelectorAll('.daily-empty')].map((el) => el.textContent), [note]);
   assert.equal(waiting.querySelector('.daily-note'), null, 'no caveat without a pick');
-  const lean = parseHTML(renderDailyPanel(state({ category: 'prop', today: [at(prop, 'open')] }))).document;
-  assert.doesNotMatch(lean.querySelector('.daily-note')?.textContent ?? '', /unproven/i);
 });
 
 test('a thin edge and a top prop say what they are, and a negative return keeps its sign', () => {
@@ -135,6 +128,4 @@ test('a thin edge and a top prop say what they are, and a negative return keeps 
   assert.deepEqual(cards.map((card) => card.querySelector('.daily-grade')?.textContent), ['Thin edge', 'Top prop · no edge']);
   assert.deepEqual(cards.map((card) => card.getAttribute('data-grade')), ['THIN', 'TOP']);
   assert.deepEqual(cards.map((card) => card.querySelector('.daily-return')?.textContent), ['Est. net return +0.7%', 'Est. net return −0.6%']);
-  assert.match(document.querySelector('.daily-note')?.textContent ?? '', /posted only because nothing cleared the edge bar.*close to a coin flip with the vig against you/);
-  assert.match(document.querySelector('.daily-intro')?.textContent ?? '', /from −250 to \+200\. When none clears the edge bar, the prop the simulation favors most over the market is still posted and labelled thin edge or no edge/);
 });

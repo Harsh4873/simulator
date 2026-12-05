@@ -100,7 +100,8 @@ test('the feed page shows the schedule, an unfitted projection, and no line', ()
   const now = new Date();
   const html = renderFeedSlate(slate(now), now);
   assert.match(html, /Indianapolis Colts/);
-  assert.match(html, /Projection is not fitted\./);
+  assert.equal(html.includes('Projection is not fitted.'), false);
+  assert.equal(html.includes('Published'), false);
   assert.equal(/data-event=/.test(html), false);
   assert.equal(/lean|spread|moneyline|odds/i.test(html), false);
   const stale = renderFeedSlate(slate(now), new Date(now.getTime() + 3 * 86_400_000));

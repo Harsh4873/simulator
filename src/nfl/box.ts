@@ -244,7 +244,7 @@ function linesPanel(box: NflBoxResult): string {
     const name = kind === 'total' ? 'Total' : 'Home margin';
     return `<p>${name}: mean ${mean.toFixed(1)}; median ${quantile(values, 0.5).toFixed(1)}; 10–90% ${quantile(values, 0.1).toFixed(1)} to ${quantile(values, 0.9).toFixed(1)}; 5–95% ${quantile(values, 0.05).toFixed(1)} to ${quantile(values, 0.95).toFixed(1)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   };
-  return `<section class="dist-panel" data-block="nfl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Includes overtime. Margin = home points minus away points; a positive margin favors home. Enter a margin threshold (the negative of a home spread).</p>${describe('total')}${describe('margin')}</section>`;
+  return `<section class="dist-panel" data-block="nfl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
 }
 
 function statusLine(game: FeedGame): string {
@@ -253,7 +253,7 @@ function statusLine(game: FeedGame): string {
   return 'Scheduled';
 }
 
-export function renderNflBox(game: FeedGame, box: NflBoxResult, now: Date = new Date()): string {
+export function renderNflBox(game: FeedGame, box: NflBoxResult, _now: Date = new Date()): string {
   const plan = game.sim?.plan;
   if (!plan) return '<p class="state" role="alert">This game has no simulation plan.</p>';
   const { result, calibration } = box;
@@ -264,7 +264,6 @@ export function renderNflBox(game: FeedGame, box: NflBoxResult, now: Date = new 
     { id: 'nfl-box-charts', label: 'Charts' },
     { id: 'nfl-box-lines', label: 'Line check' },
     { id: 'nfl-box-players', label: 'Box scores' },
-    { id: 'nfl-box-notes', label: 'Notes' },
   ];
   const where = game.neutral_site ? `Neutral site${game.venue ? ` · ${game.venue}` : ''}` : game.venue ?? `At ${game.home.name}`;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
@@ -286,9 +285,6 @@ export function renderNflBox(game: FeedGame, box: NflBoxResult, now: Date = new 
       ${teamBox('away', game, plan.away, result, calibration, actual)}
       ${teamBox('home', game, plan.home, result, calibration, actual)}
       </div>
-      <div data-block="nfl-box-notes">
-      <p class="note">Each row is that player's average over all ${draws.toLocaleString('en-US')} games, counting the games he sits, so a team's rows add up. The range under it is his 10th to 90th percentile in the games he plays.${questionable.length ? ` Questionable and playing three draws in four: ${escapeHtml(questionable.map((player) => player.name).join(', '))}.` : ''}</p>
-      <p class="note">Team points are played out drive by drive from offense and defense ratings; targets, carries, yards and touchdowns are split by each player's recent share. Win chances, ranges and player averages are calibrated on earlier weeks, each projected only from the weeks before it. Each stat is calibrated on its own, so passing and receiving totals can differ by a few yards. No market line is used. Generated ${escapeHtml(formatTip(now.toISOString()))}.</p>
-      </div>
+      ${questionable.length ? `<p class="note">Questionable: ${escapeHtml(questionable.map((player) => player.name).join(', '))}</p>` : ''}
     </div>`;
 }

@@ -42,7 +42,7 @@ test('a four-player rotation fills labelled replacement-level minutes and still 
     if (p.injury_status === 'out') assert.equal(p.min + p.pts, 0);
   }
   const html = renderBoxScore(slate.games[0], game, result, new Date());
-  assert.match(html, /Averages from 10,000 simulated games/);
+  assert.match(html, /data-block="box-players"/);
   assert.doesNotMatch(html, /Thin rotation/);
 });
 
@@ -118,7 +118,7 @@ test('OKC at Indiana on the committed card completes 10,000 page-seed draws', (t
   const page = renderProjections(view);
   assert.match(page, /OKC/);
   assert.match(page, /Most in the game/);
-  assert.match(page, /Card generated/);
+  assert.match(page, /Injury report/);
   assert.match(gameLeadersHtml(slateGame, result.leaders, false), /PASS on every most-in-game market/);
 });
 

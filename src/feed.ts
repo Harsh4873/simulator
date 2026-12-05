@@ -544,7 +544,7 @@ function cardBody(game: FeedGame): string {
   if (game.sim?.plan) return `<div class="card-actions"><button type="button" data-nfl-simulate="${escapeHtml(game.id)}">Simulate</button></div>`;
   if (game.sim) return simMarkup(game, game.sim);
   const projection = game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
-  return `${projection}<p class="note">${escapeHtml(game.projection_note)}</p>`;
+  return projection;
 }
 
 const STAT_LABEL: Record<FeedStat, string> = {
@@ -603,7 +603,7 @@ function simMarkup(game: FeedGame, sim: FeedGameSim): string {
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${chance(awayWin)}, ${home} ${chance(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${chance(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${chance(sim.home_win)}</span></p>
     <p class="feed-proj-range">Total ${escapeHtml(sim.combined.mean.toFixed(1))} points</p>
-    ${sim.plan ? '' : `<details class="nfl-players"><summary>Player projections</summary><p class="note">Median of the draws he plays in.</p>${team('away')}${team('home')}</details>`}
+    ${sim.plan ? '' : `<details class="nfl-players"><summary>Player projections</summary>${team('away')}${team('home')}</details>`}
   </div>`;
 }
 
@@ -620,7 +620,7 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
   const stale = current
     ? ''
     : `<p class="state" role="alert">This ${sportName} slate was published for ${escapeHtml(slate.dates[0])} and ${escapeHtml(slate.dates[1])}, not the current Chicago window.</p>`;
-  const built = `Published ${formatTip(slate.generated_at)} · ${slate.source}`;
+  const built = `Updated ${formatTip(slate.generated_at)}`;
   // Keep the published lists disjoint, then group the games by the dates the viewer sees now.
   const publishedLater = slate.later.filter((game) => chicagoDate(new Date(game.start_time)) > slate.dates[1]);
   const games = [...slate.games, ...publishedLater]

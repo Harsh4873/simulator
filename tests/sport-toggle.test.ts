@@ -283,7 +283,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Kentucky/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Gonzaga/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /not fitted yet/);
+    assert.equal(/not fitted yet/.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('button[data-event]'), null);
     assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), true);
     assert.equal(/lean|spread|moneyline|odds/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
@@ -293,7 +293,6 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     await flush();
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Indianapolis Colts/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Houston Texans/);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /Projection is not fitted\./);
     assert.equal(/not live yet/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('.brand .sub')?.textContent, 'Today and yesterday, Chicago time');
     assert.equal(document.querySelector('button[data-event]'), null);
@@ -306,7 +305,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), false);
     assert.equal(document.querySelector('[data-desk-tab="games"]')?.getAttribute('aria-selected'), 'true');
     assert.equal(document.querySelector('[data-fresh]')?.hasAttribute('hidden'), true);
-    assert.match(document.querySelector('.foot')?.textContent ?? '', /No line or price is shown/);
+    assert.equal(document.querySelector('.foot'), null);
     assert.equal(document.querySelector('#desk')?.getAttribute('data-mode'), 'sport');
     assert.equal(page.session.get('simulator.sport'), 'nfl');
     assert.equal(page.localKeys.includes('simulator.sport'), false);
@@ -370,7 +369,6 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     await flush();
     assert.ok(document.querySelector('button[data-event]'));
     assert.equal(document.querySelector('.brand .sub')?.textContent, 'Today and yesterday, Chicago time');
-    assert.match(document.querySelector('.foot')?.textContent ?? '', /10,000/);
     const layout = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
     assert.ok(layout);
     layout.click();
@@ -405,7 +403,6 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     parked.document.querySelector<HTMLButtonElement>('[data-sport="nba"]')?.click();
     await flush();
     assert.ok(parked.document.querySelector('button[data-event]'));
-    assert.match(parked.document.querySelector('.foot')?.textContent ?? '', /10,000/);
   } finally {
     globalThis.setInterval = timer;
     for (const dir of boots) rmSync(dir, { recursive: true, force: true });

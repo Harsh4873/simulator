@@ -91,7 +91,7 @@ test('the NFL box score lays out the score, key numbers, charts and a passing, r
   assert.match(html, /class="scoreboard"/);
   assert.match(html, /Expected points from 10,000 games/);
   assert.match(html, /Win chance, calibrated on earlier weeks/);
-  for (const block of ['nfl-box-score', 'nfl-box-charts', 'nfl-box-players', 'nfl-box-notes']) assert.match(html, new RegExp(`data-block="${block}"`));
+  for (const block of ['nfl-box-score', 'nfl-box-charts', 'nfl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Passing<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Rushing<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Receiving<\/h3>/g) ?? []).length, 2);

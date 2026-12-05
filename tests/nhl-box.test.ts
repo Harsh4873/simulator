@@ -83,7 +83,7 @@ test('the NHL box score lays out the score, key numbers, charts, a line check an
   assert.match(html, /<button type="button" data-nhl-back>Back to games<\/button>/);
   assert.match(html, /class="scoreboard"/);
   assert.match(html, /Expected goals from 10,000 games/);
-  for (const block of ['nhl-box-score', 'nhl-box-charts', 'nhl-box-lines', 'nhl-box-players', 'nhl-box-notes']) assert.match(html, new RegExp(`data-block="${block}"`));
+  for (const block of ['nhl-box-score', 'nhl-box-charts', 'nhl-box-lines', 'nhl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Skaters<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Goalies<\/h3>/g) ?? []).length, 2);
   assert.match(html, /data-nhl-athlete="/);

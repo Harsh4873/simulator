@@ -80,7 +80,6 @@ test('simulate stores joint leader shares and the projections page ranks by lead
   const html = renderLeaders(slateGame, simulation.leaders, false);
   assert.match(html, /Most in the game/);
   assert.match(html, /PASS on every most-in-game market/);
-  assert.match(html, /not by projected averages/);
   assert.match(html, new RegExp(top.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   const view: ProjectionView = {
     slate,
@@ -97,6 +96,6 @@ test('simulate stores joint leader shares and the projections page ranks by lead
   };
   const page = renderProjections(view);
   assert.match(page, /data-block="proj-leaders"/);
-  assert.match(page, /Card generated/);
+  assert.match(page, /Injury report/);
   assert.equal(leaderScore(top, 80) >= leaderScore(byMean[0], 80), true);
 });

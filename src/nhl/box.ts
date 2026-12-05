@@ -272,7 +272,7 @@ function linesPanel(box: NhlBoxResult): string {
     const name = kind === 'total' ? 'Total goals' : 'Home margin';
     return `<p>${name}: mean ${mean.toFixed(2)}; median ${quantile(values, 0.5).toFixed(0)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   };
-  return `<section class="dist-panel" data-block="nhl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Includes overtime, and a shootout win counts as one goal. Margin = home goals minus away goals. For a home puck line of −1.5, enter 1.5.</p>${describe('total')}${describe('margin')}</section>`;
+  return `<section class="dist-panel" data-block="nhl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
 }
 
 function statusLine(game: NhlFeedGame): string {
@@ -281,17 +281,15 @@ function statusLine(game: NhlFeedGame): string {
   return 'Scheduled';
 }
 
-export function renderNhlBox(game: NhlFeedGame, box: NhlBoxResult, now: Date = new Date()): string {
+export function renderNhlBox(game: NhlFeedGame, box: NhlBoxResult, _now: Date = new Date()): string {
   const plan = game.sim?.plan;
   if (!plan) return '<p class="state" role="alert">This game has no simulation plan.</p>';
-  const draws = box.result.projection.draws;
   const actual = new Map((game.sim?.players ?? []).map((player) => [player.id, player]));
   const toggles = [
     { id: 'nhl-box-score', label: 'Score' },
     { id: 'nhl-box-charts', label: 'Charts' },
     { id: 'nhl-box-lines', label: 'Line check' },
     { id: 'nhl-box-players', label: 'Box scores' },
-    { id: 'nhl-box-notes', label: 'Notes' },
   ];
   const where = game.neutral_site ? `Neutral site${game.venue ? ` · ${game.venue}` : ''}` : game.venue ?? `At ${game.home.name}`;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
@@ -311,10 +309,6 @@ export function renderNhlBox(game: NhlFeedGame, box: NhlBoxResult, now: Date = n
       <div data-block="nhl-box-players">
       ${teamBox('away', game, plan.away, box, actual)}
       ${teamBox('home', game, plan.home, box, actual)}
-      </div>
-      <div data-block="nhl-box-notes">
-      <p class="note">Skater rows average all ${draws.toLocaleString('en-US')} games, counting the games he sits, so a team's rows add up. Under goals, assists and points is his chance of at least one. Goalie saves and goals allowed are read in the games he starts.</p>
-      <p class="note">Generated ${escapeHtml(formatTip(now.toISOString()))}. No market line is used.</p>
       </div>
     </div>`;
 }

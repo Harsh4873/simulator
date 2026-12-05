@@ -525,8 +525,7 @@ function renderMatch(match: EsportsMatch, now: Date, perMap: boolean, table = tr
 }
 
 export function renderEsports(doc: EsportsDocument, now: Date): string {
-  const sources = doc.titles.map((title) => title.source).join(', ');
-  const built = `Published ${formatTip(doc.generated_at)} · ${sources}`;
+  const built = `Updated ${formatTip(doc.generated_at)}`;
   const matches = doc.titles.reduce((sum, title) => sum + title.matches.length, 0);
   const meta = `Esports · ${matches} ${matches === 1 ? 'match' : 'matches'} across ${doc.titles.map((title) => title.title).join(', ')}`;
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(built)}</p></div></div>`;

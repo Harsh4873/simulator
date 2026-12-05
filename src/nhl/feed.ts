@@ -525,9 +525,7 @@ function playersTable(game: NhlFeedGame, sim: NhlFeedSim): string {
     })
     .join('');
   if (!body) return '';
-  const final = sim.players.some((player) => player.actual);
-  const legend = `Shots on goal: the average. Goal, assist and point: the chance of at least one, with average points beneath.${final ? ' "had" is what the player recorded.' : ''}`;
-  return `<details class="nhl-players"><summary>Player projections</summary><p class="note nhl-legend">${escapeHtml(legend)}</p><table class="nhl-table"><thead><tr><th scope="col">Player</th><th scope="col">Shots</th><th scope="col">Goal</th><th scope="col">Assist</th><th scope="col">Point</th></tr></thead><tbody>${body}</tbody></table></details>`;
+  return `<details class="nhl-players"><summary>Player projections</summary><table class="nhl-table"><thead><tr><th scope="col">Player</th><th scope="col">Shots</th><th scope="col">Goal</th><th scope="col">Assist</th><th scope="col">Point</th></tr></thead><tbody>${body}</tbody></table></details>`;
 }
 
 function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
@@ -553,7 +551,7 @@ function renderGame(game: NhlFeedGame): string {
     ? `<div class="card-actions"><button type="button" data-nhl-simulate="${escapeHtml(game.id)}">Simulate</button></div>`
     : game.sim
     ? simMarkup(game, game.sim)
-    : `${game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : ''}<p class="note">${escapeHtml(game.projection_note)}</p>`;
+    : game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
   return `<article class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${chip(game.status)}</div>
     <h2 class="matchup">${sideMarkup(game.away, 'Away')}<span class="at">@</span>${sideMarkup(game.home, 'Home')}</h2>
@@ -567,20 +565,6 @@ function section(title: string, games: readonly NhlFeedGame[]): string {
   return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)}</h2><div class="slate">${games.map(renderGame).join('')}</div></section>`;
 }
 
-function validationNote(model: NhlFeedModel): string {
-  const check = model.validation;
-  if (!check || !check.games) return `<details class="method-note"><summary>How this is built</summary><p class="note">${escapeHtml(model.note)}</p></details>`;
-  const cover = (key: NhlFeedStat | 'margin' | 'combined') => (typeof check.coverage[key] === 'number' ? percent(check.coverage[key]!) : '–');
-  const lines = [
-    `Checked on ${check.games} earlier games (${check.from ?? '?'} to ${check.through ?? '?'}), each projected only from games before it.`,
-    `Win Brier ${check.win_brier.toFixed(3)} against ${check.baseline_brier.toFixed(3)} for home-ice share alone (lower is better).`,
-    `Goal-margin miss ${check.margin_mae.toFixed(2)} and combined-goals miss ${check.combined_mae.toFixed(2)} on average.`,
-    `8-in-10 ranges held ${cover('combined')} of combined goals, ${cover('shots')} of shots on goal, ${cover('saves')} of saves.`,
-    `Goal chance Brier ${check.goal_brier.toFixed(3)}, point chance Brier ${check.point_brier.toFixed(3)}.`,
-  ];
-  return `<details class="method-note"><summary>How this is built and how it has done</summary><p class="note">${escapeHtml(model.note)}</p><p class="note">${escapeHtml(lines.join(' '))}</p></details>`;
-}
-
 export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const today = chicagoDate(now);
   const yesterday = shiftChicagoDate(today, -1);
@@ -590,7 +574,7 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const games = [...slate.games, ...publishedLater].filter((game) => chicagoDate(new Date(game.start_time)) >= yesterday).sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id));
   const next = games.find((game) => game.status === 'scheduled' && Date.parse(game.start_time) > now.getTime());
   const meta = [`NHL · ${games.length} ${games.length === 1 ? 'game' : 'games'}`, next ? `next puck drop ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
-  const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Published ${formatTip(slate.generated_at)} · ${slate.source}`)}</p></div></div>${validationNote(slate.model)}`;
+  const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(slate.generated_at)}`)}</p></div></div>`;
   const byDate = new Map<string, NhlFeedGame[]>();
   for (const game of games) {
     const day = chicagoDate(new Date(game.start_time));
