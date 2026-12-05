@@ -190,12 +190,25 @@ test('ratings recover team strength and the home floor from scores alone', () =>
 });
 
 test('teams from outside Division I are rated as a group first', () => {
-  const results: CbbResult[] = Array.from({ length: 30 }, (_, i) => ({ id: String(i), start_time: new Date(Date.UTC(2026, 10, 3 + i)).toISOString(), home: String(i % 5), away: `x${i}`, home_score: 85, away_score: 55, neutral: false }));
+  const results: CbbResult[] = Array.from({ length: 30 }, (_, i) => ({ id: String(i), start_time: new Date(Date.UTC(2026, 10, 3 + i)).toISOString(), home: String(i % 5), away: `x${i}`, home_score: 85, away_score: 55, neutral: i % 2 === 0 }));
   const outside = (team: string) => team.startsWith('x');
   const ratings = fitRatings(results, Date.UTC(2027, 0, 1), outside);
   assert.ok(ratings.outsideOff - ratings.outsideDef < -15, 'the group is far weaker');
   const unseen = expectedPoints(ratings, '0', 'x-new', 0, outside) - expectedPoints(ratings, 'x-new', '0', 0, outside);
   assert.ok(unseen > 15, `a new outside opponent starts from the group, margin ${unseen}`);
+});
+
+test('last season carries into a team that has not played, and fades as it plays', () => {
+  const prior = { season: 2026, off: { '1': 10, '2': -10 }, def: { '1': -10, '2': 10 } };
+  const settings = { ridge: 3, halfLifeDays: 3650, carry: 0.5 };
+  const none = fitRatings([], Date.UTC(2027, 0, 1), () => false, settings, prior);
+  assert.equal(expectedPoints(none, '1', '2', 0, () => false) - expectedPoints(none, '2', '1', 0, () => false), 20);
+  const even: CbbResult[] = Array.from({ length: 20 }, (_, i) => ({ id: String(i), start_time: new Date(Date.UTC(2026, 10, 3 + i)).toISOString(), home: i % 2 ? '1' : '2', away: i % 2 ? '2' : '1', home_score: 70, away_score: 70, neutral: true }));
+  const played = fitRatings(even, Date.UTC(2027, 0, 1), () => false, settings, prior);
+  const margin = expectedPoints(played, '1', '2', 0, () => false) - expectedPoints(played, '2', '1', 0, () => false);
+  assert.ok(margin > 0 && margin < 5, `margin ${margin}`);
+  const without = fitRatings(even, Date.UTC(2027, 0, 1), () => false, { ...settings, carry: 0 }, prior);
+  assert.ok(Math.abs(expectedPoints(without, '1', '2', 0, () => false) - expectedPoints(without, '2', '1', 0, () => false)) < 1e-6);
 });
 
 test('a team plan reads minutes and rates from box scores, and a roster removes departed players', () => {
