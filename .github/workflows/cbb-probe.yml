@@ -28,6 +28,13 @@ jobs:
           curl -sf "$B/injuries" -o injuries.json || echo fail injuries
           curl -sf "$B/teams?groups=8&limit=60" -o teams-g8.json || echo fail teams
           ls -la
+          jq -c '{header,boxscore,injuries,gameInfo,keys:keys}' summary.json > s2.json
+          jq -c '{leagues,season,day,events:[.events[0:3][]]}' sb-8.json > sb8s.json
+          jq -c '{n:(.events|length), confs:[.events[].competitions[0].competitors[].team.conferenceId]|group_by(.)|map({k:.[0],n:length})}' sb-all.json > sball.json
+          jq -c '[.. | objects | select(has("groupId") or has("abbreviation") and has("name") and has("children")) ] | .[0:3]' groups.json > g3.json || true
+          jq -c 'paths(scalars) as $p | select(($p|length)<5) | [$p, getpath($p)]' groups.json | head -60 > gpaths.txt || true
+          jq -c '{team:.team.displayName, athletes:[.athletes[0:2][]]}' roster.json > r2.json
+          for f in s2.json sb8s.json sball.json g3.json gpaths.txt r2.json injuries.json core-g8.json core-group8.json; do echo "=====$f"; gzip -c $f | base64 -w0; echo; done
       - uses: actions/upload-artifact@v4
         with:
           name: cbb-probe
