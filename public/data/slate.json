@@ -1,108 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T04:38:19Z",
-  "date": "2026-12-04",
+  "generated_at": "2026-12-05T06:06:06Z",
+  "date": "2026-12-05",
   "timezone": "America/Chicago",
   "games": [
-    {
-      "event_id": "401910086",
-      "date": "2026-12-03",
-      "start_time": "2026-12-04T00:30:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "27",
-        "name": "Washington Wizards",
-        "abbreviation": "WSH",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png",
-        "color": "#e31837",
-        "alternate_color": "#002b5c"
-      },
-      "home": {
-        "team_id": "14",
-        "name": "Miami Heat",
-        "abbreviation": "MIA",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mia.png",
-        "color": "#98002e",
-        "alternate_color": "#000000"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "3438",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
-    {
-      "event_id": "401910087",
-      "date": "2026-12-03",
-      "start_time": "2026-12-04T01:00:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "5",
-        "name": "Cleveland Cavaliers",
-        "abbreviation": "CLE",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cle.png",
-        "color": "#860038",
-        "alternate_color": "#bc945c"
-      },
-      "home": {
-        "team_id": "4",
-        "name": "Chicago Bulls",
-        "abbreviation": "CHI",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/chi.png",
-        "color": "#ce1141",
-        "alternate_color": "#000000"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "1847",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
-    {
-      "event_id": "401910089",
-      "date": "2026-12-03",
-      "start_time": "2026-12-04T03:00:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "26",
-        "name": "Utah Jazz",
-        "abbreviation": "UTAH",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/utah.png",
-        "color": "#4e008e",
-        "alternate_color": "#79a3dc"
-      },
-      "home": {
-        "team_id": "22",
-        "name": "Portland Trail Blazers",
-        "abbreviation": "POR",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/por.png",
-        "color": "#e03a3e",
-        "alternate_color": "#000000"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "3423",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
     {
       "event_id": "401909450",
       "date": "2026-12-04",
@@ -142,8 +43,8 @@
       "start_time": "2026-12-05T02:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "24",
         "name": "San Antonio Spurs",
@@ -168,6 +69,92 @@
         "timezone": null
       },
       "spread_caption": null
+    },
+    {
+      "event_id": "401909452",
+      "date": "2026-12-05",
+      "start_time": "2026-12-06T00:30:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "2",
+        "name": "Boston Celtics",
+        "abbreviation": "BOS",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+        "color": "#008348",
+        "alternate_color": "#ffffff"
+      },
+      "home": {
+        "team_id": "8",
+        "name": "Detroit Pistons",
+        "abbreviation": "DET",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png",
+        "color": "#1d428a",
+        "alternate_color": "#c8102e"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "5404",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "DraftKings",
+          "captured_at": "2026-12-05T06:06:06Z",
+          "home_spread": 4.5,
+          "home_odds": -108,
+          "away_odds": -112
+        }
+      ]
+    },
+    {
+      "event_id": "401909453",
+      "date": "2026-12-05",
+      "start_time": "2026-12-06T03:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "29",
+        "name": "Memphis Grizzlies",
+        "abbreviation": "MEM",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mem.png",
+        "color": "#5d76a9",
+        "alternate_color": "#12173f"
+      },
+      "home": {
+        "team_id": "22",
+        "name": "Portland Trail Blazers",
+        "abbreviation": "POR",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/por.png",
+        "color": "#e03a3e",
+        "alternate_color": "#000000"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "3423",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "DraftKings",
+          "captured_at": "2026-12-05T06:06:06Z",
+          "home_spread": -3.5,
+          "home_odds": -108,
+          "away_odds": -112
+        }
+      ]
     }
   ]
 }
