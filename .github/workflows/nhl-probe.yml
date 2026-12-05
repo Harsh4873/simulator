@@ -1,0 +1,28 @@
+name: Probe NHL feeds
+on:
+  push:
+    branches: [nhl-projections]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.21.1"
+          cache: npm
+      - run: npm ci
+      - name: Build the NHL slate from ESPN
+        run: time node --experimental-strip-types scripts/build-nhl-slate.ts
+      - name: Print the box-score cache and the slate
+        run: |
+          wc -c data/nhl-cache.json public/data/nhl.json
+          echo "=====CACHE-BEGIN====="
+          gzip -9c data/nhl-cache.json | base64 -w 4000
+          echo "=====CACHE-END====="
+          echo "=====SLATE-BEGIN====="
+          gzip -9c public/data/nhl.json | base64 -w 4000
+          echo "=====SLATE-END====="

@@ -122,10 +122,10 @@ export interface FeedSlate {
   model: FeedModel;
 }
 
-const STATUSES = new Set<FeedStatus>(['scheduled', 'in_progress', 'final']);
+export const STATUSES = new Set<FeedStatus>(['scheduled', 'in_progress', 'final']);
 const KINDS = new Set<FeedProjection['kind']>(['game', 'series', 'map']);
 const BANNED_KEY = /^(odds|spread|moneyline|price|total|decimal|vig|book|line)$/i;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const RECORD = /^\d{1,2}-\d{1,2}(-\d{1,2})?$/;
 
@@ -133,7 +133,7 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-function banned(value: unknown, depth = 0): boolean {
+export function banned(value: unknown, depth = 0): boolean {
   if (depth > 8 || value === null || typeof value !== 'object') return false;
   for (const [key, child] of Object.entries(value)) {
     if (BANNED_KEY.test(key) || banned(child, depth + 1)) return true;
@@ -151,7 +151,7 @@ function scoreOf(value: unknown): number | null | undefined {
   return value;
 }
 
-function sideOf(value: unknown): FeedSide | null {
+export function sideOf(value: unknown): FeedSide | null {
   const row = record(value);
   if (!row) return null;
   const name = text(row.name);
@@ -169,7 +169,7 @@ function sideOf(value: unknown): FeedSide | null {
   return { name, abbreviation, score, logo_url: logo, color, alternate_color: alternate, record: row.record };
 }
 
-function projectionOf(value: unknown): FeedProjection | null | undefined {
+export function projectionOf(value: unknown): FeedProjection | null | undefined {
   if (value === null) return null;
   const row = record(value);
   if (!row || typeof row.kind !== 'string' || !KINDS.has(row.kind as FeedProjection['kind'])) return undefined;
@@ -428,37 +428,37 @@ export function parseFeedSlate(text: string, sport: FeedSport): FeedSlate | null
   return { sport, source: row.source.trim(), generated_at: generated, timezone: 'America/Chicago', dates: [dates[0], dates[1]], games, later, model };
 }
 
-function textOfTime(value: unknown): string | null {
+export function textOfTime(value: unknown): string | null {
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return null;
   return new Date(value).toISOString();
 }
 
-function logoMarkup(side: FeedSide): string {
+export function logoMarkup(side: FeedSide): string {
   const url = side.logo_url;
   const mono = `<span class="mono"${url ? ' hidden' : ''}>${escapeHtml(side.abbreviation)}</span>`;
   const image = url ? `<img referrerpolicy="no-referrer" alt="${escapeHtml(side.name)}" src="${escapeHtml(url)}" width="56" height="56">` : '';
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-function sideMarkup(side: FeedSide, role: 'Away' | 'Home' | null): string {
+export function sideMarkup(side: FeedSide, role: 'Away' | 'Home' | null): string {
   const roleHtml = role ? `<span class="side-role">${role}</span>` : '';
   const recordHtml = side.record ? `<span class="side-role" data-record>${escapeHtml(side.record)}</span>` : '';
   return `<span class="side">${logoMarkup(side)}<span class="side-copy">${roleHtml}<span class="abbr">${escapeHtml(side.abbreviation)}</span><span class="name">${escapeHtml(side.name)}</span>${recordHtml}</span></span>`;
 }
 
-function chip(status: FeedStatus): string {
+export function chip(status: FeedStatus): string {
   if (status === 'final') return '<span class="chip" data-state="post">Final</span>';
   if (status === 'in_progress') return '<span class="chip" data-state="live">In progress</span>';
   return '<span class="chip" data-state="pre">Scheduled</span>';
 }
 
-function statusLine(game: FeedGame): string {
+export function statusLine(game: FeedGame): string {
   const word = game.status === 'in_progress' ? 'in progress' : game.status;
   if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return word;
   return `${word} · ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
 }
 
-function tipClock(iso: string): string {
+export function tipClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(date);
@@ -606,7 +606,7 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
 }
 
 /** "Sunday, Nov 22" for a Chicago date. */
-function laterTitle(day: string): string {
+export function laterTitle(day: string): string {
   const noon = new Date(`${day}T18:00:00Z`);
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long', month: 'short', day: 'numeric' }).format(noon);
 }

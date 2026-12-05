@@ -64,6 +64,7 @@ import { renderDailyPanel } from './daily-panel.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
 import { parseEsportsDocument, renderEsports } from './esports/props.ts';
+import { parseNhlSlate, renderNhlSlate } from './nhl/feed.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from './feed.ts';
 import { nflGameLineValues, playNflGame, renderNflBox, type NflBoxResult } from './nfl/box.ts';
 import { defaultNflForm, defaultNflLine, findNflPlayer, isNflMarket, nflMarketValues, renderNflPlayerPanel, renderNflPropResults, type NflPanelTab, type NflPropForm } from './nfl/panel.ts';
@@ -1213,6 +1214,7 @@ function onDeskClick(event: Event): void {
       nbaFailed = false;
       void load();
     } else if (selected === 'esports') void showEsports();
+    else if (selected === 'nhl') void showNhl();
     else void showNfl();
     return;
   }
@@ -1656,7 +1658,7 @@ function onKey(event: KeyboardEvent): void {
           : (current - 1 + buttons.length) % buttons.length;
     const next = buttons[nextIndex];
     const value = next?.dataset.sport;
-    if (value === 'nba' || value === 'nfl' || value === 'esports') applySport(value);
+    if (value === 'nba' || value === 'nfl' || value === 'nhl' || value === 'esports') applySport(value);
     next?.focus();
     return;
   }
@@ -2101,6 +2103,26 @@ async function showEsports(): Promise<void> {
   if (desk) desk.dataset.mode = 'sport';
 }
 
+async function showNhl(): Promise<void> {
+  const token = openFeed('NHL');
+  if (token === null) return;
+  let text: string | null = null;
+  try {
+    text = await getData('nhl.json');
+  } catch {
+    text = null;
+  }
+  if (token !== feedToken || currentSport() !== 'nhl' || !slateRoot) return;
+  const parsed = text ? parseNhlSlate(text) : null;
+  if (!parsed) {
+    slateRoot.innerHTML = '<p class="state" role="alert">NHL slate could not be loaded. <button data-retry>Retry</button></p>';
+    if (desk) desk.dataset.mode = 'sport';
+    return;
+  }
+  slateRoot.innerHTML = renderNhlSlate(parsed, new Date());
+  if (desk) desk.dataset.mode = 'sport';
+}
+
 function applySport(next: Sport): void {
   const changed = next !== sport;
   sport = next;
@@ -2131,6 +2153,10 @@ function applySport(next: Sport): void {
   }
   if (next === 'esports') {
     void showEsports();
+    return;
+  }
+  if (next === 'nhl') {
+    void showNhl();
     return;
   }
   void showNfl();
@@ -2187,7 +2213,7 @@ window.addEventListener('hashchange', () => {
 document.querySelectorAll<HTMLButtonElement>('[data-sport]').forEach((button) => {
   button.addEventListener('click', () => {
     const value = button.dataset.sport;
-    if (value === 'nba' || value === 'nfl' || value === 'esports') applySport(value);
+    if (value === 'nba' || value === 'nfl' || value === 'nhl' || value === 'esports') applySport(value);
   });
 });
 
