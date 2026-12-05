@@ -1,6 +1,7 @@
 import { propBarsSvg } from '../charts.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
 import { formatFairPrice, parseBookPrice } from '../props.ts';
+import { fnv1a, mulberry32 } from '../rng.ts';
 import { escapeHtml, viewToggles } from '../slate.ts';
 import type { CbbBoxResult } from './box.ts';
 import { PLAYER_STATS, type PlanPlayer, type PlayerStat } from './model.ts';
@@ -62,19 +63,27 @@ function quantile(sorted: ArrayLike<number>, q: number): number {
 }
 
 /**
- * His values in the draws he plays, with the card's mean scale and its range scale around the median, kept whole,
- * the way the card's player numbers are calibrated.
+ * His values in the draws he plays, with the card's mean scale. A scaled count is rounded up or down at random in
+ * proportion, from a seed of his own, so the values stay whole and keep the scaled mean. The card's range scales are
+ * fitted on whole-number stats against 10th-to-90th bands and are left out here.
  */
 export function cbbMarketValues(box: CbbBoxResult, found: CbbPanelPlayer, market: CbbMarket): number[] {
   const series = box.result.raw.players.get(found.player.id)?.[PLAYER_STATS.indexOf(market)];
   if (!series) return [];
   const scale = box.calibration.bias[market] ?? 1;
-  const spread = box.calibration.spread[market] ?? 1;
   const out: number[] = [];
-  for (const value of series) if (!Number.isNaN(value)) out.push(value * scale);
-  if (scale === 1 && spread === 1) return out;
-  const median = quantile(Float64Array.from(out).sort(), 0.5);
-  return out.map((value) => Math.max(0, Math.round(median + (value - median) * spread)));
+  if (scale === 1) {
+    for (const value of series) if (!Number.isNaN(value)) out.push(value);
+    return out;
+  }
+  const rng = mulberry32(fnv1a(`cbb-scale:${found.player.id}:${market}`));
+  for (const value of series) {
+    if (Number.isNaN(value)) continue;
+    const scaled = value * scale;
+    const whole = Math.floor(scaled);
+    out.push(whole + (rng() < scaled - whole ? 1 : 0));
+  }
+  return out;
 }
 
 /** Share of the draws he plays. */
@@ -152,7 +161,7 @@ function photo(name: string, id: string): string {
 }
 
 function who(card: CbbCard, found: CbbPanelPlayer, share: number): string {
-  const chips = [`<span class="chip">${escapeHtml(found.player.position)}</span>`, share < 0.995 ? `<span class="chip">Plays in ${escapeHtml(percent(share))} of games</span>` : ''].join('');
+  const chips = [`<span class="chip">${escapeHtml(found.player.position)}</span>`, share < 0.9 ? `<span class="chip">Plays in ${escapeHtml(percent(share))} of games</span>` : ''].join('');
   return `<div class="who">
     ${photo(found.player.name, found.player.id)}
     <div class="who-copy">

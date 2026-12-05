@@ -143,9 +143,12 @@ function playedMark(actual: CbbPlayerCard['actual'] | undefined, key: PlayerStat
   return typeof value === 'number' ? `<span class="pct" data-actual>Played ${Math.round(value)}</span>` : '';
 }
 
+/** Regulars play in about 98% of draws; only a real doubt about playing gets a chip. */
+const DOUBT_BELOW = 0.9;
+
 function statusMark(play: number, actual: CbbPlayerCard['actual'] | undefined): string {
   if (actual === null) return ' <span class="chip">Did not play</span>';
-  if (play >= 0.995) return '';
+  if (play >= DOUBT_BELOW) return '';
   return ` <span class="chip">${escapeHtml(`plays ${Math.round(play * 100)}%`)}</span>`;
 }
 
