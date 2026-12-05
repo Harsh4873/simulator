@@ -1,0 +1,34 @@
+name: CBB probe
+on:
+  push:
+    branches: [claude/project-thread-niiwsa]
+    paths: [.github/workflows/cbb-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch sample ESPN college basketball payloads
+        run: |
+          mkdir -p out && cd out
+          B=https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball
+          C=https://sports.core.api.espn.com/v2/sports/basketball/leagues/mens-college-basketball
+          curl -sf "$B/scoreboard?dates=20261204&groups=50&limit=400" -o sb-all.json || echo fail all
+          for g in 2 4 7 8 23; do curl -sf "$B/scoreboard?dates=20261204&groups=$g&limit=400" -o sb-$g.json || echo fail $g; done
+          curl -sf "$B/scoreboard?dates=20261206&groups=50&limit=400" -o sb-next.json || echo fail next
+          curl -sf "$B/scoreboard?dates=20261201-20261204&groups=50&limit=400" -o sb-range.json || echo fail range
+          curl -sf "$B/groups" -o groups.json || echo fail groups
+          curl -sf "$C/seasons/2027/types/2/groups/8/teams?limit=60" -o core-g8.json || echo fail core
+          curl -sf "$C/groups/8?season=2027" -o core-group8.json || echo fail coregroup
+          ID=$(jq -r '[.events[] | select(.status.type.completed==true)][0].id' sb-8.json)
+          curl -sf "$B/summary?event=$ID" -o summary.json || echo fail summary
+          TEAM=$(jq -r '.events[0].competitions[0].competitors[0].team.id' sb-8.json)
+          curl -sf "$B/teams/$TEAM/roster" -o roster.json || echo fail roster
+          curl -sf "$B/injuries" -o injuries.json || echo fail injuries
+          curl -sf "$B/teams?groups=8&limit=60" -o teams-g8.json || echo fail teams
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbb-probe
+          path: out
