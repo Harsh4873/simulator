@@ -4347,3 +4347,70 @@ html[data-layout="phone"] .daily-offers { grid-template-columns: minmax(0, 1fr);
 .injury-report[open] > summary::before { transform: rotate(90deg); }
 .injury-report > summary h3 { margin: 0; }
 .injury-count { color: var(--muted); font: 600 0.8rem var(--mono); }
+
+/* NHL card: the projection, then a folded table of every dressed skater and the likely goalies. The table stays a
+   real five-column table in a narrow card and on a phone, where other tables stack into label rows. */
+
+.nhl-players { margin: 6px -18px -16px; border-top: 1px solid var(--border); }
+.nhl-players > summary {
+  cursor: pointer;
+  padding: 10px 18px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.nhl-players > summary:hover { color: var(--text); }
+.nhl-players > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.nhl-legend { margin: 0; padding: 0 18px 8px; font-size: 0.75rem; }
+.feed-head + .method-note { margin: 0 0 12px; }
+
+/* Two classes outrank the shared table rules, the phone layout and the narrow-screen query alike: the first column
+   stays in place (no sticky offset inside the card), and no row turns into stacked label cells. */
+.nhl-players .nhl-table { width: 100%; min-width: 0; table-layout: auto; font-size: 0.8125rem; }
+.nhl-players .nhl-table thead { display: table-header-group; }
+.nhl-players .nhl-table tbody { display: table-row-group; }
+.nhl-players .nhl-table tr { display: table-row; }
+.nhl-players .nhl-table th,
+.nhl-players .nhl-table td,
+.nhl-players .nhl-table th:first-child {
+  display: table-cell;
+  position: static;
+  width: auto;
+  min-width: 0;
+  padding: 7px 6px;
+  white-space: nowrap;
+  vertical-align: top;
+  text-align: right;
+}
+.nhl-players .nhl-table th:first-child {
+  padding-left: 18px;
+  text-align: left;
+  white-space: normal;
+  font-family: var(--sans);
+  font-weight: 600;
+}
+.nhl-players .nhl-table td:last-child,
+.nhl-players .nhl-table th:last-child { padding-right: 18px; }
+.nhl-players .nhl-table thead th,
+.nhl-players .nhl-table thead th:first-child {
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.nhl-players .nhl-table .team-row th:first-child {
+  padding: 10px 18px 6px;
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface);
+}
+.nhl-players .nhl-table td { font-variant-numeric: tabular-nums; }
+.nhl-sub { display: block; color: var(--muted); font-family: var(--sans); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
+.nhl-players .nhl-table [data-actual] { color: var(--text); }
