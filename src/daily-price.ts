@@ -20,8 +20,11 @@ export function upcomingToday(game: SlateGame, now: Date): boolean {
   return game.date === chicagoDate(now) && game.status_state === 'pre' && !game.completed && Date.parse(game.start_time) > now.getTime();
 }
 
-/** An NFL game on today's Chicago date that has not kicked off. */
-export function nflUpcomingToday(game: FeedGame, now: Date): boolean {
+/** What a league's game says about its start: the NFL, NHL and college basketball slates all carry these. */
+export type LeagueGame = Pick<FeedGame, 'start_time'> & { status: string };
+
+/** A league game (NFL, NHL or college basketball) on today's Chicago date that has not started. */
+export function nflUpcomingToday(game: LeagueGame, now: Date): boolean {
   const start = Date.parse(game.start_time);
   return game.status === 'scheduled' && Number.isFinite(start) && start > now.getTime() && chicagoDate(new Date(start)) === chicagoDate(now);
 }

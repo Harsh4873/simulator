@@ -68,7 +68,7 @@ jobs:
         continue-on-error: true
         run: npm run slates
       - name: Post and grade the bets of the day
-        # NBA team bets and player props, and NFL team bets from the slate just built. Posts a pick only where a category
+        # NBA team bets and player props, and NFL, NHL and college basketball team bets from the slates just built. Posts a pick only where a category
         # has none open, and grades posted picks from the scoreboards' finals and the cached box scores. A failure leaves
         # every posted pick and the published file as they were.
         continue-on-error: true

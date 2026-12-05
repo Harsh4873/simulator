@@ -1,12 +1,12 @@
 /**
- * Bets of the day, as posted. A category (NBA player prop, NBA game spread, NFL game spread) keeps a set number of picks
- * open at a time: two player props, from different games, and one spread in each league. A pick is fixed at the line and
+ * Bets of the day, as posted. A category (NBA player prop, or a league's game spread) keeps a set number of picks open
+ * at a time: two player props, from different games, and one spread in each league. A pick is fixed at the line and
  * price it was posted with, stays posted until its game tips, and is then followed by the best pick from the games still
  * to play. Every posted pick is kept, shown, and graded into the record.
  */
 import { chicagoDate, shiftChicagoDate } from './date.ts';
 import {
-  compareOffers, isDailyOffer, nflUpcomingToday, propNote, spreadNote, upcomingToday, type DailyOffer, type DailyPicks, type DailySettle,
+  compareOffers, isDailyOffer, nflUpcomingToday, type LeagueGame, propNote, spreadNote, upcomingToday, type DailyOffer, type DailyPicks, type DailySettle,
 } from './daily-price.ts';
 import type { FeedGame } from './feed.ts';
 import type { ParsedPlayerGame } from './parse-summary.ts';
@@ -14,9 +14,14 @@ import { boxValue, type GradingEvent } from './pick-ledger.ts';
 import { profitPerStake } from './props.ts';
 import type { Slate } from './types.ts';
 
-/** NBA player props, NBA game spreads (the team bets), and NFL game spreads. NFL player props are not posted. */
-export type DailyCategory = 'prop' | 'spread' | 'nfl_spread';
-export const DAILY_CATEGORIES: readonly DailyCategory[] = ['spread', 'prop', 'nfl_spread'];
+/**
+ * NBA player props, NBA game spreads (the team bets), and the NFL, NHL (puck line) and college basketball game spreads.
+ * Player props are posted for the NBA only: no other league has a tracked prop price.
+ */
+export type DailyCategory = 'prop' | 'spread' | 'nfl_spread' | 'nhl_spread' | 'cbb_spread';
+export const DAILY_CATEGORIES: readonly DailyCategory[] = ['spread', 'prop', 'nfl_spread', 'nhl_spread', 'cbb_spread'];
+/** The categories added after the first published file, which an older file has no record line for. */
+const LATER_CATEGORIES = ['nfl_spread', 'nhl_spread', 'cbb_spread'] as const;
 
 /** How a category's picks settle: on a player's box score, or on the final margin. */
 export function settleKind(category: DailyCategory): DailySettle['kind'] {
@@ -69,6 +74,8 @@ export interface DailyRecord {
   prop: DailyRecordLine;
   spread: DailyRecordLine;
   nfl_spread: DailyRecordLine;
+  nhl_spread: DailyRecordLine;
+  cbb_spread: DailyRecordLine;
   /** First date with a posted pick. */
   from: string | null;
 }
@@ -101,7 +108,7 @@ export function emptyDay(date: string): DailyLedgerDay {
  * How many picks a category keeps open at once. Player props keep two, from different games, so a day with two priced
  * games always has at least two; each spread category keeps one.
  */
-export const DAILY_SLOTS: Readonly<Record<DailyCategory, number>> = { spread: 1, prop: 2, nfl_spread: 1 };
+export const DAILY_SLOTS: Readonly<Record<DailyCategory, number>> = { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1 };
 
 /** The category's picks whose games have not tipped yet. */
 export function openPicks(day: DailyLedgerDay, category: DailyCategory, now: Date): PostedDailyPick[] {
@@ -214,7 +221,7 @@ function emptyLine(): DailyRecordLine {
 }
 
 export function dailyRecord(days: Iterable<DailyLedgerDay>): DailyRecord {
-  const record: DailyRecord = { all: emptyLine(), prop: emptyLine(), spread: emptyLine(), nfl_spread: emptyLine(), from: null };
+  const record: DailyRecord = { all: emptyLine(), prop: emptyLine(), spread: emptyLine(), nfl_spread: emptyLine(), nhl_spread: emptyLine(), cbb_spread: emptyLine(), from: null };
   for (const day of days) {
     for (const pick of day.picks) {
       if (!record.from || pick.date < record.from) record.from = pick.date;
@@ -281,9 +288,11 @@ export function parseDailyFile(text: string): DailyFile | null {
     if (!file || file.schema_version !== 1 || typeof file.built_at !== 'string' || !Array.isArray(file.picks)) return null;
     const record = file.record;
     if (!record || !isRecordLine(record.all) || !isRecordLine(record.prop) || !isRecordLine(record.spread) ||
-        !(record.nfl_spread === undefined || isRecordLine(record.nfl_spread)) || !(record.from === null || typeof record.from === 'string')) return null;
-    // A file written before NFL spreads were posted has no line for them.
-    return { schema_version: 1, built_at: file.built_at, picks: file.picks.filter(isPostedPick), record: { ...record, nfl_spread: record.nfl_spread ?? emptyLine() } };
+        !LATER_CATEGORIES.every((category) => record[category] === undefined || isRecordLine(record[category])) ||
+        !(record.from === null || typeof record.from === 'string')) return null;
+    // A file written before a league's spreads were posted has no line for them.
+    const later = Object.fromEntries(LATER_CATEGORIES.map((category) => [category, record[category] ?? emptyLine()]));
+    return { schema_version: 1, built_at: file.built_at, picks: file.picks.filter(isPostedPick), record: { ...record, ...later } };
   } catch {
     return null;
   }
@@ -299,7 +308,9 @@ export function dailyFile(days: ReadonlyMap<string, DailyLedgerDay>, dates: read
 export type DailyPickState = 'open' | 'live' | 'awaiting' | DailyOutcome;
 
 /** About how long a game runs. After that an ungraded pick is waiting on its final, not in play. */
-const GAME_LENGTH_MS: Readonly<Record<DailyCategory, number>> = { prop: 3 * 3600000, spread: 3 * 3600000, nfl_spread: 3.5 * 3600000 };
+const GAME_LENGTH_MS: Readonly<Record<DailyCategory, number>> = {
+  prop: 3 * 3600000, spread: 3 * 3600000, nfl_spread: 3.5 * 3600000, nhl_spread: 3 * 3600000, cbb_spread: 2.5 * 3600000,
+};
 
 export function pickState(pick: PostedDailyPick, now: Date): DailyPickState {
   if (pick.result) return pick.result.outcome;
@@ -357,24 +368,38 @@ function gameDay(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long', month: 'short', day: 'numeric' }).format(new Date(iso));
 }
 
-/** The NFL team bets of the day. The NFL plays a few days a week, so a day without games names the next game day. */
-export function nflDailyPanelState(file: DailyFile | null, games: readonly FeedGame[], now: Date): DailyPanelState {
-  const category: DailyCategory = 'nfl_spread';
+/** A league's team-bet category, its name, and what its games do at the start. */
+const LEAGUE: Readonly<Record<'nfl_spread' | 'nhl_spread' | 'cbb_spread', { name: string; start: string }>> = {
+  nfl_spread: { name: 'NFL', start: 'kick off' },
+  nhl_spread: { name: 'NHL', start: 'start' },
+  cbb_spread: { name: 'college basketball', start: 'tip' },
+};
+
+/** A league's team bets of the day. A league can have days without games, so such a day names the next game day. */
+export function leagueDailyPanelState(
+  file: DailyFile | null, category: 'nfl_spread' | 'nhl_spread' | 'cbb_spread', games: readonly LeagueGame[], now: Date,
+): DailyPanelState {
   if (!file) return unavailable(category);
+  const { name, start } = LEAGUE[category];
   const { today, yesterday } = categoryPicks(file, category, now);
   const notes: string[] = [];
   if (!today.some((pick) => pick.state === 'open')) {
     if (games.some((game) => nflUpcomingToday(game, now))) {
       notes.push(today.length
-        ? 'The next NFL team bet posts at the next update if a game still to kick off has a current spread.'
-        : 'No NFL team bet has been posted yet today. One posts at the next update once a game still to kick off has a current spread.');
+        ? `The next ${name} team bet posts at the next update if a game still to ${start} has a current spread.`
+        : `No ${name} team bet has been posted yet today. One posts at the next update once a game still to ${start} has a current spread.`);
     } else if (!today.length) {
       const date = chicagoDate(now);
       const next = games
         .filter((game) => game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) > date)
         .sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
-      notes.push(next ? `No NFL games left today. The next team bet posts on game day, ${gameDay(next.start_time)}.` : 'No NFL games left today.');
+      notes.push(next ? `No ${name} games left today. The next team bet posts on game day, ${gameDay(next.start_time)}.` : `No ${name} games left today.`);
     }
   }
   return { status: 'open', category, record: file.record[category], today, yesterday, notes };
+}
+
+/** The NFL team bets of the day. */
+export function nflDailyPanelState(file: DailyFile | null, games: readonly FeedGame[], now: Date): DailyPanelState {
+  return leagueDailyPanelState(file, 'nfl_spread', games, now);
 }

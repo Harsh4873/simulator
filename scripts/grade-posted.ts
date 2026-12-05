@@ -2,9 +2,9 @@
 import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchFinals, NFL_SCOREBOARD, readDays, publishedText } from './build-daily.ts';
+import { fetchFinals, FINALS_SCOREBOARD, readDays, publishedText } from './build-daily.ts';
 import { readLedgers, serializePicks } from './build-picks.ts';
-import { dailyRecord, serializeDailyDay, settleDailyPick, stamp, type DailyFile } from '../src/daily-ledger.ts';
+import { dailyRecord, serializeDailyDay, settleDailyPick, stamp, type DailyCategory, type DailyFile } from '../src/daily-ledger.ts';
 import { parseCompletedSummary } from '../src/parse-summary.ts';
 import { serializeLedger, settle, type GradingEvent } from '../src/pick-ledger.ts';
 import { buildRecord, type PicksFile } from '../src/picks.ts';
@@ -64,7 +64,8 @@ export async function gradePosted(root: string, now: Date = new Date()): Promise
   const cache = JSON.parse(read('data/shooting-cache.json')) as { events?: GradingEvent[] };
   const events = new Map((cache.events ?? []).map(event => [event.event_id, event]));
   const nbaDates = new Set<string>();
-  const nflDates = new Set<string>();
+  /** Other leagues' dates by scoreboard; NBA dates also feed the box-score fetch below. */
+  const leagueDates = new Map<string, Set<string>>();
   const needed = new Set<string>();
   for (const ledger of comparisons.values()) {
     for (const row of ledger.rows) {
@@ -77,12 +78,16 @@ export async function gradePosted(root: string, now: Date = new Date()): Promise
   for (const day of days.values()) {
     for (const pick of day.picks) {
       if (pick.result || Date.parse(pick.tip) >= now.getTime()) continue;
-      (pick.category === 'nfl_spread' ? nflDates : nbaDates).add(day.date);
+      if (pick.category === 'prop' || pick.category === 'spread') nbaDates.add(day.date);
+      else {
+        const board = FINALS_SCOREBOARD[pick.category as DailyCategory];
+        leagueDates.set(board, (leagueDates.get(board) ?? new Set<string>()).add(day.date));
+      }
       if (pick.category === 'prop' && !events.has(pick.eventId)) needed.add(pick.eventId);
     }
   }
-  const [nbaFinals, nflFinals] = await Promise.all([fetchFinals([...nbaDates]), fetchFinals([...nflDates], NFL_SCOREBOARD)]);
-  const finals = new Map([...nbaFinals, ...nflFinals]);
+  const [nbaFinals, ...leagueFinals] = await Promise.all([fetchFinals([...nbaDates]), ...[...leagueDates].map(([board, dates]) => fetchFinals([...dates], board))]);
+  const finals = new Map([...nbaFinals, ...leagueFinals.flatMap((map) => [...map])]);
   const ids = [...needed].filter(id => nbaFinals.has(id));
   for (let i = 0; i < ids.length; i += 4) {
     await Promise.all(ids.slice(i, i + 4).map(async id => {

@@ -14,15 +14,20 @@ const GRADE_LABEL: Readonly<Record<DailyGrade, string>> = {
 };
 
 function gradeLabel(pick: DailyPanelPick): string {
-  return pick.grade === 'TOP' && pick.category !== 'prop' ? 'Top spread · no edge' : GRADE_LABEL[pick.grade];
+  if (pick.grade !== 'TOP' || pick.category === 'prop') return GRADE_LABEL[pick.grade];
+  return pick.category === 'nhl_spread' ? 'Top puck line · no edge' : 'Top spread · no edge';
 }
 
-const CATEGORY_LABEL: Readonly<Record<DailyCategory, string>> = { prop: 'Player prop', spread: 'Game spread', nfl_spread: 'NFL spread' };
+const CATEGORY_LABEL: Readonly<Record<DailyCategory, string>> = {
+  prop: 'Player prop', spread: 'Game spread', nfl_spread: 'NFL spread', nhl_spread: 'NHL puck line', cbb_spread: 'College basketball spread',
+};
 /** What a game does at its start: an NBA game tips, an NFL game kicks off. */
 const START_WORDS: Readonly<Record<DailyCategory, { open: string; started: string }>> = {
   prop: { open: 'Tips', started: 'Tipped' },
   spread: { open: 'Tips', started: 'Tipped' },
   nfl_spread: { open: 'Kicks off', started: 'Kicked off' },
+  nhl_spread: { open: 'Starts', started: 'Started' },
+  cbb_spread: { open: 'Tips', started: 'Tipped' },
 };
 
 /** NBA Games carries the team bets (game spreads), NBA Projections the player props, and NFL its team bets. */
@@ -48,6 +53,24 @@ const PANEL: Readonly<Record<DailyCategory, { title: string; first: string; intr
     none: 'No NFL team bets were posted today.',
     waiting: 'Today’s NFL team bets and their record are awaiting publication.',
   },
+  nhl_spread: {
+    title: 'NHL team bets of the day',
+    first: 'The record starts with the first posted NHL team bet.',
+    intro: 'Each pick is the strongest puck line left on the day’s NHL games, read from the same simulations as the projections at the current scoreboard price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It stays up until its game starts; then the next game’s best puck line is posted. Every posted pick counts in the record. NHL player props are not posted: no prop price is tracked.',
+    none: 'No NHL team bets were posted today.',
+    waiting: 'Today’s NHL team bets and their record are awaiting publication.',
+  },
+  cbb_spread: {
+    title: 'College basketball team bets of the day',
+    first: 'The record starts with the first posted college basketball team bet.',
+    intro: 'Each pick is the strongest point spread left on the day’s major-conference games, read from the same simulations as the projections at the current scoreboard price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It stays up until its game tips; then the next game’s best spread is posted. Every posted pick counts in the record. College player props are not posted: no prop price is tracked.',
+    none: 'No college basketball team bets were posted today.',
+    waiting: 'Today’s college basketball team bets and their record are awaiting publication.',
+  },
+};
+
+const RECORD_LABEL: Readonly<Record<DailyCategory, string>> = {
+  prop: 'player prop', spread: 'team bet', nfl_spread: 'NFL team bet', nhl_spread: 'NHL team bet', cbb_spread: 'college basketball team bet',
 };
 
 export function formatUnits(value: number): string {
@@ -72,7 +95,7 @@ function recordHtml(line: DailyRecordLine | null, category: DailyCategory): stri
     line.pending ? `${line.pending} pending` : '',
     line.from ? `since ${escapeHtml(monthDay(line.from))}` : '',
   ].filter(Boolean).join(' · ');
-  return `<div class="daily-record" aria-label="Record of every posted ${category === 'prop' ? 'player prop' : category === 'nfl_spread' ? 'NFL team bet' : 'team bet'}">
+  return `<div class="daily-record" aria-label="Record of every posted ${RECORD_LABEL[category]}">
     <p class="daily-record-main"><span class="daily-record-label">Record</span> <strong data-record-tally>${tally(line)}</strong> <span class="daily-record-units" data-units="${line.units > 0 ? 'up' : line.units < 0 ? 'down' : 'flat'}">${formatUnits(line.units)}</span></p>
     <p class="daily-record-sub">${extra}</p>
   </div>`;
