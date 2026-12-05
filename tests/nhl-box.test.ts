@@ -224,6 +224,16 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     assert.equal(games.hidden, false);
     assert.equal(box.innerHTML, '');
     assert.equal((focused as Element | null)?.getAttribute('data-nhl-simulate'), 'n1');
+
+    // Switching to Projections with a box score open puts the games frame back, so the board is visible.
+    document.querySelector<HTMLButtonElement>('[data-nhl-simulate="n1"]')!.click();
+    await settle();
+    assert.equal(stage.hidden, false);
+    document.querySelector<HTMLButtonElement>('[data-desk-tab="projections"]')!.click();
+    await settle();
+    assert.equal(stage.hidden, true);
+    assert.equal(games.hidden, false);
+    assert.equal(box.innerHTML, '');
   } finally {
     globalThis.setInterval = timer;
     rmSync(dir, { recursive: true, force: true });

@@ -2540,6 +2540,7 @@ function navigateFeedTab(mode: 'games' | 'projections'): void {
   feedTab = mode;
   markDeskTabs();
   if (currentSport() === 'nhl') {
+    if (nhlView) leaveNhlBox();
     if (nhlSlate) paintNhl();
     else void showNhl();
   }
@@ -2599,8 +2600,8 @@ async function onNhlSimulate(button: HTMLButtonElement): Promise<void> {
   }
 }
 
-function closeNhlBox(): void {
-  const id = boxRoot?.querySelector<HTMLElement>('[data-nhl-event]')?.dataset.nhlEvent ?? '';
+/** Puts the NHL games back in place of the box score and its player sheet. */
+function leaveNhlBox(): void {
   nhlPanelPlayer = null;
   syncNhlPanel();
   nhlView = null;
@@ -2608,6 +2609,11 @@ function closeNhlBox(): void {
   const games = gamesFrame();
   if (games) games.hidden = false;
   boxRoot?.replaceChildren();
+}
+
+function closeNhlBox(): void {
+  const id = boxRoot?.querySelector<HTMLElement>('[data-nhl-event]')?.dataset.nhlEvent ?? '';
+  leaveNhlBox();
   if (id) slateRoot?.querySelector<HTMLButtonElement>(`[data-nhl-simulate="${CSS.escape(id)}"]`)?.focus();
 }
 
