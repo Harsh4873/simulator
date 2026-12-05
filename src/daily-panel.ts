@@ -31,39 +31,34 @@ const START_WORDS: Readonly<Record<DailyCategory, { open: string; started: strin
 };
 
 /** NBA Games carries the team bets (game spreads), NBA Projections the player props, and NFL its team bets. */
-const PANEL: Readonly<Record<DailyCategory, { title: string; first: string; intro: string; none: string; waiting: string }>> = {
+const PANEL: Readonly<Record<DailyCategory, { title: string; first: string; none: string; waiting: string }>> = {
   spread: {
     title: 'NBA team bets of the day',
     first: 'The record starts with the first posted team bet.',
-    intro: 'Each pick is the strongest game spread left on the slate, read from the same 10,000 simulations as the box scores at the best tracked price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It is posted once, at the line and price shown, and stays up until its game tips; then the next game’s best spread is posted. Every posted pick counts in the record. Player props are on Projections.',
     none: 'No team bets were posted today.',
     waiting: 'Today’s team bets and their record are awaiting publication.',
   },
   prop: {
     title: 'NBA player prop bets of the day',
     first: 'The record starts with the first posted player prop.',
-    intro: 'Each pick is the strongest player prop left on the slate, read from the same 10,000 simulations as the box scores at the best tracked price from −250 to +200. When none clears the edge bar, the prop the simulation favors most over the market is still posted and labelled thin edge or no edge. Two picks are up at a time, from different games. Each is posted once, at the line and price shown, and stays up until its game tips; then the best prop from the games still to play takes its place. Every posted pick counts in the record. Team bets are on Games.',
     none: 'No player props were posted today.',
     waiting: 'Today’s player props and their record are awaiting publication.',
   },
   nfl_spread: {
     title: 'NFL team bets of the day',
     first: 'The record starts with the first posted NFL team bet.',
-    intro: 'Each pick is the strongest point spread left on the day’s NFL games, read from the same 10,000 simulations as the box scores at the current scoreboard price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It is posted once, at the line and price shown, and stays up until its game kicks off; then the next game’s best spread is posted. Every posted pick counts in the record. NFL player props are not posted.',
     none: 'No NFL team bets were posted today.',
     waiting: 'Today’s NFL team bets and their record are awaiting publication.',
   },
   nhl_spread: {
     title: 'NHL team bets of the day',
     first: 'The record starts with the first posted NHL team bet.',
-    intro: 'Each pick is the strongest puck line left on the day’s NHL games, read from the same simulations as the projections at the current scoreboard price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It stays up until its game starts; then the next game’s best puck line is posted. Every posted pick counts in the record. NHL player props are not posted: no prop price is tracked.',
     none: 'No NHL team bets were posted today.',
     waiting: 'Today’s NHL team bets and their record are awaiting publication.',
   },
   cbb_spread: {
     title: 'College basketball team bets of the day',
     first: 'The record starts with the first posted college basketball team bet.',
-    intro: 'Each pick is the strongest point spread left on the day’s major-conference games, read from the same simulations as the projections at the current scoreboard price. When none clears the edge bar, the closest one is still posted and labelled thin edge or no edge. It stays up until its game tips; then the next game’s best spread is posted. Every posted pick counts in the record. College player props are not posted: no prop price is tracked.',
     none: 'No college basketball team bets were posted today.',
     waiting: 'Today’s college basketball team bets and their record are awaiting publication.',
   },
@@ -155,7 +150,6 @@ function pickCard(pick: DailyPanelPick): string {
     <details class="daily-more"><summary>Details</summary>
       <p class="daily-projection">${escapeHtml(pick.projectionLabel)}</p>
       <p class="daily-return">Est. net return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
-      ${pick.evidence ? `<p class="daily-evidence">${escapeHtml(pick.evidence)}</p>` : ''}
       <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price checked ${timeTag(pick.pricedAt)}</p>
     </details>
   </article>`;
@@ -183,14 +177,6 @@ export function renderDailyPanel(state: DailyPanelState): string {
     <h2 id="daily-picks-title">${panel.title}</h2><p class="daily-intro">${panel.waiting}</p>
   </section>`;
   }
-  const shown = [...state.today, ...state.yesterday];
-  const unproven = (shown.some((pick) => pick.grade === 'EDGE')
-    ? ' An unproven edge clears the price, noise and data checks, but leans like it have not beaten the posted price in live grading.'
-    : '') + (shown.some((pick) => pick.grade === 'THIN' || pick.grade === 'TOP')
-    ? state.category === 'prop'
-      ? ' A thin edge or top prop is posted only because nothing cleared the edge bar. Calibrated against settled results, the model’s prop chances sit close to the sportsbook’s, so at the posted price these are close to a coin flip with the vig against you.'
-      : ' A thin edge or top spread is posted only because nothing cleared the edge bar. At the posted price it is close to a coin flip with the vig against you.'
-    : '');
   const notes = state.notes.map((note) => `<p class="daily-empty">${escapeHtml(note)}</p>`).join('');
   const today = state.today.length ? `<div class="daily-offers">${state.today.map(pickCard).join('')}</div>` : '';
   const todayEmpty = !state.today.length && !state.notes.length ? `<p class="daily-empty">${panel.none}</p>` : '';
@@ -202,9 +188,5 @@ export function renderDailyPanel(state: DailyPanelState): string {
     <header class="daily-head"><h2 id="daily-picks-title">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
     <h3 class="daily-day">Today</h3>${today}${notes}${todayEmpty}
     ${yesterday}
-    <details class="daily-about"><summary>How these picks work</summary>
-      <p class="daily-intro">${panel.intro}</p>
-      ${shown.length ? `<p class="daily-note">No pick is a sure thing: a lean can lose, and leans have limited validation.${unproven} Win chance and break-even exclude pushes and voids; estimated net return includes them. The record grades each pick at its posted line and price, one unit each.</p>` : ''}
-    </details>
   </section>`;
 }

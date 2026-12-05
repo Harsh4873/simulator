@@ -695,19 +695,13 @@ export function projectionBoardHtml(
   const sideText = form.side === 'under' ? 'Under' : 'Over';
   const posted = rows.filter((row) => row.book !== null);
   const pickPrompt = !athleteId ? '<p class="board-hint">Tap a player for the full breakdown.</p>' : '';
-  const waiting = simulation ? '' : '<p class="panel-lede">Projection, over, under, and edge fill in once this game is simulated.</p>';
   const milestone = form.market === 'dd' || form.market === 'td';
-  const source = milestone
-    ? 'Double-doubles and triple-doubles settle at 0.5. No price is posted for them here.'
-    : posted.length
-      ? `Lines are the posted ${escapeHtml(posted[0].book!.book)} over/under for this stat. A side lights when its chance beats the price.`
-      : 'No posted line is in for this stat in this game, so only the projection is shown. Select a player to grade a line of your own.';
-  const lineBadge = simulation
-    ? `<p class="board-grade-note">${gradedLine !== null && athleteId ? `Selected player graded at <strong>${sideText} ${gradedLine}</strong>. ` : ''}${source}</p>`
-    : '';
+  const source = !milestone && posted.length ? `${escapeHtml(posted[0].book!.book)} lines.` : '';
+  const graded = gradedLine !== null && athleteId ? `Graded at <strong>${sideText} ${gradedLine}</strong>. ` : '';
+  const lineBadge = simulation && (graded || source) ? `<p class="board-grade-note">${graded}${source}</p>` : '';
   const cards = rows.map((row) => pickCardHtml(row, form, row.athleteId === athleteId, cardSides(slate, eventId, row.teamId), hasHistory, false)).join('');
   const none = rows.length ? '' : '<p class="prop-note">No player in this game matches the defense filter.</p>';
-  return `${pickPrompt}${waiting}<div class="board-tools">${sortBarHtml(sort, hasHistory)}${defenseToolsHtml(context, filter, focus)}</div>${lineBadge}${none}<ul class="pick-grid">${cards}</ul>`;
+  return `${pickPrompt}<div class="board-tools">${sortBarHtml(sort, hasHistory)}${defenseToolsHtml(context, filter, focus)}</div>${lineBadge}${none}<ul class="pick-grid">${cards}</ul>`;
 }
 
 /** Games the every-game board covers: those not yet final, or the whole slate once every game is done. */
@@ -750,14 +744,9 @@ export function slateBoardHtml(view: ProjectionView): string {
     }
   }
   sortRows(rows, sort, true);
-  const milestone = view.form.market === 'dd' || view.form.market === 'td';
   const book = rows.find((row) => row.book)?.book?.book;
-  const note = anyPosted && book
-    ? `Players with a posted ${escapeHtml(book)} line for ${escapeHtml(marketLabel(view.form.market).toLowerCase())}. A side lights when its chance beats the price.`
-    : milestone
-      ? 'Double-doubles and triple-doubles settle at 0.5.'
-      : `No posted line is in for ${escapeHtml(marketLabel(view.form.market).toLowerCase())} yet, so the board shows every rotation player's projection.`;
-  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game is still loading its' : 'games are still loading their'} 10,000 simulations; those players fill in as they arrive.</p>` : '';
+  const note = anyPosted && book ? `${escapeHtml(book)} lines.` : '';
+  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game' : 'games'} still loading.</p>` : '';
   const limit = view.boardLimit ?? null;
   const shown = limit !== null && rows.length > limit ? rows.slice(0, limit) : rows;
   const chosen = rows.find((row) => row.athleteId === view.athleteId && row.eventId === view.eventId);
@@ -765,7 +754,7 @@ export function slateBoardHtml(view: ProjectionView): string {
   const more = shown.length < rows.length ? `<button type="button" class="ghost board-more" data-board-more>Show all ${rows.length} players</button>` : '';
   const cards = shown.map((row) => pickCardHtml(row, view.form, row.athleteId === view.athleteId && row.eventId === view.eventId, cardSides(view.slate, row.eventId, row.teamId), Boolean(context), true)).join('');
   const empty = rows.length ? '' : filter !== 'all' || focus ? '<p class="prop-note">No player matches the defense filter.</p>' : '<p class="prop-note">No player on the board yet.</p>';
-  return `<div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div><p class="board-grade-note">${note}</p>${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
+  return `<div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
 }
 
 interface DefenseRow {
@@ -822,7 +811,7 @@ export function defenseModeHtml(view: ProjectionView): string {
   return `<section class="dvp-page" aria-label="Defense by position">
       <div class="dvp-head">
         <h2>${escapeHtml(marketLabel(view.form.market === 'dd' || view.form.market === 'td' ? 'pra' : view.form.market))} allowed by position</h2>
-        <p class="section-sub">Tonight's defenses, ${escapeHtml(context.defense_season_label)}, per game. Rank 30 allows the most, so green is the softest matchup. Tap a number to see the players who face it.</p>
+        <p class="section-sub">Tonight's defenses, ${escapeHtml(context.defense_season_label)}, per game. Rank 30 allows the most.</p>
       </div>
       <p class="def-legend"><span><i class="dot fav"></i>Soft (21–30)</span><span><i class="dot mid"></i>Mid (11–20)</span><span><i class="dot tough"></i>Tough (1–10)</span></p>
       <div class="table-scroll"><table class="dvp-table">
@@ -851,7 +840,7 @@ export function projectionChartHtml(sample: PlayerSample | null, market: PropMar
   const graded = line !== null && !((market === 'dd' || market === 'td') && line !== 0.5) ? line : null;
   const svg = propBarsSvg(values, graded, `${marketLabel(market)} in simulated games this player played`);
   return `<figure class="chart projection-chart">
-      <figcaption><span>These are 10,000 simulated games, not past games.</span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>
+      <figcaption><span></span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>
       ${svg}
     </figure>`;
 }
@@ -971,8 +960,7 @@ function spotlightHtml(simulation: Simulation, athleteId: string, market: PropMa
 function meansHtml(simulation: Simulation, athleteId: string): string {
   const played = simPlayer(simulation, athleteId)?.expectation?.played ?? null;
   if (!played) return '';
-  return `<p class="panel-lede">Means from the draws this player actually played.</p>
-    <dl class="line line-hero">
+  return `<dl class="line line-hero">
       ${meanTile('PTS', played.ptsMean, 'Points when playing', 'hero')}
       ${meanTile('MIN', played.minMean, 'Minutes', 'lead')}
       ${meanTile('REB', played.rebMean, 'Rebounds', 'lead')}
@@ -1269,7 +1257,7 @@ function onOffPanelHtml(
   const matesById = new Map(rate.players.filter((p) => p.team_id === player.team_id).map((p) => [p.athlete_id, p]));
   const activeSplit = defaultOnOffMate(onOff, rate, player, overrides, selectedMateId);
   const [totalMin, totalUsg] = onOff.overall;
-  const intro = `<p class="section-copy">Usage is the share of his team's plays he finishes — a shot, a free-throw trip, or a turnover — counted over the minutes on the court. Across these ${onOff.games} games (${totalMin} min) it is <strong>${totalUsg.toFixed(1)}%</strong>.</p>`;
+  const intro = `<p class="section-copy">Usage <strong>${totalUsg.toFixed(1)}%</strong> · ${onOff.games} games · ${totalMin} min</p>`;
   if (!activeSplit) {
     return `<section class="projection-card onoff-panel" data-block="proj-onoff" aria-label="On and off court usage">
         <div class="section-head">
@@ -1364,7 +1352,6 @@ function onOffPanelHtml(
             <tbody>${allRows}</tbody>
           </table>
         </div>
-        <p class="field-hint">Min is minutes on the court shared and apart. P/36 is points per 36 on-court minutes. A split needs 20 minutes on each side before it appears.</p>
       </details>
     </section>`;
 }
@@ -1753,7 +1740,7 @@ function shortDate(iso: string | null): string {
 
 export function recordHtml(record: PickRecord | null | undefined): string {
   if (!record || !record.settled) {
-    return '<details class="lean-record"><summary>Record</summary><p class="prop-note">No lean has been graded yet. Each one is logged before its game tips and graded from the final box score.</p></details>';
+    return '<details class="lean-record"><summary>Record</summary><p class="prop-note">No lean has been graded yet.</p></details>';
   }
   const liveTiers = record.tiersLive;
   const rows = liveTiers?.length
@@ -1781,27 +1768,19 @@ export function recordHtml(record: PickRecord | null | undefined): string {
         <tbody>${rows}</tbody>
       </table></div>`
     : '<p class="prop-note">Nothing is listed.</p>';
-  const liveCount = record.live.over.n + record.live.under.n;
-  const replayCount = record.replayed.over.n + record.replayed.under.n;
-  const span = (totals: PickRecord['live']) => (totals.from && totals.through ? ` (${shortDate(totals.from)} to ${shortDate(totals.through)})` : '');
-  const sources = [
-    replayCount ? `${replayCount.toLocaleString('en-US')} were rebuilt from archived pre-tip inputs with the current model${span(record.replayed)}` : '',
-    `${liveCount.toLocaleString('en-US')} were logged live before the tip${span(record.live)}`,
-  ].filter(Boolean).join('. ');
   const moved = record.moves.toward + record.moves.away;
   const held = record.moves.same_line
     ? ` On ${record.moves.same_line.toLocaleString('en-US')} more the line held and the no-vig price moved ${escapeHtml(points(record.moves.price_toward / record.moves.same_line))} toward the lean on average.`
     : '';
   const moves = moved || record.moves.same_line
-    ? `<p class="prop-note">${moved ? `After a lean was logged, the posted line later moved on ${moved.toLocaleString('en-US')} props, ${escapeHtml(percent(record.moves.toward / moved))} of them toward the lean.` : ''}${held} The later price is the last one posted before the tip, not a confirmed closing line.</p>`
+    ? `<p class="prop-note">${moved ? `After a lean was logged, the posted line later moved on ${moved.toLocaleString('en-US')} props, ${escapeHtml(percent(record.moves.toward / moved))} of them toward the lean.` : ''}${held}</p>`
     : '';
   const days = record.days.length
     ? `<p class="prop-note">Last ${record.days.length} graded days, leans the price did not already beat: ${record.days.map((day) => `${shortDate(day.date)} ${day.wins}-${day.n - day.wins}`).join(' · ')}</p>`
     : '';
   return `<details class="lean-record">
       <summary>Record: ${record.settled.toLocaleString('en-US')} graded leans</summary>
-      <p class="prop-note">Every posted over/under line is logged with the model's side before the game tips, then graded from the final box score at the price it was logged with. ${escapeHtml(sources)}. The table is the live record the list uses, and replayed days stay in the totals above it. A player who sits voids the line (${record.voids.toLocaleString('en-US')} so far).</p>
-      ${table}
+            ${table}
       ${moves}
       ${days}
     </details>`;
@@ -1821,12 +1800,12 @@ export interface LeanPanelInput {
 }
 
 export function leanPanelInner(input: LeanPanelInput): string {
-  const head = '<div class="leans-head"><h2>Top leans</h2><p class="section-sub">The stronger side at tonight\'s posted lines, for games that have not started.</p></div>';
+  const head = '<div class="leans-head"><h2>Top leans</h2></div>';
   if (!input.posted) {
-    return `${head}<p class="prop-note">No posted line is in for this slate yet. They usually arrive late morning Central, and this list fills at the next refresh.</p>`;
+    return `${head}<p class="prop-note">No posted lines yet.</p>`;
   }
   if (!input.open) {
-    return `${head}<p class="prop-note">Every game with a posted line has started. Leans are logged before the tip and graded after the final.</p>`;
+    return `${head}<p class="prop-note">Every game with a posted line has started.</p>`;
   }
   const board = rankLeans(input.leans, input.record);
   const waiting = input.waiting
@@ -1857,7 +1836,7 @@ export function postedLineHtml(book: BookLine | null, form: PropFormState): stri
   return `<p class="prop-note posted-line" data-posted-line>${escapeHtml(book.book)} has ${escapeHtml(lineText(book.line))} at over ${escapeHtml(americanText(book.over_odds))}, under ${escapeHtml(americanText(book.under_odds))}, priced ${escapeHtml(formatTip(book.priced_at))}.${opened}${using ? '' : ' <button type="button" class="ghost mini-action" data-use-posted>Use the posted line</button>'}</p>`;
 }
 
-function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, asOf?: string | null, open = true): string {
+function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, _asOf?: string | null, open = true): string {
   const sides = [
     { id: game.away.team_id, label: sideAbbr(game.away) },
     { id: game.home.team_id, label: sideAbbr(game.home) },
@@ -1885,13 +1864,11 @@ function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, as
       return `<div><p class="stat-group-label">${escapeHtml(side.label)}</p><ul>${items}</ul></div>`;
     })
     .join('');
-  const stamp = asOf && Number.isFinite(Date.parse(asOf)) ? ` Card generated ${escapeHtml(formatTip(asOf))}.` : '';
-  const note = `Tonight's injury tags.${stamp} Missing tags are missing; they are not invented.`;
-  if (!blocks) return omitEmpty ? '' : `<section class="injury-report" aria-label="Injury report"><h3>Injury report</h3><p class="section-sub">${note}</p><p class="prop-note">No one on this card is on the injury report.</p></section>`;
+  if (!blocks) return omitEmpty ? '' : `<section class="injury-report" aria-label="Injury report"><h3>Injury report</h3><p class="prop-note">No one on this card is on the injury report.</p></section>`;
   const matchup = `${sideAbbr(game.away)} at ${sideAbbr(game.home)}`;
   const listed = (blocks.match(/class="injury-row"/g) ?? []).length;
   // One line per game on the every-game board, opened on a tap; a chosen game shows its report open.
-  return `<details class="injury-report" aria-label="Injury report"${open ? ' open' : ''}><summary><h3>Injury report · ${escapeHtml(matchup)}</h3><span class="injury-count">${listed} listed</span></summary><p class="section-sub">${note}</p>${blocks}</details>`;
+  return `<details class="injury-report" aria-label="Injury report"${open ? ' open' : ''}><summary><h3>Injury report · ${escapeHtml(matchup)}</h3><span class="injury-count">${listed} listed</span></summary>${blocks}</details>`;
 }
 
 const LEADER_LABELS: Record<LeaderStat, string> = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
@@ -1924,10 +1901,10 @@ function leaderColumnHtml(game: SlateGame, rows: readonly LeaderTally[], draws: 
 export function gameLeadersHtml(game: SlateGame, leaders: GameLeaders | undefined, drawing: boolean): string {
   if (drawing) return '';
   if (!leaders || !(leaders.draws > 0)) {
-    return `<section class="game-leaders" data-block="proj-leaders" aria-label="Most in the game"><h3>Most in the game</h3><p class="section-sub">Share of the same 10,000 joint simulations. Ties are dead heats, not wins. Ranked by lead chance, not by projected averages.</p><p class="prop-note">Leader chances appear after this game's draws finish.</p></section>`;
+    return `<section class="game-leaders" data-block="proj-leaders" aria-label="Most in the game"><h3>Most in the game</h3><p class="prop-note">Leader chances appear after this game's draws finish.</p></section>`;
   }
   const columns = LEADER_STATS.map(stat => leaderColumnHtml(game, leaders[stat], leaders.draws, stat)).join('');
-  return `<section class="game-leaders" data-block="proj-leaders" aria-label="Most in the game"><h3>Most in the game</h3><p class="section-sub">Share of ${leaders.draws.toLocaleString('en-US')} joint simulations of every player on both teams. Ties are dead heats, not wins. Ranked by lead chance, not by projected averages.</p><div class="leader-grid">${columns}</div><p class="prop-note">PASS on every most-in-game market: this card has no posted leader prices. A higher projected average is not a bet.</p></section>`;
+  return `<section class="game-leaders" data-block="proj-leaders" aria-label="Most in the game"><h3>Most in the game</h3><div class="leader-grid">${columns}</div><p class="prop-note">PASS on every most-in-game market: this card has no posted leader prices. A higher projected average is not a bet.</p></section>`;
 }
 
 /** Games that have not started and have at least one posted line: the only games a lean can be logged for. */
@@ -1962,14 +1939,9 @@ function modeSwitchHtml(mode: ProjectionMode): string {
 }
 
 function introHtml(mode: ProjectionMode): string {
-  const note =
-    mode === 'defense'
-      ? 'How tonight\'s defenses hold each position. Pick a stat, then tap a number for the players in that matchup.'
-      : 'Every player, 10,000 simulated games. Pick a stat, then tap a player for the full breakdown.';
   return `<header class="projection-intro">
         <div class="projection-titles">
           <h2>Projections</h2>
-          <p class="projection-note">${note}</p>
         </div>
       </header>
       ${modeSwitchHtml(mode)}`;
@@ -2004,7 +1976,7 @@ export function renderProjections(view: ProjectionView): string {
   const board =
     scope === 'all' || (game && rate)
       ? `${boardMeter}${leaders}<section class="team-box projection-board" data-block="proj-board"><div class="board-head"><h2>${escapeHtml(title)}</h2></div><div data-projection-board>${boardInnerHtml({ ...view, scope })}</div>${injuries}</section>`
-      : '<p class="state">Pick a game above, or search a player. Historical trends load right away, and 10,000 simulations warm in the background.</p>';
+      : '<p class="state">Pick a game above, or search a player.</p>';
   const aside = matchupAsideHtml(view, game, rate);
   const present = `${detail}${board}${aside}`;
   const toggles = (

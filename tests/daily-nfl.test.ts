@@ -120,12 +120,10 @@ test('the NFL panel shows its team bets with kickoff times, its own record, and 
   const { document } = parseHTML(renderDailyPanel(nflDailyPanelState(file, games, morning)));
   assert.equal(document.querySelector('section.daily-picks')?.getAttribute('data-category'), 'nfl_spread');
   assert.equal(document.querySelector('h2')?.textContent, 'NFL team bets of the day');
-  assert.match(document.querySelector('.daily-intro')?.textContent ?? '', /strongest point spread left on the day’s NFL games.*NFL player props are not posted\.$/);
   const card = document.querySelector('article.daily-offer')!;
   assert.equal(card.querySelector('header .sr-only')?.textContent, 'NFL spread');
   assert.equal(card.querySelector('.daily-grade')?.textContent, 'Thin edge');
   assert.match(card.querySelector('.daily-match')?.textContent ?? '', /^DEN at PIT · Kicks off .*2:00 PM CST$/);
-  assert.match(document.querySelector('.daily-note')?.textContent ?? '', /A thin edge or top spread is posted only because nothing cleared the edge bar/);
   assert.equal(document.querySelector('.daily-record-sub')?.textContent, '1 posted · 1 pending · since Nov 27');
   // Later in the day, once the game has kicked off.
   const after = parseHTML(renderDailyPanel(nflDailyPanelState(file, games, new Date('2026-11-27T21:00:00Z')))).document;

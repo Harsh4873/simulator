@@ -77,7 +77,6 @@ export function renderLineupEditor(game: SlateGame, rate: RateGame, rawOverrides
       <button type="button" data-back>Back to slate</button>
       <div class="toolbar-title"><h2 id="lineup-title" tabindex="-1">Lineups</h2><p class="toolbar-sub">${escapeHtml(game.away.abbreviation || game.away.name)} @ ${escapeHtml(game.home.abbreviation || game.home.name)} · ${escapeHtml(placeLine(game))} · ${escapeHtml(formatTip(game.start_time))}</p></div>
     </div>
-    <p class="lede">Auto follows tonight's injury report and each player's recent games. Set a player to In to play him every simulation, or Out to sit him. Your calls stay in this browser and never change the published card.</p>
     <div class="lineup-grid">
       ${teamColumn(game.away, away, overrides, 'away')}
       ${teamColumn(game.home, home, overrides, 'home')}

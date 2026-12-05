@@ -133,7 +133,7 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
   const chips = /data-teammates[\s\S]*?<\/div>\s*<\/div>/.exec(html)?.[0] ?? '';
   assert.match(chips, new RegExp(mate.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.equal(chips.includes('+2.0'), false);
-  assert.match(html, /Means from the draws this player actually played/);
+  assert.match(html, /<h3>Expected line<\/h3>|line-hero/);
   const simulated = [...simulation.away.players, ...simulation.home.players].find((item) => item.athlete_id === player.athlete_id);
   const share = `${((simulated?.expectation?.playRate ?? Number.NaN) * 100).toFixed(1)}%`;
   assert.match(html, new RegExp(`play-meter-value">${share.replace('.', '\\.')}`));
@@ -226,7 +226,7 @@ test('search lists every matching player, and an invalid opposite hides the boar
   assert.match(idle, /Not simulated yet/);
   assert.match(busy, /data-projection-status>Simulating/);
   const cached = renderProjections({ ...view(base), drawing: true });
-  assert.match(cached, /Means from the draws this player actually played/);
+  assert.match(cached, /line-hero/);
   assert.equal(cached.includes('data-projection-status>Simulating'), false);
 });
 
@@ -788,7 +788,7 @@ test('DOM interactions on #projections drive search, markets, history splits, on
     assert.equal(document.querySelectorAll('[data-projection-board] .pick-card').length, 1);
     assert.ok(starCard()!.querySelector('.avatar img'), 'each card carries the headshot');
     assert.equal(starCard()!.querySelector('.line-posted')?.textContent, String(starLine));
-    assert.match(document.querySelector('[data-projection-board]')?.textContent ?? '', /still loading (its|their) 10,000 simulations/);
+    assert.match(document.querySelector('[data-projection-board]')?.textContent ?? '', /still loading/);
     // Picking a game shows that game's whole roster, and All games brings the every-game board back.
     document.querySelector<HTMLButtonElement>(`button[data-projection-game="${domSlate.games[1]!.event_id}"]`)?.click();
     await flush();
@@ -985,7 +985,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   const bare = projectionBoardHtml(game, sim, form, game.event_id, top.athlete_id);
   assert.match(bare, /<span class="pick-label">Your line<\/span><span class="pick-value">29\.5<\/span>/);
   assert.equal((bare.match(/class="line-posted"/g) ?? []).length, 0);
-  assert.match(bare, /No posted line is in for this stat/);
+  assert.equal(bare.includes('No posted line is in'), false);
   // Without a posted line a role player has a projection and no line, over, under or edge.
   const roleRow = bare.split('<li class="pick-card').find((row) => row.includes(`data-projection-player="${roleA.athlete_id}"`))!;
   assert.match(roleRow, /<span class="pick-stat pick-proj"><span class="pick-label">Projection<\/span><span class="pick-value">\d+\.\d<\/span>/);
@@ -1002,7 +1002,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   const overHtml = projectionBoardHtml(game, sim, open, game.event_id, null, undefined, 'over', lines);
   assert.match(overHtml, /data-board-sort="over" aria-pressed="true"/);
   assert.equal((overHtml.match(/class="line-posted"/g) ?? []).length, 2);
-  assert.match(overHtml, /Lines are the posted DraftKings over\/under for this stat/);
+  assert.match(overHtml, /DraftKings lines\./);
   assert.match(overHtml, /<small class="line-price">-125<\/small>/);
   assert.match(overHtml, /Over \+\d+\.\d pp|Over -\d+\.\d pp|Under \+\d+\.\d pp|Under -\d+\.\d pp/);
   const firstOf = (html: string) => html.match(/<span class="pick-name">([^<]+)<\/span>/)?.[1];
@@ -1047,7 +1047,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
     assert.doesNotMatch(underCol, /Leans this strong/);
   }
   assert.match(leanPanelInner({ leans: [], waiting: 2, record, book: 'DraftKings', open: true, posted: true }), /2 games are still simulating/);
-  assert.match(leanPanelInner({ leans: [], waiting: 0, record, book: null, open: false, posted: false }), /No posted line is in for this slate yet/);
+  assert.match(leanPanelInner({ leans: [], waiting: 0, record, book: null, open: false, posted: false }), /No posted lines yet/);
   assert.match(leanPanelInner({ leans: [], waiting: 0, record: null, book: 'DraftKings', open: false, posted: true }), /Every game with a posted line has started/);
   const note = measuredNoteHtml(sim.playerDraws.get(roleB.athlete_id)!, { market: 'pts', side: 'under', line: String(highLine), style: 'american', odds: '-120', opposite: '' }, record);
   assert.equal(note, '');
@@ -1219,8 +1219,7 @@ test('the every-game board lists the rotation as cards, fills each game in as it
   const waiting = slateBoardHtml(base);
   // No posted line anywhere: every rotation player is a card, waiting on his game's draws.
   assert.equal((waiting.match(/class="pick-card/g) ?? []).length, rotation.length);
-  assert.match(waiting, /No posted line is in for points yet/);
-  assert.match(waiting, new RegExp(`${open.games.length} games are still loading`));
+  assert.match(waiting, new RegExp(`${open.games.length} games still loading`));
   assert.equal(waiting.includes('pick-spark'), false);
   // A long board shows its first cards and offers the rest.
   const capped = slateBoardHtml({ ...base, boardLimit: 5 });
@@ -1230,7 +1229,7 @@ test('the every-game board lists the rotation as cards, fills each game in as it
   const drawn = simulate(game, seed, draws);
   const filled = slateBoardHtml({ ...base, simulations: new Map([[game.event_id, drawn]]) });
   assert.match(filled, /pick-spark/);
-  assert.match(filled, new RegExp(`${open.games.length - 1} games are still loading`));
+  assert.match(filled, new RegExp(`${open.games.length - 1} games still loading`));
   const first = /data-projection-player="([^"]+)" data-projection-event="([^"]+)"/.exec(filled);
   assert.equal(first?.[2], game.event_id);
   const top = game.players

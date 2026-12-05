@@ -98,7 +98,6 @@ const DATA_BASE = '/simulator/data/';
 const THEME_KEY = 'simulator.theme';
 const LAYOUT_KEY = 'simulator.layout';
 const SPORT_KEY = 'simulator.sport';
-const FEED_FOOT = 'Schedule from a public feed. No line or price is shown. A projection is shown only when it is fit from results.';
 const SECTION_KEY = 'simulator.sections';
 const MEMORY_CACHE_LIMIT = 24;
 
@@ -110,8 +109,6 @@ const playerFrame = document.querySelector<HTMLElement>('[data-region="player"]'
 const panelBody = document.querySelector<HTMLElement>('[data-panel-body]');
 const projectionsRoot = document.querySelector<HTMLElement>('#projections');
 const projectionsFrame = document.querySelector<HTMLElement>('[data-region="projections"]');
-const foot = document.querySelector<HTMLElement>('.foot p');
-const nbaFoot = foot?.textContent ?? '';
 
 let slate: Slate | null = null;
 let card: RateCard | null = null;
@@ -1964,7 +1961,6 @@ function restoreNbaChrome(): void {
   if (sub) sub.textContent = 'Today and yesterday, Chicago time';
   const tabs = document.querySelector<HTMLElement>('.desk-tabs');
   if (tabs) tabs.hidden = false;
-  if (foot) foot.textContent = nbaFoot;
   paintFreshness();
 }
 
@@ -1998,7 +1994,6 @@ function openFeed(label: string, withTabs = false): number | null {
   stopNflDraws();
   const pill = document.querySelector<HTMLElement>('[data-fresh]');
   if (pill) pill.hidden = true;
-  if (foot) foot.textContent = FEED_FOOT;
   if (desk) desk.dataset.mode = 'sport';
   parkNbaViews();
   if (!slateRoot) return null;

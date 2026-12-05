@@ -350,7 +350,7 @@ function scoreboard(game: SlateGame, score: Simulation, forecast?: MarginForecas
 
 function distributionPanel(score:Simulation):string{
   if(!score.distributions)return '';
-  return `<section class="dist-panel" data-block="box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Includes overtime. Margin = home points minus away points; a positive margin favors home.</p>${(['total','margin'] as const).map(kind=>{
+  return `<section class="dist-panel" data-block="box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${(['total','margin'] as const).map(kind=>{
     const d=score.distributions![kind];return `<p>${kind==='total'?'Total':'Home margin'}: mean ${d.mean.toFixed(1)}; median ${d.median.toFixed(1)}; 10–90% ${d.p10.toFixed(1)} to ${d.p90.toFixed(1)}; 5–95% ${d.p05.toFixed(1)} to ${d.p95.toFixed(1)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   }).join('')}</section>`;
 }
@@ -443,7 +443,6 @@ export function renderBoxScore(
   const shown = score;
   const expected = shown.away.players.some((player) => player.expectation);
   const eventId = textOf(rate?.event_id) || textOf(game.event_id);
-  const note = 'Averages from 10,000 simulated games. The range under minutes and points is the 10th to 90th percentile in games he plays.';
   const charts = chartsPanel(game, score);
   const lines = distributionPanel(score);
   const toggles = [
@@ -451,7 +450,6 @@ export function renderBoxScore(
     ...(charts ? [{ id: 'box-charts', label: 'Charts' }] : []),
     ...(lines ? [{ id: 'box-lines', label: 'Line check' }] : []),
     { id: 'box-players', label: 'Box scores' },
-    { id: 'box-notes', label: 'Notes' },
   ];
   const awayName = teamTitle(game.away) || 'Away';
   const homeName = teamTitle(game.home) || 'Home';
@@ -477,9 +475,6 @@ export function renderBoxScore(
       <div data-block="box-players">
       ${boxTable('away', game.away, shown.away, sort.away, expected)}
       ${boxTable('home', game.home, shown.home, sort.home, expected)}
-      </div>
-      <div data-block="box-notes">
-      <p class="note">${note}</p>
       </div>
     </div>`;
 }
@@ -568,11 +563,6 @@ function whyNotes(row: CardRow | null): WhyNote[] {
   const participation=readNumber(row,'play_probability');
   if(participation!==undefined)push(`Chance of playing: ${(participation*100).toFixed(1)}%.`, 'availability', 'Playing');
   if (status === undefined) push('Injury status is not in the data.', 'availability', 'Injury status');
-  push(
-    'The table shows this player\'s average across all 10,000 games. One game can land far from this average.',
-    'read',
-    'Across 10,000 games',
-  );
   return notes;
 }
 
@@ -587,14 +577,11 @@ function rateItem(label: string, value: string): string {
   return `<li class="rate-row">${escapeHtml(`${label}: ${value}`)}</li>`;
 }
 
-function samplingList(row: CardRow | null, score: Simulation): string {
-  const periods = periodCount(score);
-  const teamMinutes = score.overtime ? 240 + 25 * periods : 240;
-  const playerMinutes = score.overtime ? 48 + 5 * periods : 48;
+function samplingList(row: CardRow | null): string {
   const minutes = readNumber(row, 'minutes_mean');
   const minutesLabel = minutes === undefined ? 'not in the data' : minutes.toFixed(1);
   const items = [
-    `<li class="rate-row">${escapeHtml(`Projected minutes: ${minutesLabel}. The lineup adds to ${teamMinutes} team-minutes (5 × ${playerMinutes}).`)}</li>`,
+    `<li class="rate-row">${escapeHtml(`Projected minutes: ${minutesLabel}`)}</li>`,
   ];
   for (const line of RATE_LINES) {
     const value = readNumber(row, line.key);
@@ -638,8 +625,7 @@ function expectedLine(line: SimulatedPlayer): string {
     <p class="stat-group-label">Shooting</p>
     <dl class="line line-compact">${shooting}</dl>
     <p class="stat-group-label">Steals and blocks</p>
-    <dl class="line line-pair">${stocks}</dl>
-    <p class="line-read">Averages from the games he plays. He plays in ${share}% of them. A game he sits out is left out of the prop chances on the Prop Analyzer tab.</p>`;
+    <dl class="line line-pair">${stocks}</dl>`;
 }
 
 function drawnLine(line: SimulatedPlayer): string {
@@ -754,7 +740,7 @@ export function renderPropResults(
   const sample = score.playerDraws?.get(athleteId) ?? null;
   if (!sample) return propPrompt('This player\'s simulations are not in the data.');
   if (form.line.trim() === '' || form.odds.trim() === '') {
-    return propPrompt('Enter a line and a price: American -110, multiplier 1.91, or percent 52.4. The book is not used in the simulation.', 'Add a line and a price');
+    return propPrompt('American -110, multiplier 1.91, or percent 52.4.', 'Add a line and a price');
   }
   const line = Number(form.line);
   if(!Number.isFinite(line)||line<0||!Number.isInteger(line*2))return propPrompt('Enter a nonnegative whole or half-point line.');
@@ -873,9 +859,6 @@ export function renderPlayerPanel(
   const forecastHidden = tab === 'props' ? ' hidden' : '';
   const propsHidden = tab === 'forecast' ? ' hidden' : '';
   const side = line.team_id === game.away.team_id ? 'away' : line.team_id === game.home.team_id ? 'home' : '';
-  const lineLede = line.expectation
-    ? 'Means from the draws this player actually played.'
-    : 'The single game on the board, not an average across the 10,000.';
   return `<div class="panel-sheet"${side ? ` data-side="${side}"` : ''} style="${paletteStyle(game.away, game.home)}">
     <div class="panel-head">
       <div class="panel-top"><button type="button" data-close>Close</button></div>
@@ -894,24 +877,20 @@ export function renderPlayerPanel(
         ])}
         <section class="panel-section" data-block="panel-line">
           <h3>${line.expectation ? 'Expected line' : 'One simulated draw'}</h3>
-          <p class="panel-lede">${lineLede}</p>
           ${line.expectation ? expectedLine(line) : drawnLine(line)}
         </section>
         <section class="panel-section" data-block="panel-why">
           <h3>Playing time</h3>
-          <p class="panel-lede">Games played, minutes, and whether he is expected to play.</p>
           ${whyMarkup(whyNotes(row))}
         </section>
         <section class="panel-section" data-block="panel-rates">
           <h3>Per minute</h3>
-          <p class="panel-lede">Shots and passes per minute, before the lineup is set.</p>
-          ${samplingList(row, shown)}
+          ${samplingList(row)}
         </section>
       </div>
       <div role="tabpanel" id="props-panel" aria-labelledby="props-tab" data-panel-view="props"${propsHidden}>
         <section class="panel-section">
           <h3>Price a prop</h3>
-          <p class="panel-lede">The sportsbook is compared after the 10,000 games. It does not change them.</p>
           ${propFormMarkup(form)}
           <div data-prop-results aria-live="polite">${renderPropResults(score, athleteId, form, row, record, calibration)}</div>
         </section>

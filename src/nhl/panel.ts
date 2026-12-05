@@ -223,11 +223,10 @@ function forecast(box: NhlBoxResult, found: NhlPanelPlayer, share: number): stri
   const meter = found.kind === 'goalie' ? 'Share of games started' : 'Share of games dressed';
   return `<section class="panel-section" data-block="nhl-panel-line">
       <h3>Expected line</h3>
-      <p class="panel-lede">Averages in the games he ${found.kind === 'goalie' ? 'starts' : 'plays'}.</p>
       <dl class="line line-hero">${tiles}</dl>
       <div class="play-meter"><p class="play-meter-label"><span>${meter}</span><span class="play-meter-value">${escapeHtml(percent(share))}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>
     </section>
-    ${charts ? `<section class="panel-section" data-block="nhl-panel-charts"><h3>Distribution</h3><p class="panel-lede">How his ${escapeHtml(MARKETS[markets[0]!].label.toLowerCase())} spread across the games he plays.</p><div class="charts">${charts}</div></section>` : ''}
+    ${charts ? `<section class="panel-section" data-block="nhl-panel-charts"><h3>Distribution</h3><div class="charts">${charts}</div></section>` : ''}
     <section class="panel-section" data-block="nhl-panel-why">
       <h3>Role</h3>
       ${whyList(found)}
@@ -298,7 +297,7 @@ export function renderNhlPropResults(box: NhlBoxResult, found: NhlPanelPlayer, f
 }
 
 function priceCompare(form: NhlPropForm, chances: NhlChances): string {
-  if (form.odds.trim() === '') return '<p class="prop-note">Add a price to compare it with the model chance. The price is not used in the simulation.</p>';
+  if (form.odds.trim() === '') return '<p class="prop-note">Add a price to compare.</p>';
   const price = parseBookPrice(form.odds, 'american');
   const model = form.side === 'over' ? chances.over : chances.under;
   if (!price) return '<p class="prop-note" role="status">That price is not valid. American odds are -100 or lower, or +100 or higher.</p>';
@@ -316,7 +315,7 @@ function priceCompare(form: NhlPropForm, chances: NhlChances): string {
       <div><dt>Break-even</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
       <div><dt>Gap</dt><dd class="${tone}">${edge >= 0 ? '+' : '−'}${Math.abs(edge * 100).toFixed(1)} pp</dd></div>
     </dl>
-    <p class="prop-note">Fair price ${escapeHtml(fair)}. NHL props have no graded record here yet, so this is the simulation alone, not a recommendation.</p>`;
+    <p class="prop-note">Fair price ${escapeHtml(fair)}.</p>`;
 }
 
 export function renderNhlPlayerPanel(game: NhlFeedGame, box: NhlBoxResult, playerId: string, tab: NhlPanelTab, form: NhlPropForm): string {
@@ -347,7 +346,6 @@ export function renderNhlPlayerPanel(game: NhlFeedGame, box: NhlBoxResult, playe
       <div role="tabpanel" id="props-panel" aria-labelledby="props-tab" data-panel-view="props"${tab === 'forecast' ? ' hidden' : ''}>
         <section class="panel-section">
           <h3>Check a line</h3>
-          <p class="panel-lede">Pick a stat, set a line, and see how often he clears it in the 10,000 games.</p>
           ${marketPills(markets, shownForm)}
           ${nhlPropFormMarkup(shownForm)}
           <div data-nhl-prop-results aria-live="polite">${renderNhlPropResults(box, found, shownForm)}</div>

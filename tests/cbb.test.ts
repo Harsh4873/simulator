@@ -339,7 +339,7 @@ test('the published slate validates, rejects market fields, and renders team and
   assert.match(text, /Jay Guard/);
   assert.match(text, /Team ratings/);
   assert.match(text, /Kansas/);
-  assert.match(text, /Checked on 300 major-conference games/);
+  assert.equal(/Checked on|Brier|How these are made/.test(text), false);
   assert.equal(/moneyline|odds|spread/i.test(text), false);
   assert.equal(document.querySelectorAll('[data-cbb-player]').length, 1);
   assert.equal(document.querySelector('.cbb-rank')?.textContent, '7');

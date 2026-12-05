@@ -357,7 +357,7 @@ function pickedRow(slate: NhlFeedSlate, state: NhlPropsState): Row | null {
 
 export function renderNhlProps(slate: NhlFeedSlate, state: NhlPropsState, now: Date): string {
   const games = boardGames(slate, now);
-  const intro = `<header class="projection-intro"><div class="projection-titles"><h2>Projections</h2><p class="projection-note">Every player, 10,000 simulated games. Pick a stat, then tap a player for the histogram and his recent games.</p></div></header>`;
+  const intro = `<header class="projection-intro"><div class="projection-titles"><h2>Projections</h2></div></header>`;
   if (!games.length) return `<div class="projection-page nhl-props">${intro}<p class="state">No NHL game on the board has a simulation yet.</p></div>`;
   if (!games.some((game) => game.sim?.players.some((player) => player.dist))) {
     return `<div class="projection-page nhl-props">${intro}<p class="state">Player histograms arrive with the next data refresh.</p></div>`;
@@ -370,11 +370,11 @@ export function renderNhlProps(slate: NhlFeedSlate, state: NhlPropsState, now: D
   if (picked && !shown.some((row) => row.key === picked.key) && rows.some((row) => row.key === picked.key)) shown.push(picked);
   const scope = state.game ? games.find((game) => game.id === state.game) : null;
   const title = `${market.label} · ${scope ? `${scope.away.abbreviation} @ ${scope.home.abbreviation}` : 'every game'}`;
-  const note = `Lines are the half point nearest an even over and under for each player. No sportsbook line is used.${rows.length > shown.length ? ` Showing the top ${shown.length} of ${rows.length}; search or pick a game for the rest.` : ''}`;
+  const note = rows.length > shown.length ? `Top ${shown.length} of ${rows.length}.` : '';
   const cards = shown.map((row) => cardHtml(row, state.stat, row.key === state.player)).join('');
   const board = `<section class="team-box projection-board"><div class="board-head"><h2>${escapeHtml(title)}</h2></div>
       <div class="board-tools">${sortBar(state.sort)}</div>
-      <p class="board-grade-note">${escapeHtml(note)}</p>
+      ${note ? `<p class="board-grade-note">${escapeHtml(note)}</p>` : ''}
       ${rows.length ? `<ul class="pick-grid">${cards}</ul>` : '<p class="prop-note">No player matches.</p>'}
     </section>`;
   return `<div class="projection-page nhl-props">
