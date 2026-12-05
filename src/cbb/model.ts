@@ -221,9 +221,18 @@ export function expectedPoints(ratings: TeamRatings, team: string, opp: string, 
 // Player usage
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Share of games a player took the floor, by how many of his team's latest games in a row he had missed. */
-export type PlayRates = readonly [number, number, number, number];
-export const DEFAULT_PLAY_RATES: PlayRates = [0.95, 0.55, 0.35, 0.12];
+/**
+ * Share of games a player took the floor, by his role and by how many of his team's latest games in a row he had
+ * missed: rotation players (15 or more minutes a game so far) first, then the bench, each for 0, 1, 2 and 3 or more
+ * missed games.
+ */
+export type PlayRates = readonly number[];
+export const DEFAULT_PLAY_RATES: PlayRates = [0.97, 0.6, 0.4, 0.15, 0.8, 0.45, 0.3, 0.1];
+const ROTATION_MINUTES = 15;
+
+export function playRate(rates: PlayRates, meanMinutes: number, missed: number): number {
+  return rates[(meanMinutes >= ROTATION_MINUTES ? 0 : 4) + Math.min(3, missed)] ?? 0;
+}
 
 const GAME_HALF_LIFE = 8;
 const RATE_PRIOR_MINUTES = 30;
@@ -321,23 +330,28 @@ function teamGames(games: readonly CbbBoxGame[], teamId: string, asOf: number): 
 
 /** How often players played, by how many of the team's latest games in a row they had missed, from games before `asOf`. */
 export function fitPlayRates(games: readonly CbbBoxGame[], teams: ReadonlySet<string>, asOf: number): PlayRates {
-  const played = [0, 0, 0, 0];
-  const seen = [0, 0, 0, 0];
+  const played = DEFAULT_PLAY_RATES.map(() => 0);
+  const seen = DEFAULT_PLAY_RATES.map(() => 0);
   for (const teamId of teams) {
     const history = teamGames(games, teamId, asOf).reverse();
-    const streak = new Map<string, number>();
+    const state = new Map<string, { missed: number; minutes: number; games: number }>();
     for (const { side } of history) {
-      const present = new Set(side.players.map((line) => line.id));
-      for (const [id, missed] of streak) {
-        const bucket = Math.min(3, missed);
+      const minutes = new Map(side.players.map((line) => [line.id, line.min]));
+      for (const [id, row] of state) {
+        const bucket = (row.minutes / row.games >= ROTATION_MINUTES ? 0 : 4) + Math.min(3, row.missed);
         seen[bucket] += 1;
-        if (present.has(id)) played[bucket] += 1;
+        if (minutes.has(id)) played[bucket] += 1;
       }
-      for (const id of streak.keys()) streak.set(id, present.has(id) ? 0 : streak.get(id)! + 1);
-      for (const id of present) if (!streak.has(id)) streak.set(id, 0);
+      for (const [id, row] of state) row.missed = minutes.has(id) ? 0 : row.missed + 1;
+      for (const [id, min] of minutes) {
+        const row = state.get(id) ?? { missed: 0, minutes: 0, games: 0 };
+        row.minutes += min;
+        row.games += 1;
+        state.set(id, row);
+      }
     }
   }
-  return DEFAULT_PLAY_RATES.map((prior, bucket) => (played[bucket]! + prior * 20) / (seen[bucket]! + 20)) as unknown as PlayRates;
+  return DEFAULT_PLAY_RATES.map((prior, bucket) => (played[bucket]! + prior * 20) / (seen[bucket]! + 20));
 }
 
 /** ESPN injury words that keep a player out, and ones that make him doubtful. */
@@ -404,7 +418,7 @@ export function teamPlan(
   for (const [id, row] of seen) {
     const listed = onRoster?.get(id);
     if (onRoster && !listed) continue;
-    let play = playRates[Math.min(3, row.last)]!;
+    let play = playRate(playRates, row.minutes / Math.max(1e-9, row.w), row.last);
     const injury = listed?.injury ?? null;
     if (injury && OUT.test(injury)) play = 0;
     else if (injury && DOUBT.test(injury)) play = Math.min(play, 0.5);
@@ -480,7 +494,7 @@ export interface GameInput {
 /** Game-to-game noise in a player's share of each stat beyond the count itself; a larger shape is steadier. */
 const PLAYER_SHAPE: Readonly<Record<RateStat, number>> = { pts: 6, reb: 20, ast: 20, tpm: 20, stl: 20, blk: 20, tov: 20 };
 /** In a lopsided game the regulars sit late: a 30-point margin takes up to this share of a starter's minutes to the bench. */
-const BLOWOUT_SHARE = 0.22;
+const BLOWOUT_SHARE = 0.25;
 const TEAM_SHAPE = 40;
 
 function quantile(sorted: ArrayLike<number>, q: number): number {
@@ -533,8 +547,7 @@ function playSide(draw: SideDraw, margin: number, overtime: number, rng: Rng, ou
   let total = 0;
   players.forEach((player, k) => {
     if (rng() >= player.play) return;
-    const regular = clamp((player.min - 15) / 15, 0, 1);
-    minutes[k] = clamp((player.min + player.min_sd * normal(rng)) * (1 - blowout * regular), 1, 40);
+    minutes[k] = clamp(player.min + player.min_sd * normal(rng), 1, 40);
     total += minutes[k]!;
   });
   if (total <= 0) {
@@ -545,6 +558,24 @@ function playSide(draw: SideDraw, margin: number, overtime: number, rng: Rng, ou
   const scale = floor / total;
   const cap = 40 + 5 * overtime;
   for (let k = 0; k < players.length; k += 1) minutes[k] = Math.min(cap, minutes[k]! * scale);
+  // Minutes the regulars lose to a lopsided score go to the bench.
+  if (blowout > 0) {
+    let freed = 0;
+    let bench = 0;
+    for (let k = 0; k < players.length; k += 1) {
+      if (minutes[k]! <= 0) continue;
+      const regular = clamp((players[k]!.min - 15) / 15, 0, 1);
+      const cut = minutes[k]! * blowout * regular;
+      minutes[k] -= cut;
+      freed += cut;
+      bench += (1 - regular) * (minutes[k]! + 2);
+    }
+    for (let k = 0; k < players.length && bench > 0; k += 1) {
+      if (minutes[k]! <= 0) continue;
+      const regular = clamp((players[k]!.min - 15) / 15, 0, 1);
+      minutes[k] = Math.min(cap, minutes[k]! + (freed * (1 - regular) * (minutes[k]! + 2)) / bench);
+    }
+  }
   const share = (stat: RateStat) => {
     const weights = new Float64Array(players.length);
     let sum = 0;
@@ -895,7 +926,7 @@ export function walkForward(
     coverage,
     mae,
     player_rows: playerRows.pts.length,
-    play_rates: playRates.map((rate) => Number(rate.toFixed(3))) as unknown as PlayRates,
+    play_rates: playRates.map((rate) => Number(rate.toFixed(3))),
     calibration: { ...base, temperature, bias, spread },
   };
 }

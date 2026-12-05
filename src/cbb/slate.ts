@@ -354,7 +354,7 @@ function playerRow(player: CbbPlayerCard): string {
     const did = player.actual && typeof player.actual[stat] === 'number' ? `<span class="cbb-actual" data-actual>${whole(player.actual[stat]!)}</span>` : '';
     return `<td aria-label="${escapeHtml(`${STAT_NAME[stat]} ${whole(band.p50)}, 8 in 10 between ${rangeText(band)}`)}"><span class="cbb-mid">${whole(band.p50)}</span><span class="cbb-range">${rangeText(band)}</span>${did}</td>`;
   }).join('');
-  const sits = player.play < 0.9 ? `<span class="cbb-play">plays in ${Math.round(player.play * 100)}%</span>` : '';
+  const sits = player.play < 0.8 ? `<span class="cbb-play">plays in ${Math.round(player.play * 100)}%</span>` : '';
   const sat = player.actual === null ? '<span class="cbb-play">did not play</span>' : '';
   return `<tr data-cbb-player="${escapeHtml(player.id)}"><th scope="row"><span class="cbb-name">${escapeHtml(player.name)}</span><span class="cbb-pos">${escapeHtml(player.position)}</span>${sits}${sat}</th>${cells}</tr>`;
 }

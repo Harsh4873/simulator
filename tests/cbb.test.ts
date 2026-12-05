@@ -226,7 +226,9 @@ test('a team plan reads minutes and rates from box scores, and a roster removes 
   assert.equal(trimmed.players.some((player) => player.id === top.id), false, 'off the roster');
   assert.equal(trimmed.players.some((player) => player.id === plan.players[1]!.id), false, 'listed out');
   const rates = fitPlayRates(games, new Set([ids[0]!]), asOf);
-  assert.ok(rates[0] > 0.8);
+  assert.equal(rates.length, 8);
+  assert.ok(rates[0]! > 0.85, `rotation ${rates[0]}`);
+  assert.ok(rates[0]! >= rates[4]!, 'regulars play more often than the bench');
 });
 
 test('a simulated game is reproducible, scores add up, and players play their minutes', () => {
