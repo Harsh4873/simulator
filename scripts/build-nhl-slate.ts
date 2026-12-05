@@ -16,6 +16,8 @@ import {
   planGame,
   playedDayBefore,
   playedRoster,
+  publishCalibration,
+  publishPlan,
   simulateGame,
   starterOf,
   walkForward,
@@ -334,7 +336,8 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
     console.error(`NHL walk-forward check failed: ${message(error)}`);
   }
   const useSim = simulationEarned(walk);
-  const assistsPerGoal = leagueAssistsPerGoal(boxGames);
+  // Rounded as published, so the page's own draws match the card's.
+  const assistsPerGoal = Math.round(leagueAssistsPerGoal(boxGames) * 10_000) / 10_000;
   const byId = new Map(boxGames.map((game) => [game.id, game]));
   const rosters = new Map<string, Promise<NhlRosterPlayer[] | null>>();
   const payloads = [todayPayload, yesterdayPayload, ...laterPayloads];
@@ -373,7 +376,9 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
           away: { backToBack: playedDayBefore(boxGames, game.away.abbreviation, asOf) },
         };
       }
-      const plans = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away }, walk.settings, options);
+      const built = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away }, walk.settings, options);
+      // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
+      const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
       const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), walk.calibration, assistsPerGoal);
       if (!played && game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) === today) priced.push(lineGame(game, result.raw.margins, todayPayload, now));
       const homeWin = result.projection.home_win;
@@ -386,7 +391,8 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       const note = played
         ? 'Simulated from box scores before puck drop, with the lineup and goalie that played. Not a spread or a total.'
         : 'Simulated from box scores before puck drop, with this game\'s injury report. The starting goalie is a chance, not a confirmation. Not a spread or a total.';
-      return { ...base, projection, projection_note: note, sim: publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)) };
+      const plan = { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration), assists_per_goal: assistsPerGoal };
+      return { ...base, projection, projection_note: note, sim: { ...publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)), plan } };
     } catch (error) {
       console.error(`NHL simulation ${game.id} failed: ${message(error)}`);
       return { ...base, projection: null, projection_note: 'Projection failed for this game. It is tried again at the next refresh.', sim: null };
