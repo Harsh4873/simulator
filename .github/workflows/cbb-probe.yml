@@ -42,6 +42,11 @@ jobs:
           console.log('prior teams', Object.keys(p.off).length, 'top', Object.keys(p.off).map((id) => [c.teams[id]?.abbr ?? id, +(p.off[id] - p.def[id]).toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 15).join(' '));
           JS
           node diag.mjs
+      - name: Dump the published file
+        run: |
+          echo "=====cbb.json"
+          gzip -c public/data/cbb.json | base64 -w0
+          echo
       - name: Second run reads only what is new
         run: node --experimental-strip-types scripts/build-cbb-slate.ts
       - name: Verify
