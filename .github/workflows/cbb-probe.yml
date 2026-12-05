@@ -1,7 +1,7 @@
 name: CBB probe
 on:
   push:
-    branches: [claude/project-thread-niiwsa]
+    branches: [cbb-projections]
     paths: [.github/workflows/cbb-probe.yml]
 permissions:
   contents: read
