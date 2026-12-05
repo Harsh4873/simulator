@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
-import { parseFeedSlate, type FeedBand, type FeedGame, type FeedGameSim, type FeedPlayerSim, type FeedSlate, type FeedStat, type FeedValidation } from '../src/feed.ts';
+import { FEED_STATS, packRecent, parseFeedSlate, type FeedBand, type FeedRecentGame, type FeedGame, type FeedGameSim, type FeedPlayerSim, type FeedSlate, type FeedStat, type FeedValidation } from '../src/feed.ts';
 import { packGame, parseNflCache, parseNflSummary, serializeNflCache, unpackGame, type NflBoxGame, type NflCache } from '../src/nfl/boxscore.ts';
 import { ELO_MODEL_NAME, fitElo, projectHomeWin, type EloGame } from '../src/nfl/elo.ts';
 import {
@@ -32,6 +32,8 @@ const NEW_SUMMARIES_PER_RUN = 300;
 /** The simulation replaces the Elo only with this many walk-forward games behind it. */
 const MIN_CHECKED_GAMES = 30;
 const SHOWN_PER_TEAM = 8;
+/** Past games the Projections history chart shows per player. */
+export const RECENT_GAMES = 10;
 
 async function getJson(url: string): Promise<unknown> {
   const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -47,8 +49,13 @@ function percent(chance: number): string {
   return `${(chance * 100).toFixed(1)}%`;
 }
 
+/** The file as written: each player's recent games packed into rows. */
+export function serializeNflSlate(slate: FeedSlate): string {
+  return `${JSON.stringify(slate, (key, value: unknown) => (key === 'recent' && Array.isArray(value) ? (value as FeedRecentGame[]).map(packRecent) : value))}\n`;
+}
+
 function publish(slate: FeedSlate): void {
-  const raw = `${JSON.stringify(slate)}\n`;
+  const raw = serializeNflSlate(slate);
   if (!parseFeedSlate(raw, 'nfl')) throw new Error('NFL slate failed validation');
   mkdirSync(dirname(OUT), { recursive: true });
   const tmp = `${OUT}.tmp`;
@@ -171,8 +178,30 @@ export function pickShown<T extends { position: string; stats: Partial<Record<Fe
   return [...(qb ? [qb] : []), ...backs, ...catchers].slice(0, SHOWN_PER_TEAM + 1);
 }
 
+/**
+ * Each player's latest games before kickoff, oldest first, from the cached box scores: the date in Chicago, the
+ * opponent, and his line. A game he has no row in is one he did not play.
+ */
+export function recentGames(boxGames: readonly NflBoxGame[], ids: ReadonlySet<string>, before: number, limit = RECENT_GAMES): Map<string, FeedRecentGame[]> {
+  const out = new Map<string, FeedRecentGame[]>();
+  const ordered = boxGames.filter((game) => Date.parse(game.start_time) < before).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  for (const game of ordered) {
+    for (const [team, opp, home] of [[game.home, game.away, true], [game.away, game.home, false]] as const) {
+      for (const line of team.players) {
+        if (!ids.has(line.id)) continue;
+        const list = out.get(line.id) ?? [];
+        const stats = Object.fromEntries(FEED_STATS.map((stat) => [stat, line[stat]])) as Record<FeedStat, number>;
+        list.push({ date: chicagoDate(new Date(game.start_time)), opp: opp.abbr, home, stats, td: line.rush_td + line.rec_td });
+        out.set(line.id, list);
+      }
+    }
+  }
+  for (const [id, list] of out) if (list.length > limit) out.set(id, list.slice(-limit));
+  return out;
+}
+
 /** Rows the page shows for each side, with what each player recorded once the game is final. */
-function shownPlayers(projection: GameProjection, actual: NflBoxGame | null): FeedPlayerSim[] {
+function shownPlayers(projection: GameProjection, actual: NflBoxGame | null, recent: ReadonlyMap<string, FeedRecentGame[]> = new Map()): FeedPlayerSim[] {
   const lines = new Map(actual ? [...actual.home.players, ...actual.away.players].map((line) => [line.id, line]) : []);
   const out: FeedPlayerSim[] = [];
   for (const side of ['away', 'home'] as const) {
@@ -194,13 +223,14 @@ function shownPlayers(projection: GameProjection, actual: NflBoxGame | null): Fe
         stats,
         td: round3(player.td),
         ...(actual ? { actual: actualStats } : {}),
+        recent: recent.get(player.id) ?? [],
       });
     }
   }
   return out;
 }
 
-function publishedSim(projection: GameProjection, actual: NflBoxGame | null): FeedGameSim {
+function publishedSim(projection: GameProjection, actual: NflBoxGame | null, recent?: ReadonlyMap<string, FeedRecentGame[]>): FeedGameSim {
   return {
     draws: projection.draws,
     away_points: publishedBand(projection.away_points),
@@ -208,7 +238,7 @@ function publishedSim(projection: GameProjection, actual: NflBoxGame | null): Fe
     margin: publishedBand(projection.margin),
     combined: publishedBand(projection.combined),
     home_win: round3(projection.home_win),
-    players: shownPlayers(projection, actual),
+    players: shownPlayers(projection, actual, recent),
   };
 }
 
@@ -362,8 +392,9 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
       const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nflSeed(game.id), walk.calibration);
       const projection = result.projection;
       const homeWin = projection.home_win;
+      const recent = recentGames(boxGames, new Set(projection.players.map((player) => player.id)), asOf);
       const sim: FeedGameSim = {
-        ...publishedSim(projection, game.status === 'final' ? byId.get(game.id) ?? null : null),
+        ...publishedSim(projection, game.status === 'final' ? byId.get(game.id) ?? null : null, recent),
         plan: { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration) },
       };
       return toCard(

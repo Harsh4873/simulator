@@ -43,6 +43,19 @@ const BY_POSITION: Record<NflPosition, NflMarket[]> = {
   TE: ['rec_yds', 'rec', 'tgt', 'td'],
 };
 
+export function nflMarketLabel(market: NflMarket): string {
+  return MARKETS[market].label;
+}
+
+export function nflMarketShort(market: NflMarket): string {
+  return MARKETS[market].short;
+}
+
+/** Yards are shown whole; counts with one decimal. */
+export function nflShown(market: NflMarket, value: number): string {
+  return shown(market, value);
+}
+
 export function isNflMarket(value: string): value is NflMarket {
   return Object.prototype.hasOwnProperty.call(MARKETS, value);
 }
@@ -170,7 +183,8 @@ function validLine(raw: string): number | null {
   return line;
 }
 
-function distributionSvg(values: readonly number[], market: NflMarket, line: number | null, label: string): string {
+/** The simulated values as bars: one per count for small stats, line-anchored bins for yards. */
+export function nflDistributionSvg(values: readonly number[], market: NflMarket, line: number | null, label: string): string {
   if (!values.length) return '';
   const bin = MARKETS[market].bin;
   if (bin === null) return propBarsSvg(values, line, label);
@@ -267,7 +281,7 @@ function forecast(box: NflBoxResult, player: PlanPlayer, share: number): string 
     .map((market) => {
       const list = values.get(market)!;
       if (!list.length) return '';
-      return `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(MARKETS[market].label)}</span><span class="legend-pair">${MARKETS[market].bin === null ? 'one bar per count' : 'shaded: middle 80%'}</span></figcaption>${distributionSvg(list, market, null, `${MARKETS[market].label} in the simulated games he plays`)}</figure>`;
+      return `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(MARKETS[market].label)}</span><span class="legend-pair">${MARKETS[market].bin === null ? 'one bar per count' : 'shaded: middle 80%'}</span></figcaption>${nflDistributionSvg(list, market, null, `${MARKETS[market].label} in the simulated games he plays`)}</figure>`;
     })
     .join('');
   const width = Math.max(0, Math.min(100, share * 100)).toFixed(1);
@@ -350,7 +364,7 @@ export function renderNflPropResults(box: NflBoxResult, player: PlanPlayer, form
   const chart =
     form.market === 'td'
       ? ''
-      : `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(label)} in 10,000 simulated games</span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>${distributionSvg(values, form.market, line, `${label} in the simulated games he plays, against ${line}`)}</figure>`;
+      : `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(label)} in 10,000 simulated games</span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>${nflDistributionSvg(values, form.market, line, `${label} in the simulated games he plays, against ${line}`)}</figure>`;
   const sits = 1 - values.length / Math.max(1, box.result.raw.tally.get(player.id)?.active?.length ?? values.length);
   const note = `<p class="prop-note">${form.market === 'td' ? 'Calibrated on earlier weeks.' : `${chances.pushes.toLocaleString('en-US')} pushes.`}${sits > 0.0005 ? ` He sits in ${escapeHtml(percent(sits))} of games; a game he sits voids the line and stays out of the chance.` : ''}</p>`;
   return `<div class="prop-results" data-nfl-prop-chances>${tiles}${chart}${priceCompare(form, chances)}${note}</div>`;

@@ -71,7 +71,23 @@ import { initialNhlPropsState, nhlPropsClick, parseNhlLine, renderNhlProps, type
 import { parseCbbSlate, renderCbbSlate } from './cbb/view.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from './feed.ts';
 import { nflGameLineValues, playNflGame, renderNflBox, type NflBoxResult } from './nfl/box.ts';
-import { defaultNflForm, defaultNflLine, findNflPlayer, isNflMarket, nflMarketValues, renderNflPlayerPanel, renderNflPropResults, type NflPanelTab, type NflPropForm } from './nfl/panel.ts';
+import { defaultNflForm, defaultNflLine, findNflPlayer, isNflMarket, marketsFor, nflMarketValues, renderNflPlayerPanel, renderNflPropResults, type NflPanelTab, type NflPropForm } from './nfl/panel.ts';
+import {
+  initialNflProjectionState,
+  isNflBoardMarket,
+  isNflBoardSort,
+  nflBoardGames,
+  nflBoardInnerHtml,
+  nflDefaultLine,
+  nflDetailResultsHtml,
+  nflGameById,
+  nflHistoryHtml,
+  openedPlayer,
+  renderNflProjections,
+  validNflLine,
+  type NflProjectionView,
+} from './nfl/props-board.ts';
+import type { NflPosition } from './nfl/projection.ts';
 import { escapeHtml, renderSlate } from './slate.ts';
 import { ITERATIONS, type Simulation } from './simulate.ts';
 import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
@@ -156,7 +172,7 @@ let feedToken = 0;
 /** The Games/Projections tab for a feed sport (NFL, NHL); reset to Games on a sport switch. NBA uses the URL hash. */
 let feedTab: 'games' | 'projections' = 'games';
 /** Feed sports whose desk shows the Games/Projections tabs. */
-const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nhl']);
+const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nfl', 'nhl']);
 let nhlSlate: NhlFeedSlate | null = null;
 let nhlProps: NhlPropsState = initialNhlPropsState();
 /** The NFL file on screen, and each game it has played on this page, by file and game. */
@@ -170,6 +186,8 @@ let nflView: { game: FeedGame; box: NflBoxResult } | null = null;
 let nflPanelPlayer: string | null = null;
 let nflPanelTab: NflPanelTab = 'forecast';
 let nflForm: NflPropForm | null = null;
+let nflProj = initialNflProjectionState();
+let nflDrawTimer: ReturnType<typeof setTimeout> | null = null;
 let nbaFailed = false;
 
 function storedLineups(): string | null {
@@ -1236,6 +1254,7 @@ function onDeskClick(event: Event): void {
     return;
   }
   if (nflView && onNflPanelClick(target)) return;
+  if (currentSport() === 'nfl' && feedTab === 'projections' && onNflProjectionClick(target)) return;
   if (target.closest('[data-retry]')) {
     const selected = currentSport();
     if (selected === 'nba') {
@@ -1577,6 +1596,7 @@ function paintPropResults(): void {
 function onPropEdit(event: Event): void {
   if (event.type === 'input' && onNhlPropsInput(event.target)) return;
   if (event.type === 'change' && event.target instanceof HTMLInputElement && event.target.matches('[data-nhlp-line], [data-nhlp-search]')) return;
+  if (currentSport() === 'nfl' && feedTab === 'projections' && onNflProjectionEdit(event.target)) return;
   if (event.target instanceof HTMLInputElement && event.target.matches('[data-game-line]') && nflView && event.target.closest('[data-nfl-event]')) {
     const kind = event.target.dataset.gameLine === 'margin' ? 'margin' : 'total';
     const result = boxRoot?.querySelector(`[data-line-result="${kind}"]`);
@@ -1705,6 +1725,10 @@ function onKey(event: KeyboardEvent): void {
       slateRoot?.querySelector<HTMLElement>(`.nhlp-detail [data-history-bar="${event.target.getAttribute('data-history-bar')}"]`)?.focus();
       return;
     }
+    if (event.target.closest('.nflp-page')) {
+      onNflProjectionClick(event.target);
+      return;
+    }
     const idx = Number(event.target.getAttribute('data-history-bar'));
     if (Number.isInteger(idx) && idx >= 0) {
       projectionSelectedBar = idx;
@@ -1732,7 +1756,7 @@ function bind(): void {
   desk.addEventListener('change', onPropEdit);
   desk.addEventListener('submit', (event) => {
     const target = event.target;
-    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form]')) event.preventDefault();
+    if (target instanceof Element && target.closest('[data-prop-form], [data-nfl-prop-form], [data-nflp-form]')) event.preventDefault();
   });
   desk.addEventListener('error', onImageError, true);
   document.addEventListener('keydown', onKey);
@@ -1921,6 +1945,7 @@ function openFeed(label: string, withTabs = false): number | null {
   const tabs = document.querySelector<HTMLElement>('.desk-tabs');
   if (tabs) tabs.hidden = !withTabs;
   if (withTabs) markDeskTabs();
+  stopNflDraws();
   const pill = document.querySelector<HTMLElement>('[data-fresh]');
   if (pill) pill.hidden = true;
   if (foot) foot.textContent = FEED_FOOT;
@@ -1932,7 +1957,8 @@ function openFeed(label: string, withTabs = false): number | null {
 }
 
 async function showNfl(): Promise<void> {
-  const token = openFeed('NFL');
+  const token = openFeed('NFL', true);
+  markDeskTabs();
   if (token === null) return;
   let text: string | null = null;
   try {
@@ -1948,10 +1974,251 @@ async function showNfl(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
+  if (nflSlate?.generated_at !== parsed.generated_at) nflProj = { ...initialNflProjectionState(), market: nflProj.market, sort: nflProj.sort };
   nflSlate = parsed;
   const now = new Date();
   slateRoot.innerHTML = `<div id="nfl-daily-panel">${nflDailyMarkup(parsed, now)}</div>${renderFeedSlate(parsed, now)}`;
   if (desk) desk.dataset.mode = 'sport';
+  if (feedTab === 'projections') showNflProjections();
+}
+
+/** Games or Projections for NFL, without fetching the card again. */
+function showNflTab(): void {
+  if (currentSport() !== 'nfl') return;
+  if (!nflSlate) {
+    void showNfl();
+    return;
+  }
+  if (feedTab === 'projections') {
+    showNflProjections();
+    return;
+  }
+  stopNflDraws();
+  unmountProjections();
+  const games = gamesFrame();
+  if (games) games.hidden = false;
+  if (stageFrame) stageFrame.hidden = true;
+  markDeskTabs();
+}
+
+function nflBoxKey(id: string): string {
+  return `${nflSlate?.generated_at ?? ''}:${id}`;
+}
+
+function nflProjView(): NflProjectionView | null {
+  if (!nflSlate) return null;
+  return { slate: nflSlate, now: new Date(), state: nflProj, box: (id) => nflBoxes.get(nflBoxKey(id)) ?? null };
+}
+
+function showNflProjections(): void {
+  if (currentSport() !== 'nfl' || !nflSlate) return;
+  if (nflView) {
+    nflPanelPlayer = null;
+    syncNflPanel();
+    nflView = null;
+    boxRoot?.replaceChildren();
+  }
+  const games = gamesFrame();
+  if (games) games.hidden = true;
+  if (stageFrame) stageFrame.hidden = true;
+  if (projectionsFrame) projectionsFrame.hidden = false;
+  paintNflProjections();
+  markDeskTabs();
+  scheduleNflDraws();
+}
+
+/** Repaints the page, keeping the search box or line box focused with its caret where it was. */
+function paintNflProjections(): void {
+  const projView = nflProjView();
+  if (!projectionsRoot || !projView) return;
+  const active = document.activeElement;
+  const keep = active instanceof HTMLInputElement && projectionsRoot.contains(active) ? (active.matches('[data-nflp-search]') ? '[data-nflp-search]' : active.matches('[data-nflp-line]') ? '[data-nflp-line]' : active.matches('[data-nflp-odds]') ? '[data-nflp-odds]' : null) : null;
+  const caret = keep && active instanceof HTMLInputElement ? active.selectionStart : null;
+  projectionsRoot.innerHTML = renderNflProjections(projView);
+  applyHiddenSections(projectionsRoot);
+  if (keep) {
+    const input = projectionsRoot.querySelector<HTMLInputElement>(keep);
+    if (input) {
+      input.focus();
+      if (caret !== null) input.setSelectionRange(caret, caret);
+    }
+  }
+}
+
+function paintNflBoard(): void {
+  const projView = nflProjView();
+  const board = projectionsRoot?.querySelector<HTMLElement>('[data-nflp-board]');
+  if (board && projView) board.innerHTML = nflBoardInnerHtml(projView);
+}
+
+/** The opened player's chances, history and board card after his line, side or price moves. */
+function paintNflLine(): void {
+  const projView = nflProjView();
+  if (!projView || !projectionsRoot) return;
+  const opened = openedPlayer(projView);
+  const box = opened ? projView.box(opened.game.id) : null;
+  const plan = opened ? findNflPlayer(opened.game, opened.player.id)?.player ?? null : null;
+  const results = projectionsRoot.querySelector<HTMLElement>('[data-nflp-results]');
+  if (results && box && plan) results.innerHTML = nflDetailResultsHtml(box, plan, nflProj);
+  const history = projectionsRoot.querySelector<HTMLElement>('[data-nflp-history]');
+  if (history) history.innerHTML = nflHistoryHtml(projView);
+  paintNflBoard();
+}
+
+function stopNflDraws(): void {
+  if (nflDrawTimer) clearTimeout(nflDrawTimer);
+  nflDrawTimer = null;
+}
+
+/** The next game to draw: the opened player's, then the narrowed game, then the board in kickoff order. */
+function nextNflDraw(): FeedGame | null {
+  if (!nflSlate) return null;
+  const order = [nflGameById(nflSlate, nflProj.eventId), nflGameById(nflSlate, nflProj.scope), ...nflBoardGames(nflSlate)];
+  return order.find((game): game is FeedGame => game !== null && Boolean(game.sim?.plan) && !nflBoxes.has(nflBoxKey(game.id))) ?? null;
+}
+
+/** Draws the board's games one at a time, so the page answers clicks between them. */
+function scheduleNflDraws(): void {
+  if (nflDrawTimer || currentSport() !== 'nfl' || feedTab !== 'projections') return;
+  nflDrawTimer = setTimeout(() => {
+    nflDrawTimer = null;
+    if (currentSport() !== 'nfl' || feedTab !== 'projections') return;
+    const game = nextNflDraw();
+    if (!game) return;
+    try {
+      const box = playNflGame(game);
+      if (box) nflBoxes.set(nflBoxKey(game.id), box);
+    } catch {
+      // A game that fails to draw keeps its published projection on the board.
+    }
+    if (!nflBoxes.has(nflBoxKey(game.id))) return;
+    if (nflProj.eventId === game.id) {
+      if (nflProj.line === '' || nflProj.autoLine) nflProj = { ...nflProj, line: nflOpenedLine(), autoLine: true };
+      paintNflProjections();
+    } else {
+      paintNflBoard();
+      const chip = projectionsRoot?.querySelector<HTMLElement>(`[data-nflp-game="${CSS.escape(game.id)}"] .game-row-head`);
+      if (chip && !chip.querySelector('.ready-dot')) chip.insertAdjacentHTML('beforeend', '<span class="ready-dot" title="10,000 simulations drawn" aria-label="Simulated">✓</span>');
+    }
+    scheduleNflDraws();
+  }, 40);
+}
+
+function nflOpenedLine(): string {
+  const projView = nflProjView();
+  const opened = projView ? openedPlayer(projView) : null;
+  return projView && opened ? nflDefaultLine(projView, opened.game, opened.player, nflProj.market) : '';
+}
+
+/** Handles a click on the NFL Projections page. True when the click was the page's. */
+function onNflProjectionClick(target: Element): boolean {
+  if (!target.closest('.nflp-page')) return false;
+  const gameChip = target.closest('button[data-nflp-game]');
+  if (gameChip instanceof HTMLButtonElement) {
+    const id = gameChip.dataset.nflpGame ?? '';
+    nflProj = { ...nflProj, scope: id || null, expanded: false };
+    paintNflProjections();
+    projectionsRoot?.querySelector<HTMLButtonElement>(`button[data-nflp-game="${CSS.escape(id)}"]`)?.focus();
+    stopNflDraws();
+    scheduleNflDraws();
+    return true;
+  }
+  const marketButton = target.closest('button[data-nflp-market]');
+  if (marketButton instanceof HTMLButtonElement) {
+    const market = marketButton.dataset.nflpMarket ?? '';
+    if (!isNflBoardMarket(market)) return true;
+    const inDetail = Boolean(marketButton.closest('.nflp-detail'));
+    nflProj = { ...nflProj, market, bar: null, expanded: false };
+    const projView = nflProjView();
+    const opened = projView ? openedPlayer(projView) : null;
+    if (opened && projView) {
+      const position = opened.player.position as NflPosition;
+      const covers = ['QB', 'RB', 'WR', 'TE'].includes(position) && marketsFor(position).includes(market);
+      nflProj = covers ? { ...nflProj, line: nflDefaultLine(projView, opened.game, opened.player, market), autoLine: true } : { ...nflProj, eventId: null, athleteId: null };
+    }
+    paintNflProjections();
+    projectionsRoot?.querySelector<HTMLButtonElement>(`${inDetail ? '.nflp-detail ' : '.projection-controls '}button[data-nflp-market="${CSS.escape(market)}"]`)?.focus();
+    return true;
+  }
+  const sortButton = target.closest('button[data-nflp-sort]');
+  if (sortButton instanceof HTMLButtonElement) {
+    const sort = sortButton.dataset.nflpSort ?? '';
+    if (isNflBoardSort(sort)) {
+      nflProj = { ...nflProj, sort };
+      paintNflBoard();
+      projectionsRoot?.querySelector<HTMLButtonElement>(`button[data-nflp-sort="${sort}"]`)?.focus();
+    }
+    return true;
+  }
+  if (target.closest('button[data-nflp-more]')) {
+    nflProj = { ...nflProj, expanded: true };
+    paintNflBoard();
+    return true;
+  }
+  const playerButton = target.closest('button[data-nflp-player]');
+  if (playerButton instanceof HTMLButtonElement) {
+    const athleteId = playerButton.dataset.nflpPlayer ?? '';
+    const eventId = playerButton.dataset.nflpEvent ?? '';
+    const game = nflSlate ? nflGameById(nflSlate, eventId) : null;
+    const player = game?.sim?.players.find((item) => item.id === athleteId);
+    const projView = nflProjView();
+    if (!game || !player || !projView) return true;
+    nflProj = { ...nflProj, eventId, athleteId, bar: null, side: 'over', odds: '' };
+    nflProj = { ...nflProj, line: nflDefaultLine(projView, game, player, nflProj.market), autoLine: true };
+    paintNflProjections();
+    projectionsRoot?.querySelector('.nflp-detail')?.scrollIntoView({ block: 'start' });
+    projectionsRoot?.querySelector<HTMLButtonElement>('[data-nflp-close]')?.focus({ preventScroll: true });
+    stopNflDraws();
+    scheduleNflDraws();
+    return true;
+  }
+  if (target.closest('button[data-nflp-close]')) {
+    const id = nflProj.athleteId;
+    nflProj = { ...nflProj, eventId: null, athleteId: null, bar: null };
+    paintNflProjections();
+    if (id) projectionsRoot?.querySelector<HTMLButtonElement>(`button[data-nflp-player="${CSS.escape(id)}"]`)?.focus();
+    return true;
+  }
+  const nudge = target.closest('button[data-nflp-nudge]');
+  if (nudge instanceof HTMLButtonElement) {
+    const step = nudge.dataset.nflpNudge ?? '';
+    let line: string;
+    if (step === 'projection') line = nflOpenedLine();
+    else {
+      const current = validNflLine(nflProj.line) ?? 0;
+      line = String(Math.max(nflProj.market === 'rush_yds' ? -10 : 0, Math.round((current + Number(step)) * 2) / 2));
+    }
+    nflProj = { ...nflProj, line, autoLine: false };
+    const input = projectionsRoot?.querySelector<HTMLInputElement>('[data-nflp-line]');
+    if (input) input.value = line;
+    paintNflLine();
+    return true;
+  }
+  const bar = target.closest('[data-history-bar]');
+  if (bar instanceof Element) {
+    const index = Number(bar.getAttribute('data-history-bar'));
+    nflProj = { ...nflProj, bar: nflProj.bar === index ? null : index };
+    paintNflLine();
+    projectionsRoot?.querySelector<HTMLElement>(`[data-history-bar="${index}"]`)?.focus();
+    return true;
+  }
+  return false;
+}
+
+/** Handles typing on the NFL Projections page. True when the event was the page's. */
+function onNflProjectionEdit(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLInputElement) || !target.closest('.nflp-page')) return false;
+  if (target.matches('[data-nflp-search]')) {
+    nflProj = { ...nflProj, query: target.value, expanded: false };
+    paintNflBoard();
+    return true;
+  }
+  if (!target.closest('[data-nflp-form]')) return true;
+  if (target.matches('[data-nflp-line]')) nflProj = { ...nflProj, line: target.value, autoLine: false };
+  else if (target.matches('[data-nflp-odds]')) nflProj = { ...nflProj, odds: target.value };
+  else if (target.matches('[data-nflp-side]') && target.checked) nflProj = { ...nflProj, side: target.value === 'under' ? 'under' : 'over' };
+  paintNflLine();
+  return true;
 }
 
 function nflGame(id: string): FeedGame | null {
@@ -2226,6 +2493,7 @@ function navigateFeedTab(mode: 'games' | 'projections'): void {
     if (nhlSlate) paintNhl();
     else void showNhl();
   }
+  if (currentSport() === 'nfl') showNflTab();
 }
 
 async function showCbb(): Promise<void> {
@@ -2264,6 +2532,7 @@ function applySport(next: Sport): void {
   });
   if (!changed) return;
   feedTab = 'games';
+  stopNflDraws();
   if (next === 'nba') {
     feedToken += 1;
     nflView = null;
