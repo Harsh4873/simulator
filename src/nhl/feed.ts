@@ -32,6 +32,19 @@ export interface NhlBand {
   p90: number;
 }
 
+/** The share of simulated games (the ones he played) at each whole value, starting at `lo`. */
+export interface NhlDist {
+  lo: number;
+  p: number[];
+}
+
+/** One of a team's recent finished games, for a player's game log. */
+export interface NhlRecentGame {
+  date: string;
+  opp: string;
+  home: boolean;
+}
+
 export interface NhlFeedPlayer {
   id: string;
   name: string;
@@ -48,6 +61,10 @@ export interface NhlFeedPlayer {
   assist: number;
   /** What he recorded, once the game is final. */
   actual?: Partial<Record<NhlFeedStat, number>> | null;
+  /** Histograms of the simulated games he played, per stat. */
+  dist?: Partial<Record<NhlFeedStat, NhlDist>>;
+  /** His value in each of his team's recent games (the sim's `recent` list for his side); null when he did not play. */
+  recent?: Partial<Record<NhlFeedStat, (number | null)[]>>;
 }
 
 export interface NhlFeedSim {
@@ -64,6 +81,8 @@ export interface NhlFeedSim {
   /** After sixty minutes. */
   regulation: { home: number; tie: number; away: number };
   players: NhlFeedPlayer[];
+  /** Each side's recent finished games before this one, oldest first. */
+  recent?: { away: NhlRecentGame[]; home: NhlRecentGame[] };
 }
 
 export interface NhlFeedGame {
@@ -147,6 +166,30 @@ function statMap<T>(value: unknown, read: (item: unknown) => T | null, extra: re
   return out as Partial<Record<NhlFeedStat, T>>;
 }
 
+function distOf(value: unknown): NhlDist | null {
+  const row = record(value);
+  if (!row || !Number.isInteger(row.lo) || (row.lo as number) < 0 || !Array.isArray(row.p) || !row.p.length || row.p.length > 120) return null;
+  if (!row.p.every((item) => chance(item))) return null;
+  return { lo: row.lo as number, p: row.p as number[] };
+}
+
+function recentValues(value: unknown): (number | null)[] | null {
+  if (!Array.isArray(value) || value.length > 20) return null;
+  return value.every((item) => item === null || (finite(item) && item >= 0)) ? (value as (number | null)[]) : null;
+}
+
+function recentGames(value: unknown): NhlRecentGame[] | null {
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const out: NhlRecentGame[] = [];
+  for (const item of value) {
+    const row = record(item);
+    const opp = text(row?.opp);
+    if (!row || typeof row.date !== 'string' || !DAY.test(row.date) || !opp || typeof row.home !== 'boolean') return null;
+    out.push({ date: row.date, opp, home: row.home });
+  }
+  return out;
+}
+
 function playerOf(value: unknown): NhlFeedPlayer | null {
   const row = record(value);
   const id = text(row?.id);
@@ -162,6 +205,16 @@ function playerOf(value: unknown): NhlFeedPlayer | null {
     actual = row.actual === null ? null : statMap(row.actual, (item) => (finite(item) ? item : null));
     if (row.actual !== null && actual === null) return null;
   }
+  let dist: NhlFeedPlayer['dist'];
+  if (row.dist !== undefined) {
+    dist = statMap(row.dist, distOf) ?? undefined;
+    if (!dist) return null;
+  }
+  let recent: NhlFeedPlayer['recent'];
+  if (row.recent !== undefined) {
+    recent = statMap(row.recent, recentValues) ?? undefined;
+    if (!recent) return null;
+  }
   return {
     id,
     name,
@@ -174,6 +227,8 @@ function playerOf(value: unknown): NhlFeedPlayer | null {
     point: row.point,
     assist: row.assist,
     ...(actual !== undefined ? { actual } : {}),
+    ...(dist ? { dist } : {}),
+    ...(recent ? { recent } : {}),
   };
 }
 
@@ -192,6 +247,14 @@ function simOf(value: unknown): NhlFeedSim | null | undefined {
     players.push(player);
   }
   const [awayGoals, homeGoals, awayShots, homeShots, margin, combined] = bands as NhlBand[];
+  let recent: NhlFeedSim['recent'];
+  if (row.recent !== undefined) {
+    const sides = record(row.recent);
+    const away = recentGames(sides?.away);
+    const home = recentGames(sides?.home);
+    if (!away || !home) return undefined;
+    recent = { away, home };
+  }
   return {
     draws: row.draws as number,
     away_goals: awayGoals!,
@@ -203,6 +266,7 @@ function simOf(value: unknown): NhlFeedSim | null | undefined {
     home_win: row.home_win,
     regulation: { home: regulation.home, tie: regulation.tie, away: regulation.away },
     players,
+    ...(recent ? { recent } : {}),
   };
 }
 
