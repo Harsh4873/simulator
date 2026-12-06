@@ -150,7 +150,7 @@ test('upcoming NFL games move into the Chicago window before the next refresh', 
   assert.doesNotMatch(html, /Monday Team|No NFL games today/);
 });
 
-test('a finished esports game shows each player\'s projection and what he did, and no team result', () => {
+test('a finished esports game reads like the other leagues: matchup, result and Simulate', () => {
   const now = new Date();
   const doc = JSON.parse(esportsFixture(now)) as { titles: { matches: Record<string, unknown>[] }[] };
   const match = doc.titles[0]!.matches[0]!;
@@ -160,15 +160,10 @@ test('a finished esports game shows each player\'s projection and what he did, a
   const parsed = parseEsportsDocument(JSON.stringify(doc));
   assert.ok(parsed);
   const html = renderEsports(parsed, now);
-  // One table a match: the projected median, its range and the plain average in one cell, players under their team.
-  assert.match(html, /<th scope="col">Kills<span class="th-sub">maps 1-2<\/span><\/th>/);
-  assert.match(html, /title="Plain average 18 a map"><span class="stat">36<\/span><span class="pct" data-actual>/);
-  assert.match(html, /<tr class="team-row"><th colspan="3" scope="rowgroup">GamerLegion<\/th><\/tr>/);
-  assert.doesNotMatch(html, /How these projections work/);
-  // An older file's maps 1-2 number does not read against a map's average, so the result carries no over or under.
-  assert.match(html, /<span class="pct" data-actual>Played 22<\/span>/);
-  assert.match(html, /data-result>Final</);
-  assert.doesNotMatch(html, /won/);
+  assert.match(html, /data-esp-simulate="CS2\|m1"/);
+  assert.match(html, /Final: GamerLegion 1, BIG 2/);
+  assert.match(html, /data-state="post">Final</);
+  assert.doesNotMatch(html, /<table|>26<|>47<|p10|p90/, 'no player table and no range on the card');
   const badProjection = JSON.parse(JSON.stringify(doc));
   badProjection.titles[0].matches[0].players[0].props[0].projection.p10 = 50;
   assert.equal(parseEsportsDocument(JSON.stringify(badProjection)), null);
@@ -181,8 +176,8 @@ test('a finished esports game shows each player\'s projection and what he did, a
   const badActual = JSON.parse(JSON.stringify(doc));
   badActual.titles[0].matches[0].players[0].props[0].actual = -1;
   assert.equal(parseEsportsDocument(JSON.stringify(badActual)), null);
-  // Files from before the result fields still parse and show no result line.
-  assert.doesNotMatch(renderEsports(parseEsportsDocument(esportsFixture(now))!, now), /data-result/);
+  // Files from before the result fields still parse and read as upcoming.
+  assert.match(renderEsports(parseEsportsDocument(esportsFixture(now))!, now), /data-state="pre">Upcoming</);
 });
 
 test('the esports fixture is a player-mean document', () => {
@@ -193,8 +188,6 @@ test('the esports fixture is a player-mean document', () => {
   assert.ok(parsed);
   const html = renderEsports(parsed, now);
   assert.match(html, /GamerLegion/);
-  assert.match(html, /volt/);
-  assert.match(html, /\b18\b/);
-  assert.match(html, /not fitted/);
-  assert.equal(/away_win|home_win|55\.0%/.test(html), false);
+  assert.match(html, /Stake Ranked Episode 6/);
+  assert.equal(/away_win|home_win|not fitted/.test(html), false);
 });

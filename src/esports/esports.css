@@ -1,0 +1,28 @@
+/* Esports desk. Cards, the box score, board cards, pills and charts reuse the other leagues' classes. */
+.esp-titles { margin: 0 0 12px; }
+.esp-card .matchup .side-copy .name { overflow-wrap: anywhere; }
+.esp-props .esp-titles { margin: 0; }
+.esp-props .espb-detail { display: grid; gap: 14px; }
+.esp-props .espb-detail-head { display: flex; align-items: center; gap: 12px; }
+.esp-props .espb-detail-head .pick-who { flex: 1 1 auto; min-width: 0; }
+.esp-props .espb-detail-head h2.pick-name { margin: 0; font-size: 1.25rem; }
+.esp-props .espb-detail-head .pick-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.esp-props .espb-line-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; }
+.esp-props .espb-stepper { display: inline-flex; align-items: center; gap: 6px; }
+.esp-props .espb-stepper input { width: 4.5rem; text-align: center; font-family: var(--mono); font-weight: 800; }
+.esp-props .espb-stepper button { min-width: 36px; padding: 6px 0; }
+.esp-props .espb-chances { display: flex; flex-wrap: wrap; gap: 8px; }
+.esp-props .espb-chances .pick-side {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-2);
+}
+.esp-props .espb-chances .pick-side[data-lead] { border-color: var(--accent); }
+.esp-props .espb-sub { margin: 4px 0 0; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.esp-props .pick-logo .mono { font-size: 0.5625rem; }
+@media (max-width: 640px) {
+  .esp-props .history-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

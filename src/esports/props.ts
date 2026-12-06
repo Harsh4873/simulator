@@ -1,6 +1,5 @@
+import { chicagoDate, shiftChicagoDate } from '../date.ts';
 import { whole } from '../format.ts';
-import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
-import { escapeHtml } from '../slate.ts';
 import { CS2_STATS, DOTA_STATS, LOL_STATS, MIN_GAMES } from './config.ts';
 
 export const ESPORTS_MODEL_NAME = 'esports-player-projections-v2';
@@ -21,6 +20,8 @@ export interface EsportsProp {
   actual?: number | null;
   /** Calibrated projection: CS2 over maps 1-2, Dota 2 and League of Legends for this game. */
   projection?: EsportsProjection | null;
+  /** His last earlier values on the projection's scale (CS2 per map), oldest first. Older files omit it. */
+  recent?: number[];
 }
 
 export interface EsportsBand {
@@ -35,6 +36,8 @@ export interface EsportsProjection extends EsportsBand {
   scope: 'map' | 'maps12' | 'game';
   /** CS2 best of three or five: maps 1 and 2 together. */
   maps12?: EsportsBand;
+  /** Variance over mean of the calibrated count. Older files omit it and the title's check supplies it. */
+  dispersion?: number;
 }
 
 /** How a stat's projection did on the same players' earlier games. */
@@ -74,6 +77,8 @@ export interface EsportsMatch {
   score?: [number, number] | null;
   /** Best of 1, 3 or 5, when the feed says. */
   best_of?: number;
+  /** Each team's rating from results before the match, in `teams` order, when both are rated. */
+  ratings?: [number, number];
 }
 
 export interface EsportsTitle {
@@ -116,13 +121,6 @@ const TITLES = new Set<EsportsTitle['title']>(['Dota 2', 'League of Legends', 'C
 const BANNED_KEY = /^(odds|spread|moneyline|price|line|away_win|home_win)$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const STAT_LABEL: Record<EsportsStat, string> = {
-  kills: 'Kills',
-  deaths: 'Deaths',
-  assists: 'Assists',
-  cs: 'CS',
-  headshots: 'Headshots',
-};
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -231,6 +229,7 @@ export function esportsDocument(titles: readonly EsportsTitle[], now: Date, chec
         ...(match.winner !== undefined ? { winner: match.winner } : {}),
         ...(match.score !== undefined ? { score: match.score } : {}),
         ...(match.best_of !== undefined ? { best_of: match.best_of } : {}),
+        ...(match.ratings ? { ratings: [match.ratings[0], match.ratings[1]] as [number, number] } : {}),
         players: match.players.map((player) => ({
           name: player.name,
           team: player.team,
@@ -239,6 +238,7 @@ export function esportsDocument(titles: readonly EsportsTitle[], now: Date, chec
             mean: prop.mean,
             ...(prop.actual !== undefined ? { actual: prop.actual } : {}),
             ...(prop.projection !== undefined ? { projection: prop.projection } : {}),
+            ...(prop.recent ? { recent: [...prop.recent] } : {}),
           })),
         })),
       })),
@@ -262,6 +262,10 @@ function propOf(value: unknown): EsportsProp | null {
     if (projection === undefined) return null;
     prop.projection = projection;
   }
+  if (row.recent !== undefined) {
+    if (!Array.isArray(row.recent) || row.recent.length > 20 || !row.recent.every((value) => finite(value) !== null && (value as number) >= 0)) return null;
+    prop.recent = row.recent as number[];
+  }
   return prop;
 }
 
@@ -280,11 +284,17 @@ function projectionOf(value: unknown): EsportsProjection | null | undefined {
   if (!row || (row.scope !== 'map' && row.scope !== 'maps12' && row.scope !== 'game')) return undefined;
   const band = bandOf(row);
   if (!band) return undefined;
-  if (row.maps12 === undefined) return { scope: row.scope, ...band };
+  let dispersion: { dispersion?: number } = {};
+  if (row.dispersion !== undefined) {
+    const value = finite(row.dispersion);
+    if (value === null || value < 1 || value > 50) return undefined;
+    dispersion = { dispersion: value };
+  }
+  if (row.maps12 === undefined) return { scope: row.scope, ...band, ...dispersion };
   const pair = record(row.maps12);
   const maps12 = pair && row.scope === 'map' ? bandOf(pair) : undefined;
   if (!maps12) return undefined;
-  return { scope: row.scope, ...band, maps12 };
+  return { scope: row.scope, ...band, maps12, ...dispersion };
 }
 
 function checkOf(value: unknown): EsportsCheck | null {
@@ -368,7 +378,13 @@ function matchOf(value: unknown): EsportsMatch | null {
   if (!result) return null;
   if (row.best_of !== undefined && !(Number.isInteger(row.best_of) && (row.best_of as number) >= 1 && (row.best_of as number) <= 7)) return null;
   const bestOf = row.best_of === undefined ? {} : { best_of: row.best_of as number };
-  return { id, start_time: new Date(start).toISOString(), teams: [left, right], competition, ...result, ...bestOf, players };
+  let ratings: { ratings?: [number, number] } = {};
+  if (row.ratings !== undefined) {
+    const pair = row.ratings;
+    if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((value) => finite(value) !== null && (value as number) > 0 && (value as number) < 5000)) return null;
+    ratings = { ratings: [pair[0] as number, pair[1] as number] };
+  }
+  return { id, start_time: new Date(start).toISOString(), teams: [left, right], competition, ...result, ...bestOf, ...ratings, players };
 }
 
 function titleOf(value: unknown): EsportsTitle | null {
@@ -437,105 +453,10 @@ export function parseEsportsDocument(raw: string): EsportsDocument | null {
   };
 }
 
-function whenLabel(iso: string, now: Date): string {
-  const day = chicagoDate(new Date(iso));
-  const today = chicagoDate(now);
-  const yesterday = shiftChicagoDate(today, -1);
-  const clock = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(new Date(iso));
-  if (day === today) return `Today · ${clock}`;
-  if (day === yesterday) return `Yesterday · ${clock}`;
-  return formatTip(iso);
-}
-
-/** The played value under a projection: whole counts as they are, CS2 per-map values to one decimal. */
-function actualText(actual: number): string {
-  return Number.isInteger(actual) ? String(actual) : whole(actual);
-}
-
-const SCOPE_LABEL: Record<EsportsProjection['scope'], string> = { map: 'a map', maps12: 'maps 1-2', game: 'a game' };
-
-/**
- * One stat for one player: the projection's median and its 10th to 90th range, maps 1 and 2 together for a CS2 best of
- * three, and once played what he did, on the projection's own scale. The plain average sits in the cell's title.
- */
-function projectionCell(prop: EsportsProp | undefined, perMap: boolean, label: string): string {
-  const named = ` data-label="${escapeHtml(label)}"`;
-  if (!prop) return `<td${named}>—</td>`;
-  const played = typeof prop.actual === 'number' && Number.isFinite(prop.actual) ? prop.actual : null;
-  const average = prop.mean === null ? 'Plain average not fitted yet' : `Plain average ${formatStat(prop.mean)}${perMap ? ' a map' : ''}`;
-  const projection = prop.projection;
-  if (!projection) {
-    const did = played === null ? '' : `<span class="pct" data-actual>Played ${escapeHtml(actualText(played))}</span>`;
-    return `<td${named} title="${escapeHtml(average)}"><span class="stat">${escapeHtml(formatStat(prop.mean))}</span>${did}</td>`;
-  }
-  // An older file's CS2 number is over maps 1 and 2 while what he did is a map's average, so it reads against nothing.
-  const comparable = projection.scope !== 'maps12';
-  const result = played === null || !comparable ? '' : played > projection.p50 ? 'over' : played < projection.p50 ? 'under' : 'push';
-  const did = played === null ? '' : `<span class="pct" data-actual${result ? ` data-result="${result}"` : ''}>Played ${escapeHtml(actualText(played))}</span>`;
-  const pair = projection.maps12 ? `<span class="pct" data-maps12>Maps 1–2 ${Math.round(projection.maps12.p50)}</span>` : '';
-  return `<td${named} data-projection title="${escapeHtml(average)}"><span class="stat">${Math.round(projection.p50)}</span>${pair}${did}</td>`;
-}
-
 /** Upcoming, live or final. Files from before the status field show nothing extra. */
 export function resultText(match: Pick<EsportsMatch, 'status'>): string | null {
   if (!match.status) return null;
   return match.status === 'upcoming' ? 'Upcoming' : match.status === 'live' ? 'Live' : 'Final';
 }
 
-const CHIP_STATE: Record<EsportsStatus, string> = { upcoming: 'pre', live: 'live', finished: 'post' };
-
-/**
- * One match as a table: a row per player under his team, a column per projected stat with the median, the 10th to
- * 90th range and the plain average, and what he did once the game is played.
- */
-function renderMatch(match: EsportsMatch, now: Date, perMap: boolean, table = true): string {
-  const where = match.competition ? `<p class="where">${escapeHtml(match.competition)}</p>` : '';
-  const result = resultText(match);
-  const chip = result && match.status ? `<span class="chip" data-state="${CHIP_STATE[match.status]}" data-result>${escapeHtml(result)}</span>` : '';
-  const stats: EsportsStat[] = [];
-  for (const player of match.players) for (const prop of player.props) if (!stats.includes(prop.stat)) stats.push(prop.stat);
-  const scoped = (stat: EsportsStat) => match.players.flatMap((player) => player.props).find((prop) => prop.stat === stat && prop.projection)?.projection?.scope ?? null;
-  const head = stats
-    .map((stat) => {
-      const scope = scoped(stat);
-      return `<th scope="col">${escapeHtml(STAT_LABEL[stat])}${scope ? `<span class="th-sub">${escapeHtml(SCOPE_LABEL[scope])}</span>` : ''}</th>`;
-    })
-    .join('');
-  const teams = [match.teams[0], match.teams[1], ...new Set(match.players.map((player) => player.team).filter((team) => team !== match.teams[0] && team !== match.teams[1]))];
-  const body = teams
-    .map((team) => {
-      const players = match.players.filter((player) => player.team === team);
-      if (!players.length) return '';
-      const rows = players
-        .map((player) => `<tr><th scope="row">${escapeHtml(player.name)}</th>${stats.map((stat) => projectionCell(player.props.find((prop) => prop.stat === stat), perMap, STAT_LABEL[stat])).join('')}</tr>`)
-        .join('');
-      return `<tr class="team-row"><th colspan="${stats.length + 1}" scope="rowgroup">${escapeHtml(team)}</th></tr>${rows}`;
-    })
-    .join('');
-  return `<article class="game-card esports-card">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(whenLabel(match.start_time, now))}</span>${chip}</div>
-    <h2 class="esports-matchup">${escapeHtml(match.teams[0])} <span class="at">vs</span> ${escapeHtml(match.teams[1])}</h2>
-    ${where}
-    ${table ? `<div class="table-scroll"><table class="esports-table"><thead><tr><th scope="col">Player</th>${head}</tr></thead><tbody>${body}</tbody></table></div>` : ''}
-  </article>`;
-}
-
-export function renderEsports(doc: EsportsDocument, now: Date): string {
-  const built = `Updated ${formatTip(doc.generated_at)}`;
-  const matches = doc.titles.reduce((sum, title) => sum + title.matches.length, 0);
-  const meta = `Esports · ${matches} ${matches === 1 ? 'match' : 'matches'} across ${doc.titles.map((title) => title.title).join(', ')}`;
-  const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(built)}</p></div></div>`;
-  const sections = doc.titles.map((title) => {
-    // When the feed returned no player history this run, every row would read "not fitted": say so once instead.
-    const blank = title.matches.every((match) => match.players.every((player) => player.props.every((prop) => !prop.projection && prop.mean === null)));
-    const note = blank ? `<p class="state" data-no-history>${escapeHtml(title.source)} returned no player history this run, so ${escapeHtml(title.title)} has no projections or averages until the next refresh.</p>` : '';
-    const cards = title.matches.map((match) => renderMatch(match, now, title.title === 'CS2', !blank)).join('');
-    return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title.title)}</h2>${note}<div class="slate">${cards}</div></section>`;
-  }).join('');
-  return `${head}${sections}`;
-}
+export { renderEsportsGames as renderEsports } from './view.ts';

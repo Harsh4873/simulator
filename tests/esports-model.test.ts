@@ -88,12 +88,11 @@ test('a price or a win chance is rejected', () => {
   assert.ok(parsed);
   assert.equal(parsed.titles[0]?.matches[0]?.players[0]?.props[0]?.mean, 11.25);
   const html = renderEsports(parsed, now);
-  assert.match(html, />11</);
-  assert.match(html, />not fitted</);
-  assert.equal(/\d/.test(formatStat(null)), false);
+  assert.match(html, /Alpha/);
+  assert.doesNotMatch(html, /not fitted|10th|90th/);
   const old = renderEsports(parseEsportsDocument(JSON.stringify(esportsDocument([title(null, '2026-01-05T18:00:00Z')], now)))!, now);
   assert.equal(/Today/.test(old), false);
-  assert.match(old, /Jan/);
+  assert.match(old, /Jan 5/);
   assert.equal(esportsDocument([title(null, now.toISOString())], now).model.fitted, false);
   for (const key of ['price', 'away_win', 'home_win', 'odds', 'spread', 'moneyline', 'line']) {
     const priced = JSON.parse(raw) as { titles: Record<string, unknown>[] };
@@ -122,7 +121,7 @@ test('a CS2 lineup is the five who played most recently, and a result names the 
   assert.equal(resultText({}), null);
 });
 
-test('a title whose feed returned no player history says so once instead of rows of "not fitted"', () => {
+test('a match whose players have no history says so on its card instead of offering Simulate', () => {
   const now = new Date('2026-11-20T18:00:00Z');
   const blank: EsportsTitle = {
     title: 'Dota 2',
@@ -137,9 +136,9 @@ test('a title whose feed returned no player history says so once instead of rows
     }],
   };
   const html = renderEsports(esportsDocument([blank], now, [{ title: 'Dota 2', stat: 'kills', rows: 0, coverage: 0, mae: 0, dispersion: 1.5, bias: 1 }]), now);
-  assert.match(html, /data-no-history>OpenDota returned no player history this run, so Dota 2 has no projections or averages until the next refresh\./);
-  assert.doesNotMatch(html, /<table/);
-  assert.doesNotMatch(html, /0 earlier games/);
+  assert.match(html, /Projections arrive once these players have earlier games in the feed\./);
+  assert.doesNotMatch(html, /data-esp-simulate/);
+  assert.doesNotMatch(html, /not fitted/);
 });
 
 test('team ratings use only earlier results, count each result once, and favor the side that keeps winning', async () => {
@@ -214,12 +213,8 @@ test('CS2 reads a map at a time with maps 1-2 beside it, and a result reads agai
   assert.ok(parsed);
   assert.equal(parsed.titles[0]?.matches[0]?.best_of, 3);
   const html = renderEsports(parsed, now);
-  assert.match(html, /<span class="th-sub">a map<\/span>/);
-  assert.match(html, /data-maps12>Maps 1–2 31</);
-  assert.match(html, /data-actual data-result="over">Played 19</);
-  // An older file's maps 1-2 number does not read against a map's average.
-  assert.match(html, /<span class="pct" data-actual>Played 10</);
-  assert.match(html, /title="Plain average 15 a map"/);
+  assert.match(html, /Final: Alpha 2, Beta 0/);
+  assert.match(html, /Cup · Best of 3/);
   assert.equal(parsed.model.checks?.[0]?.coverage, 0.81);
   assert.doesNotMatch(html, /How these projections work/);
   // A maps 1-2 band on a per-game number, or a broken band, fails the file.

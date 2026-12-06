@@ -149,7 +149,7 @@ function esportsFile(now: Date): string {
           name: 'volt',
           team: 'GamerLegion',
           props: [
-            { stat: 'kills', mean: 18.2 },
+            { stat: 'kills', mean: 18.2, projection: { scope: 'map', mean: 18.4, p10: 12, p50: 18, p90: 25, dispersion: 1.5, maps12: { mean: 36.8, p10: 27, p50: 37, p90: 47 } }, recent: [17, 21.5, 15] },
             { stat: 'deaths', mean: null },
           ],
         }],
@@ -336,13 +336,18 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(tab(document, 'nfl'), '-1');
     assert.equal(tab(document, 'nba'), '-1');
     assert.match(document.querySelector('#slate')?.textContent ?? '', /GamerLegion/);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /volt/);
-    assert.equal(/\d\.\d/.test(document.querySelector('#slate')?.textContent ?? ''), false);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /not fitted/);
-    assert.equal(/55\.0%|tier-1|Not calibrated/.test(document.querySelector('#slate')?.textContent ?? ''), false);
-    assert.equal(/not live yet/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /Stake Ranked Episode 6/);
+    assert.ok(document.querySelector('button[data-esp-simulate="CS2|m1"]'), 'a match card carries Simulate like the other leagues');
+    assert.equal(/not fitted|10th|90th|range/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('button[data-event]'), null);
-    assert.equal(document.querySelector('[data-desk-tab="projections"]')?.closest('.desk-tabs')?.hasAttribute('hidden'), true);
+    assert.equal(document.querySelector('[data-desk-tab="projections"]')?.closest('.desk-tabs')?.hasAttribute('hidden'), false);
+    document.querySelector<HTMLButtonElement>('[data-desk-tab="projections"]')?.click();
+    await flush();
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /volt/);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /Projection\s*37/, 'a best of three reads maps 1-2');
+    document.querySelector<HTMLButtonElement>('[data-desk-tab="games"]')?.click();
+    await flush();
+    assert.ok(document.querySelector('button[data-esp-simulate="CS2|m1"]'));
     key(document, page.window, '[data-sport="esports"]', 'ArrowLeft');
     await flush();
     assert.equal(checked(document), 'nhl');
@@ -391,7 +396,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(/not live yet/i.test(parked.document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(parked.document.querySelector('button[data-event]'), null);
     assert.equal(parked.document.querySelector('[data-sport="esports"]')?.getAttribute('aria-checked'), 'true');
-    assert.equal(parked.document.querySelector('.desk-tabs')?.hasAttribute('hidden'), true);
+    assert.equal(parked.document.querySelector('.desk-tabs')?.hasAttribute('hidden'), false, 'esports keeps the Games and Projections tabs like the other leagues');
     assert.equal(parked.document.querySelector('[data-fresh]')?.hasAttribute('hidden'), true);
     assert.equal(parked.session.get('simulator.sport'), 'esports');
     assert.ok(parked.fetched.some((url) => url.endsWith('/slate.json')));
