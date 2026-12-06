@@ -11,12 +11,13 @@ import {
   DAILY_CATEGORIES, dailyFile, emptyDay, openSlots, parseDailyDay, postDailyPicks, serializeDailyDay, settleDailyPicks, stamp,
   type DailyCategory, type DailyFile, type DailyFinal, type DailyLedgerDay, type PostedDailyPick,
 } from '../src/daily-ledger.ts';
-import { dailyLineSpread, dailyLinesPath, parseDailyLines, type DailyLinesFile, type LineLeague } from '../src/daily-lines.ts';
+import { dailyLineSpread, dailyLinesPath, dailyNhlProp, parseDailyLines, type DailyLinesFile, type LineLeague } from '../src/daily-lines.ts';
 import { dailyNflSpreadForGame } from '../src/daily-nfl.ts';
 import { nflUpcomingToday, upcomingToday, type DailyOffer } from '../src/daily-price.ts';
 import { dailyPropForGame, dailyPropOffer } from '../src/daily-prop.ts';
 import { dailySpreadForGame } from '../src/daily-spread.ts';
 import { parseFeedSlate, type FeedGame } from '../src/feed.ts';
+import { parseNhlCache, unpackGame, type NhlBoxGame } from '../src/nhl/boxscore.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
 import { parsePicksFile, type PicksFile } from '../src/picks.ts';
 import { parsePublishedPropCalibration } from '../src/prop-calibration.ts';
@@ -33,7 +34,7 @@ export const NHL_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/hoc
 export const CBB_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=500';
 /** Where each category's finals are read. */
 export const FINALS_SCOREBOARD: Readonly<Record<DailyCategory, string>> = {
-  prop: SCOREBOARD, spread: SCOREBOARD, nfl_spread: NFL_SCOREBOARD, nhl_spread: NHL_SCOREBOARD, cbb_spread: CBB_SCOREBOARD,
+  prop: SCOREBOARD, spread: SCOREBOARD, nfl_spread: NFL_SCOREBOARD, nhl_spread: NHL_SCOREBOARD, cbb_spread: CBB_SCOREBOARD, nhl_prop: NHL_SCOREBOARD,
 };
 const LINE_CATEGORY: Readonly<Record<LineLeague, 'nhl_spread' | 'cbb_spread'>> = { nhl: 'nhl_spread', cbb: 'cbb_spread' };
 const FETCH_TIMEOUT_MS = 20000;
@@ -57,6 +58,8 @@ export interface DailyInput {
   nflDraw?: (game: FeedGame) => readonly number[] | null;
   /** Today's NHL and college basketball games with their simulated margins and current spreads, from the slate builders. */
   lines?: Partial<Record<LineLeague, DailyLinesFile | null>>;
+  /** Finished NHL box scores by event, which grade the NHL player props. */
+  nhlBoxes?: ReadonlyMap<string, NhlBoxGame>;
 }
 
 /** Pure step: posts what each category needs, grades what has finished, and builds the published file. */
@@ -68,7 +71,7 @@ export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; sett
   const day = days.get(today) ?? emptyDay(today);
   const needed = DAILY_CATEGORIES.filter((category) => openSlots(day, category, now) > 0);
   const taken = (category: DailyCategory) => new Set(day.picks.filter((pick) => pick.category === category).map((pick) => pick.eventId));
-  const candidates: Record<DailyCategory, DailyOffer[]> = { prop: [], spread: [], nfl_spread: [], nhl_spread: [], cbb_spread: [] };
+  const candidates: Record<DailyCategory, DailyOffer[]> = { prop: [], spread: [], nfl_spread: [], nhl_spread: [], cbb_spread: [], nhl_prop: [] };
   const nbaNeeded = needed.filter((category) => category === 'spread' || category === 'prop');
   if (nbaNeeded.length && slate.date === today) {
     const takenBy = new Map(nbaNeeded.map((category) => [category, taken(category)]));
@@ -111,9 +114,17 @@ export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; sett
       if (offer) candidates[category].push(offer);
     }
   }
+  if (needed.includes('nhl_prop') && input.lines?.nhl) {
+    const takenProps = taken('nhl_prop');
+    for (const game of input.lines.nhl.games) {
+      if (takenProps.has(game.eventId)) continue;
+      const offer = dailyNhlProp(game, now);
+      if (offer) candidates.nhl_prop.push(offer);
+    }
+  }
   const posted = postDailyPicks(day, candidates, now);
   if (posted.length) days.set(today, day);
-  const settled = settleDailyPicks(days.values(), finals, events, now);
+  const settled = settleDailyPicks(days.values(), finals, events, now, input.nhlBoxes);
   const changed = [...days.keys()].filter((date) => before.get(date) !== serializeDailyDay(days.get(date)!)).sort();
   return { posted, settled, changed, file: dailyFile(days, [shiftChicagoDate(today, -1), today], now) };
 }
@@ -195,6 +206,12 @@ export function nflGamesOf(text: string): FeedGame[] {
   });
 }
 
+/** The NHL cache's finished box scores by event. A missing or invalid cache leaves NHL props waiting. */
+export function nhlBoxesOf(text: string): Map<string, NhlBoxGame> {
+  const cache = text ? parseNhlCache(text) : null;
+  return new Map(cache ? cache.games.map((game) => [game.id, unpackGame(game, cache)]) : []);
+}
+
 export function readDays(dir: string): Map<string, DailyLedgerDay> {
   const days = new Map<string, DailyLedgerDay>();
   if (!existsSync(dir)) return days;
@@ -240,7 +257,7 @@ async function main(): Promise<void> {
   }
   const finals = await fetchFinals([...nbaDates]);
   // ESPN event ids are unique across sports, so the NFL finals share the map.
-  for (const category of ['nfl_spread', 'nhl_spread', 'cbb_spread'] as const) {
+  for (const category of ['nfl_spread', 'nhl_spread', 'cbb_spread', 'nhl_prop'] as const) {
     for (const [id, final] of await fetchFinals(pendingSpreadDates(days.values(), now, category), FINALS_SCOREBOARD[category])) finals.set(id, final);
   }
   const today = chicagoDate(now);
@@ -248,7 +265,8 @@ async function main(): Promise<void> {
   const nflWanted = openSlots(days.get(today) ?? emptyDay(today), 'nfl_spread', now) > 0 && nflGames.some((game) => nflUpcomingToday(game, now));
   const nfl = { games: nflGames, quotes: nflWanted ? await fetchNflQuotes(today, now) : new Map<string, PregameQuotes>() };
   const lines = { nhl: parseDailyLines(optional(dailyLinesPath('nhl')), 'nhl'), cbb: parseDailyLines(optional(dailyLinesPath('cbb')), 'cbb') };
-  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl, lines });
+  const nhlBoxes = nhlBoxesOf(optional('data/nhl-cache.json'));
+  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl, lines, nhlBoxes });
   mkdirSync(ledgerDir, { recursive: true });
   for (const date of result.changed) writeFileSync(join(ledgerDir, `${date}.json`), serializeDailyDay(days.get(date)!));
   const publishedPath = join(root, 'public/data/daily.json');

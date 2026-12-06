@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchFinals, FINALS_SCOREBOARD, readDays, publishedText } from './build-daily.ts';
+import { fetchFinals, FINALS_SCOREBOARD, nhlBoxesOf, readDays, publishedText } from './build-daily.ts';
 import { readLedgers, serializePicks } from './build-picks.ts';
 import { dailyRecord, serializeDailyDay, settleDailyPick, stamp, type DailyCategory, type DailyFile } from '../src/daily-ledger.ts';
 import { parseCompletedSummary } from '../src/parse-summary.ts';
@@ -107,13 +107,15 @@ export async function gradePosted(root: string, now: Date = new Date()): Promise
     if (count) write(join(root, 'data/pick-ledger', `${ledger.date}.json`), serializeLedger(ledger));
     comparisonCount += count;
   }
+  const nhlCache = join(root, 'data/nhl-cache.json');
+  const nhlBoxes = nhlBoxesOf(existsSync(nhlCache) ? readFileSync(nhlCache, 'utf8') : '');
   let dailyCount = 0;
   for (const day of days.values()) {
     let changed = false;
     for (const pick of day.picks) {
       if (pick.result || Date.parse(pick.tip) >= now.getTime()) continue;
       if (!finals.has(pick.eventId) && !events.has(pick.eventId)) continue;
-      const result = settleDailyPick(pick, finals, events, now);
+      const result = settleDailyPick(pick, finals, events, now, nhlBoxes);
       if (result) {
         pick.result = result;
         dailyCount++;

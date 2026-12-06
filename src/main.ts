@@ -432,18 +432,21 @@ function paintNflDailyPanel(): void {
   root.innerHTML = nflDailyMarkup(nflSlate, new Date());
 }
 
-const LEAGUE_CATEGORY = { nhl: 'nhl_spread', cbb: 'cbb_spread' } as const;
+/** NHL Games carries the team bets (puck lines), NHL Projections the player props; college basketball has the team bets. */
+function leagueCategory(league: 'nhl' | 'cbb'): 'nhl_spread' | 'cbb_spread' | 'nhl_prop' {
+  return league === 'cbb' ? 'cbb_spread' : feedTab === 'projections' ? 'nhl_prop' : 'nhl_spread';
+}
 
-/** The NHL and college basketball team bets of the day sit above the league's games, in every view of it. */
+/** The NHL and college basketball bets of the day sit above the league's games or projections. */
 function leagueDailyMarkup(league: 'nhl' | 'cbb', games: LeagueGame[], now: Date): string {
   leagueGames = { sport: league, games };
-  return `<div id="league-daily-panel">${renderDailyPanel(leagueDailyPanelState(daily, LEAGUE_CATEGORY[league], games, now))}</div>`;
+  return `<div id="league-daily-panel">${renderDailyPanel(leagueDailyPanelState(daily, leagueCategory(league), games, now))}</div>`;
 }
 
 function paintLeagueDailyPanel(): void {
   const root = document.getElementById('league-daily-panel');
   if (!root || !leagueGames || currentSport() !== leagueGames.sport) return;
-  root.innerHTML = renderDailyPanel(leagueDailyPanelState(daily, LEAGUE_CATEGORY[leagueGames.sport], leagueGames.games, new Date()));
+  root.innerHTML = renderDailyPanel(leagueDailyPanelState(daily, leagueCategory(leagueGames.sport), leagueGames.games, new Date()));
 }
 
 function markDeskTabs(): void {
