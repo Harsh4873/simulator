@@ -235,3 +235,50 @@ test('the NFL page shows the simulated score, the player table, and the walk-for
   unknownStat.later[0].sim.players[0].stats.fantasy = { mean: 1, p10: 0, p50: 1, p90: 2 };
   assert.equal(parseFeedSlate(JSON.stringify(unknownStat), 'nfl'), null);
 });
+
+test('overtime settles the final score: winner, tie, margin and total all come from it', () => {
+  const plans = planGame(season(8), 'AAA', 'DDD', false, Date.parse('2026-12-01T00:00:00Z'));
+  // Teams that cannot score on offense end regulation level almost every draw, so overtime decides nearly all of them.
+  const home = { ...plans.home, points: 0 };
+  const away = { ...plans.away, points: 0 };
+  const draws = 4000;
+  for (const postseason of [false, true]) {
+    const sim = simulateGame(home, away, false, draws, 5, IDENTITY_CALIBRATION, postseason);
+    let positive = 0;
+    let negative = 0;
+    let zero = 0;
+    for (let draw = 0; draw < draws; draw += 1) {
+      const margin = sim.raw.margins[draw]!;
+      assert.equal(margin, sim.raw.homePoints[draw]! - sim.raw.awayPoints[draw]!);
+      assert.equal(sim.raw.combined[draw], sim.raw.homePoints[draw]! + sim.raw.awayPoints[draw]!);
+      if (margin > 0) positive += 1;
+      else if (margin < 0) negative += 1;
+      else zero += 1;
+    }
+    assert.deepEqual(sim.raw.wins, { home: positive, away: negative, tie: zero });
+    assert.equal(sim.raw.homeWin, (positive + zero / 2) / draws);
+    if (postseason) assert.equal(zero, 0);
+    else assert.ok(zero > 0 && zero < draws * 0.1, `${zero} ties`);
+    // An overtime touchdown is credited to a player on the winning side.
+    let tds = 0;
+    for (const row of sim.raw.tally.values()) for (let draw = 0; draw < draws; draw += 1) tds += row.rush_td![draw]! + row.rec_td![draw]!;
+    assert.ok(tds > draws * 0.3, `${tds} overtime touchdowns`);
+  }
+});
+
+test('a team plan\'s points are its average final score, not that plus return scores and safeties', () => {
+  const plans = planGame(season(8), 'AAA', 'DDD', false, Date.parse('2026-12-01T00:00:00Z'));
+  const draws = 20000;
+  for (const [homePoints, awayPoints] of [[17, 17], [21, 24], [28, 20], [23, 30]] as const) {
+    const sim = simulateGame({ ...plans.home, points: homePoints }, { ...plans.away, points: awayPoints }, false, draws, 9, { ...IDENTITY_CALIBRATION, sigma: 0.1 });
+    let home = 0;
+    let away = 0;
+    for (let draw = 0; draw < draws; draw += 1) {
+      home += sim.raw.homePoints[draw]!;
+      away += sim.raw.awayPoints[draw]!;
+    }
+    // Sampling error of each mean is about 0.07 points here.
+    assert.ok(Math.abs(home / draws - homePoints) < 0.25, `home ${home / draws} vs ${homePoints}`);
+    assert.ok(Math.abs(away / draws - awayPoints) < 0.25, `away ${away / draws} vs ${awayPoints}`);
+  }
+});
