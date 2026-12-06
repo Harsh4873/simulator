@@ -131,6 +131,22 @@ export function fitElo(games: readonly EloGame[]): EloFit | null {
   return { ...best, holdout_games: holdoutGames, holdout_brier: brier / holdoutGames, pregame_home_win: pregame, ratings };
 }
 
+/** Home advantage for the untested Elo, about two and a half points. */
+export const BASELINE_HFA = 50;
+
+/**
+ * Ratings from every completed score with K 20 and a fixed home advantage, nothing chosen on the games. For the weeks
+ * before fitElo has enough games to test, so a game still gets a win chance. Brier is NaN: nothing was held out.
+ */
+export function baselineElo(games: readonly EloGame[]): EloFit {
+  const ordered = [...games].sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id));
+  const settings: EloSettings = { k: ELO_K, hfa: BASELINE_HFA, margin: false };
+  const { expected, ratings } = replay(ordered, settings);
+  const pregame = new Map<string, number>();
+  ordered.forEach((game, index) => pregame.set(game.id, expected[index]!));
+  return { ...settings, holdout_games: 0, holdout_brier: Number.NaN, pregame_home_win: pregame, ratings };
+}
+
 export function projectHomeWin(fit: EloFit, home: string, away: string, neutral: boolean): number {
   return expectedHomeWin(fit.ratings.get(home) ?? ELO_START, fit.ratings.get(away) ?? ELO_START, neutral ? 0 : fit.hfa);
 }

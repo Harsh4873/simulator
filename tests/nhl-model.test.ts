@@ -17,7 +17,7 @@ import {
   starterOf,
   walkForward,
 } from '../src/nhl/projection.ts';
-import { publishedSim, simulationEarned } from '../scripts/build-nhl-slate.ts';
+import { hasHistory, publishedSim, simBasis, simulationEarned } from '../scripts/build-nhl-slate.ts';
 import { nhlSeason, summaryOf } from './helpers/nhl-season.ts';
 
 test('an NHL summary reads goals without the shootout winner, shots, ice time and the goalie of record', () => {
@@ -203,4 +203,32 @@ test('the walk-forward check scores earlier games only and publishes a valid sla
   assert.match(html, new RegExp(first.name));
   assert.equal(parseNhlSlate(JSON.stringify({ ...slate, odds: 1 })), null);
   assert.equal(parseNhlSlate(JSON.stringify({ ...slate, sport: 'nfl' })), null);
+  assert.doesNotMatch(html, /Baseline/);
+  const baseline = parseNhlSlate(JSON.stringify({ ...slate, model: { ...slate.model, fitted: false } }));
+  assert.ok(baseline);
+  assert.match(renderNhlSlate(baseline, now), /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
+  assert.match(renderNhlSlate(baseline, now), /After 60 minutes/, 'and still shown');
+});
+
+test('an NHL check that misses home ice by a hair, or has too few games, still leaves every game a forecast', () => {
+  const { games } = nhlSeason(36, 12, 10);
+  const walk = walkForward(games, 200, [0.1, 0.2]);
+  const passing = simBasis({ ...walk, winBrier: 0.2499, baselineBrier: 0.25 });
+  assert.equal(passing.verified, true);
+  assert.equal(passing.calibration, walk.calibration);
+  const last = games.at(-1)!;
+  const asOf = Date.parse(last.start_time);
+  for (const missed of [{ ...walk, winBrier: 0.2501, baselineBrier: 0.26 }, { ...walk, winBrier: 0.24, baselineBrier: 0.2399 }, { ...walk, games: 99 }, null]) {
+    const basis = simBasis(missed);
+    assert.equal(basis.verified, false);
+    assert.equal(basis.calibration.temperature, 1, 'no win calibration on top');
+    assert.deepEqual(basis.calibration.bias, {});
+    assert.ok(hasHistory(games, last.home.abbr, asOf) && hasHistory(games, last.away.abbr, asOf));
+    const plan = planGame(games, last.home.abbr, last.away.abbr, false, asOf, { home: playedRoster(last.home), away: playedRoster(last.away) }, basis.settings);
+    const sim = simulateGame(plan.home, plan.away, false, 500, 3, basis.calibration);
+    assert.ok(sim.projection.home_win > 0 && sim.projection.home_win < 1);
+  }
+  assert.equal(simBasis(null).calibration.sigma, IDENTITY_CALIBRATION.sigma);
+  assert.equal(simBasis({ ...walk, games: 99 }).calibration.sigma, walk.calibration.sigma);
+  assert.equal(hasHistory(games, last.home.abbr, Date.parse(games[0]!.start_time)), false, 'a team with no box score yet is not simulated');
 });

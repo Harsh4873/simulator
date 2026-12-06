@@ -14,6 +14,8 @@ import { parseNhlSlate, type NhlBand, type NhlFeedGame, type NhlFeedPlayer, type
 import { playerDists, recentLog } from '../src/nhl/props-data.ts';
 import {
   biasFor,
+  DEFAULT_SETTINGS,
+  IDENTITY_CALIBRATION,
   leagueAssistsPerGoal,
   nhlSeed,
   planGame,
@@ -26,6 +28,8 @@ import {
   walkForward,
   type Band,
   type GameProjection,
+  type ModelSettings,
+  type NhlCalibration,
   type RosterEntry,
   type SimulatedGame,
   type WalkForwardResult,
@@ -261,8 +265,23 @@ function publishedValidation(walk: WalkForwardResult): NhlFeedValidation {
 }
 
 /** Whether the walk-forward check earned the simulation a place on the page. */
-export function simulationEarned(walk: WalkForwardResult | null): walk is WalkForwardResult {
+export function simulationEarned(walk: WalkForwardResult | null): boolean {
   return walk !== null && walk.games >= MIN_CHECKED_GAMES && Number.isFinite(walk.winBrier) && walk.winBrier < 0.25 && walk.winBrier < walk.baselineBrier;
+}
+
+/**
+ * What the cards play with. A check that passed lends its settings and calibration. One that missed, or has too few
+ * games to run, still leaves a forecast: the plain model with no calibration on top, which posts no bets.
+ */
+export function simBasis(walk: WalkForwardResult | null): { verified: boolean; settings: ModelSettings; calibration: NhlCalibration } {
+  if (walk && simulationEarned(walk)) return { verified: true, settings: walk.settings, calibration: walk.calibration };
+  const sigma = walk && walk.games > 0 ? walk.calibration.sigma : IDENTITY_CALIBRATION.sigma;
+  return { verified: false, settings: walk?.settings ?? DEFAULT_SETTINGS, calibration: { ...IDENTITY_CALIBRATION, sigma } };
+}
+
+/** A side needs at least one box score before puck drop to be simulated. */
+export function hasHistory(games: readonly NhlBoxGame[], abbr: string, asOf: number): boolean {
+  return games.some((game) => (game.home.abbr === abbr || game.away.abbr === abbr) && Date.parse(game.start_time) < asOf);
 }
 
 function publish(slate: NhlFeedSlate): void {
@@ -346,15 +365,13 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
   } catch (error) {
     console.error(`NHL walk-forward check failed: ${message(error)}`);
   }
-  const useSim = simulationEarned(walk);
+  const { verified, settings, calibration } = simBasis(walk);
   // Rounded as published, so the page's own draws match the card's.
   const assistsPerGoal = Math.round(leagueAssistsPerGoal(boxGames) * 10_000) / 10_000;
   const byId = new Map(boxGames.map((game) => [game.id, game]));
   const rosters = new Map<string, Promise<NhlRosterPlayer[] | null>>();
   const payloads = [todayPayload, yesterdayPayload, ...laterPayloads];
-  const unfitted = walk
-    ? `Projection is not shown. The simulation did not beat home ice alone on ${walk.games} earlier games (Brier ${walk.winBrier} against ${walk.baselineBrier}).`
-    : `Projection is not shown yet. It needs ${MIN_BOX_GAMES} completed box scores this season and has ${boxGames.length}.`;
+  const unfitted = 'Projection is not shown yet: no box scores for one of these teams this season.';
 
   // Today's games still to start, with their simulated margins and current puck lines, for the bets of the day.
   const priced: (DailyLineGame | null)[] = [];
@@ -363,10 +380,10 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
   const card = async (game: EspnGame): Promise<NhlFeedGame> => {
     const ended = game.status === 'final' ? payloads.map((payload) => (payload ? endedOf(payload, game.id) : null)).find((value) => value !== null) ?? null : null;
     const base = { id: game.id, start_time: game.start_time, status: game.status, away: game.away, home: game.home, venue: game.venue, neutral_site: game.neutral_site, ended };
-    if (!useSim || !walk) return { ...base, projection: null, projection_note: unfitted, sim: null };
+    const asOf = Math.min(now.getTime(), Date.parse(game.start_time));
+    if (!hasHistory(boxGames, game.home.abbreviation, asOf) || !hasHistory(boxGames, game.away.abbreviation, asOf)) return { ...base, projection: null, projection_note: unfitted, sim: null };
     try {
       const played = game.status === 'final' ? byId.get(game.id) : undefined;
-      const asOf = Math.min(now.getTime(), Date.parse(game.start_time));
       let home: RosterEntry[] | null;
       let away: RosterEntry[] | null;
       let options: Parameters<typeof planGame>[7] = {};
@@ -389,19 +406,20 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
           away: { backToBack: playedDayBefore(boxGames, game.away.abbreviation, asOf) },
         };
       }
-      const built = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away }, walk.settings, options);
+      const built = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away }, settings, options);
       // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
       const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
-      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), walk.calibration, assistsPerGoal);
+      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), calibration, assistsPerGoal);
       if (!played && game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) === today) {
         const entry = lineGame(game, result.raw.margins, todayPayload, now, true);
-        if (entry) {
+        // Bets wait for a model that passed its check; the market is still archived to grade it.
+        if (entry && verified) {
           // DraftKings' player totals for the NHL player prop of the day. A missed feed posts no prop from this game.
           try {
             const quotes = parseNhlPropBets(await getJson(nhlPropBetsUrl(game.id)), now.toISOString().replace(/\.\d{3}Z$/, 'Z'));
             if (quotes.length) entry.props = {
               players: nhlPropPlayers(result.projection.players, result.raw.tally, (position, market) => ({
-                scale: biasFor(walk.calibration, position as NhlPosition, market), spread: walk.calibration.spread[market] ?? 1,
+                scale: biasFor(calibration, position as NhlPosition, market), spread: calibration.spread[market] ?? 1,
               })),
               quotes,
             };
@@ -409,7 +427,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
             console.error(`NHL player props ${game.id} were not loaded: ${message(error)}`);
           }
         }
-        priced.push(entry);
+        priced.push(verified ? entry : null);
         if (entry) {
           const at = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
           snapshots.push({ game: { eventId: entry.eventId, start: entry.start, home: entry.home.abbreviation, away: entry.away.abbreviation }, snapshot: lineSnapshot(entry, todayPayload, result.projection.home_win, result.raw.combined, at) });
@@ -425,7 +443,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       const note = played
         ? 'Simulated from box scores before puck drop, with the lineup and goalie that played. Not a spread or a total.'
         : 'Simulated from box scores before puck drop, with this game\'s injury report. The starting goalie is a chance, not a confirmation. Not a spread or a total.';
-      const plan = { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration), assists_per_goal: assistsPerGoal };
+      const plan = { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(calibration), assists_per_goal: assistsPerGoal };
       return { ...base, projection, projection_note: note, sim: { ...publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)), plan } };
     } catch (error) {
       console.error(`NHL simulation ${game.id} failed: ${message(error)}`);
@@ -436,9 +454,9 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
   for (const game of slateGames.sort((a, b) => a.start_time.localeCompare(b.start_time))) games.push(await card(game));
   const later: NhlFeedGame[] = [];
   for (const game of upcoming.sort((a, b) => a.start_time.localeCompare(b.start_time))) later.push(await card(game));
-  const note = useSim
+  const note = verified
     ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times from ${boxGames.length} completed ${year - 1}-${String(year).slice(2)} box scores. Goals and shots come from each team's offense and defense ratings and the likely starting goalie's save rate; a draw plays regulation, a pulled goalie, overtime and a shootout. Each skater's shots, goals and assists come from his recent share of his team's. Injured players sit and day-to-day players dress three games in five. Win chances, ranges and goal and point chances are calibrated on earlier games. No market line was used.`
-    : unfitted;
+    : 'Baseline simulation from box scores, not yet checked against home ice. No calibration and no bets.';
   writeDailyLines('nhl', priced, now);
   if (snapshots.length) {
     try {
@@ -460,12 +478,12 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
     dates: [yesterday, today],
     games,
     later,
-    model: { fitted: useSim, name: useSim ? NHL_MODEL_NAME : 'none', note, validation: walk ? publishedValidation(walk) : null },
+    model: { fitted: verified, name: NHL_MODEL_NAME, note, validation: walk ? publishedValidation(walk) : null },
   });
   console.log(
     `NHL slate: ${games.length} games in ${yesterday}..${today}, ${later.length} later; ${boxGames.length} box scores (${boxGames.length - before} new)${
       walk ? `, walk-forward Brier ${walk.winBrier} vs ${walk.baselineBrier} home ice on ${walk.games} games, settings ${JSON.stringify(walk.settings)}, calibration ${JSON.stringify(walk.calibration)}` : ''
-    }; simulation ${useSim ? 'shown' : 'not shown'}`,
+    }; simulation ${verified ? 'checked' : 'baseline'}`,
   );
 }
 

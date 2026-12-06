@@ -196,6 +196,12 @@ test('a college basketball card with a plan gets the Simulate button; a broken p
   const planned = renderCbbSlate(parseCbbSlate(JSON.stringify(slateWith(plannedCard(now), now)))!, now);
   assert.match(planned, /<div class="card-actions"><button type="button" data-cbb-simulate="c1">Simulate<\/button><\/div>/);
   assert.doesNotMatch(planned, /feed-proj-score/);
+  assert.doesNotMatch(planned, /Baseline/);
+  const baseline = slateWith(plannedCard(now), now);
+  baseline.model = { ...baseline.model, fitted: false };
+  const unchecked = renderCbbSlate(parseCbbSlate(JSON.stringify(baseline))!, now);
+  assert.match(unchecked, /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
+  assert.match(unchecked, /data-cbb-simulate="c1"/, 'and still offered');
   const older = slateWith(plannedCard(now), now);
   delete older.games[0]!.sim!.plan;
   const fallback = renderCbbSlate(parseCbbSlate(JSON.stringify(older))!, now);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pickShown, publishedStatBand } from '../scripts/build-nfl-slate.ts';
+import { hasNflHistory, nflSimBasis, pickShown, publishedStatBand } from '../scripts/build-nfl-slate.ts';
+import { baselineElo, fitElo, projectHomeWin } from '../src/nfl/elo.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedSlate } from '../src/feed.ts';
 import { packGame, parseNflCache, parseNflSummary, serializeNflCache, unpackGame } from '../src/nfl/boxscore.ts';
 import { parseInjuries, parseRoster } from '../src/nfl/espn.ts';
@@ -143,6 +144,36 @@ test('the walk-forward check fits a calibration on earlier weeks only', () => {
   assert.ok(Math.abs(fitBias(Array.from({ length: 200 }, () => ({ projected: 10, actual: 12 }))) - 1.1) < 1e-9);
 });
 
+test('the first four weeks still get a forecast: the simulation with no calibration, or Elo with fixed settings', () => {
+  const games = season(4);
+  const walk = walkForward(games, 300, 4, [0, 0.1]);
+  assert.ok(walk.games < 30);
+  const basis = nflSimBasis(walk);
+  assert.equal(basis.verified, false);
+  assert.equal(basis.calibration.temperature, 1);
+  assert.equal(nflSimBasis({ ...walk, games: 30, winBrier: 0.2499 }).verified, true);
+  assert.equal(nflSimBasis({ ...walk, games: 30, winBrier: 0.2501 }).verified, false);
+  assert.equal(nflSimBasis(null).calibration.temperature, 1);
+  const last = games.at(-1)!;
+  const asOf = Date.parse(last.start_time);
+  assert.ok(hasNflHistory(games, last.home.abbr, asOf));
+  assert.equal(hasNflHistory(games, last.home.abbr, Date.parse(games[0]!.start_time)), false);
+  const plan = planGame(games, last.home.abbr, last.away.abbr, false, asOf);
+  const sim = simulateGame(plan.home, plan.away, false, 500, 9, basis.calibration);
+  assert.ok(sim.projection.home_win > 0 && sim.projection.home_win < 1);
+  // Week one: no scores at all, so Elo gives the home edge alone.
+  const empty = baselineElo([]);
+  assert.ok(Math.abs(projectHomeWin(empty, 'BUF', 'MIA', false) - 0.5715) < 0.001);
+  assert.equal(projectHomeWin(empty, 'BUF', 'MIA', true), 0.5);
+  // Too few games for fitElo, but the baseline still moves with results.
+  const elo = [16, 32, 48, 64].map((count) => Array.from({ length: count }, (_, i) => ({ id: String(i), start_time: new Date(Date.UTC(2026, 8, 10 + Math.floor(i / 16) * 7, 18)).toISOString(), home: i % 2 ? 'BUF' : `T${i}`, away: i % 2 ? `T${i}` : 'BUF', home_score: i % 2 ? 30 : 10, away_score: i % 2 ? 10 : 30, neutral: false })));
+  for (const history of elo) {
+    assert.equal(fitElo(history), null, `${history.length} games are too few to test`);
+    const fit = baselineElo(history);
+    assert.ok(projectHomeWin(fit, 'BUF', 'MIA', false) > 0.6, 'a team that keeps winning is favoured');
+  }
+});
+
 test('the starter is last week\'s passer unless he has thrown far less than the leader', () => {
   const qb = (name: string, lastPassAtt: number, weightedPassAtt: number) => ({ name, lastPassAtt, weightedPassAtt });
   // A stand-in who started one game while the starter sat does not take over.
@@ -227,6 +258,10 @@ test('the NFL page shows the simulated score, the player table, and the walk-for
   assert.match(html, /Pass yds<\/p><p class="tile-value">225<\/p><\/div>/);
   assert.match(html, /Questionable · plays in 75% of draws · anytime TD 23%/);
   assert.equal(/odds|spread|moneyline/i.test(html), false);
+  assert.doesNotMatch(html, /Baseline/);
+  const baseline = parseFeedSlate(JSON.stringify({ ...slate, model: { ...slate.model, fitted: false } }), 'nfl');
+  assert.ok(baseline);
+  assert.match(renderFeedSlate(baseline, now), /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
   // A broken projection block fails the file, as a price would.
   const broken = JSON.parse(JSON.stringify(slate));
   broken.later[0].sim.players[0].stats.pass_yds.p10 = 400;

@@ -332,6 +332,8 @@ button.ghost:disabled { background: transparent; border-color: var(--border); }
 html[data-theme="light"] .chip[data-state="pre"] { background: #e3edfb; color: #1d5fbf; }
 html[data-theme="light"] .chip[data-state="live"] { background: #fde8e7; color: #b42318; }
 html[data-theme="light"] .chip[data-state="post"] { background: #eef1f5; color: #4a5a6e; }
+.chip[data-state="baseline"] { background: #2c2410; color: #ffd166; border-color: transparent; margin-left: auto; margin-right: 6px; }
+html[data-theme="light"] .chip[data-state="baseline"] { background: #fbf3dc; color: #8a6a00; }
 
 .chip-edit { background: #2c2410; color: #ffd166; border-color: transparent; margin-top: 10px; }
 html[data-theme="light"] .chip-edit { background: #fbf3dc; color: #8a6a00; }
