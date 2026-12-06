@@ -132,6 +132,69 @@ test('each draw adds up: skater goals and the shootout make the score, and a goa
   assert.ok(shooter.point >= shooter.goal);
 });
 
+test('empty-net goals are team shots no goalie faced: skater shots make the team total and saves plus goals against make shots faced', () => {
+  const { games } = nhlSeason(30, 6, 8);
+  const last = games.at(-1)!;
+  const plan = planGame(games, last.home.abbr, last.away.abbr, false, Date.parse(last.start_time) + 86_400_000);
+  // Everyone dresses and one goalie starts, so each draw's lines can be added up exactly.
+  for (const side of [plan.home, plan.away]) {
+    for (const skater of side.skaters) skater.play = 1;
+    side.goalies = [{ ...side.goalies[0]!, start: 1 }];
+  }
+  const draws = 3000;
+  const sim = simulateGame(plan.home, plan.away, false, draws, 5, IDENTITY_CALIBRATION);
+  let emptyNet = 0;
+  let oneGoal = 0;
+  for (let draw = 0; draw < draws; draw += 1) {
+    if (Math.abs(sim.raw.margins[draw]!) === 1) oneGoal += 1;
+    for (const [mine, theirs, shots] of [[plan.home, plan.away, sim.raw.homeShots], [plan.away, plan.home, sim.raw.awayShots]] as const) {
+      let skaterShots = 0;
+      let skaterGoals = 0;
+      for (const skater of mine.skaters) {
+        skaterShots += sim.raw.tally.get(skater.id)!.shots[draw]!;
+        skaterGoals += sim.raw.tally.get(skater.id)!.goals[draw]!;
+      }
+      assert.equal(skaterShots, shots[draw], `draw ${draw}: skater shots add up to the team's`);
+      const keeper = sim.raw.tally.get(theirs.goalies[0]!.id)!;
+      const into = skaterGoals - keeper.goals_against[draw]!;
+      assert.ok(into >= 0, `draw ${draw}: goals against never exceed goals scored`);
+      emptyNet += into;
+      assert.equal(keeper.saves[draw]! + keeper.goals_against[draw]! + into, shots[draw], `draw ${draw}: the goalie faced every shot but the empty-netters`);
+    }
+  }
+  const perGame = emptyNet / draws;
+  assert.ok(perGame > 0.2 && perGame < 0.55, `empty-net goals per game ${perGame}`);
+  assert.ok(oneGoal / draws > 0.3, `one-goal games ${oneGoal / draws}`);
+});
+
+test('with two goalies, the starter is the first one the play-by-play puts in net, not the one with more minutes', () => {
+  const { games } = nhlSeason(2, 9, 4);
+  const game = games[0]!;
+  const keeper = game.home.players.find((line) => line.position === 'G')!;
+  // A pulled starter: twenty minutes in net, then a reliever plays forty.
+  const relief = { ...keeper, id: 'relief', name: 'Relief Goalie', toi: 40 };
+  keeper.toi = 20;
+  game.home.players.push(relief);
+  const summary = summaryOf(game) as Record<string, unknown>;
+  const shooter = game.away.players.find((line) => line.position !== 'G')!;
+  const parsed = parseNhlSummary({ ...summary, plays: [
+    { sequenceNumber: '12', period: { number: 2 }, participants: [{ athlete: { id: shooter.id } }, { athlete: { id: 'relief' } }] },
+    { sequenceNumber: '3', period: { number: 1 }, participants: [{ athlete: { id: shooter.id } }, { athlete: { id: keeper.id } }] },
+  ] });
+  assert.ok(parsed);
+  assert.equal(parsed.home.starter, keeper.id);
+  assert.equal(starterOf(parsed.home)!.id, keeper.id);
+  assert.equal(parsed.away.starter, undefined, 'a side with one goalie records nothing extra');
+  // The start survives the cache, and a box with no play naming either goalie leaves it unknown.
+  const names: Record<string, string> = {};
+  const cache = { schema_version: 1 as const, season: 2027, through: null, names, games: [packGame(parsed, names)] };
+  const back = unpackGame(parseNhlCache(serializeNhlCache(cache))!.games[0]!, cache);
+  assert.equal(starterOf(back.home)!.id, keeper.id);
+  const unknown = parseNhlSummary(summary)!;
+  assert.equal(unknown.home.starter, null);
+  assert.equal(starterOf(unknown.home), null);
+});
+
 test('a lineup from a roster dresses twelve forwards and six defensemen and sits injured players', () => {
   const { games } = nhlSeason(20, 8, 4);
   const last = games.at(-1)!;

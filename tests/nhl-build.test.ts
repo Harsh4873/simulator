@@ -86,19 +86,14 @@ test('the NHL build reads the season once, caches its box scores and publishes t
     assert.ok(slate, 'published slate parses');
     assert.equal(slate.games.length, 2 + (byDay.get(lastDay)?.length ?? 0));
     assert.ok(slate.model.validation && slate.model.validation.games > 100);
-    const fitted = slate.model.fitted;
+    // Whether or not this random season passes the check, every card carries a forecast (a baseline one when it misses).
     const tonightCard = slate.games.find((game) => game.id === '900001')!;
-    if (fitted) {
-      assert.ok(tonightCard.sim);
-      assert.equal(tonightCard.sim.players.some((player) => player.id === `${teams[15]!.abbr}-0`), false, 'a player listed out does not dress');
-      assert.equal(tonightCard.sim.players.filter((player) => player.side === 'home' && player.position !== 'G').length, 17, 'the other seventeen skaters dress');
-      assert.ok(tonightCard.sim.players.some((player) => player.position === 'G'));
-      const final = slate.games.find((game) => game.status === 'final' && game.sim)!;
-      assert.ok(final.sim!.players.every((player) => player.actual !== undefined));
-    } else {
-      assert.equal(tonightCard.sim, null);
-      assert.match(tonightCard.projection_note, /did not beat home ice/);
-    }
+    assert.ok(tonightCard.sim);
+    assert.equal(tonightCard.sim.players.some((player) => player.id === `${teams[15]!.abbr}-0`), false, 'a player listed out does not dress');
+    assert.equal(tonightCard.sim.players.filter((player) => player.side === 'home' && player.position !== 'G').length, 17, 'the other seventeen skaters dress');
+    assert.ok(tonightCard.sim.players.some((player) => player.position === 'G'));
+    const final = slate.games.find((game) => game.status === 'final' && game.sim)!;
+    assert.ok(final.sim!.players.every((player) => player.actual !== undefined));
     // A second run reads only today's window: no season scoreboards and no box scores again.
     calls.length = 0;
     await buildNhlSlate(new Date(now.getTime() + 600_000));
