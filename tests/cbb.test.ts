@@ -19,7 +19,7 @@ import {
   DEFAULT_PLAY_RATES,
 } from '../src/cbb/model.ts';
 import { parseCbbSlate, renderCbbSlate, type CbbSlate } from '../src/cbb/slate.ts';
-import { publishedBand, seasonDays } from '../scripts/build-cbb-slate.ts';
+import { cbbBasis, publishedBand, seasonDays } from '../scripts/build-cbb-slate.ts';
 import { cbbSeason as season } from './helpers/cbb-season.ts';
 
 const summary = JSON.parse(readFileSync('tests/fixtures/cbb-summary.json', 'utf8')) as Record<string, unknown>;
@@ -260,6 +260,15 @@ test('the walk-forward check beats picking the home side and lands near 8 in 10 
   const walk = walkForward(results, games, majors, () => false, 200);
   assert.ok(walk.games > 60, `games ${walk.games}`);
   assert.ok(walk.win_brier < walk.base_brier, `${walk.win_brier} vs ${walk.base_brier}`);
+  assert.equal(cbbBasis(walk).verified, walk.games >= 60 && walk.win_brier < 0.25);
+  for (const missed of [{ ...walk, win_brier: 0.2501 }, { ...walk, base_brier: walk.win_brier - 0.0001 }, { ...walk, games: 59 }]) {
+    const basis = cbbBasis(missed);
+    assert.equal(basis.verified, false, 'a missed check is not verified');
+    assert.equal(basis.calibration.temperature, 1);
+    assert.deepEqual(basis.calibration.spread, {});
+    assert.equal(basis.calibration.side_sd, walk.calibration.side_sd, 'the measured scoring noise stays');
+  }
+  assert.equal(cbbBasis(null).verified, false);
   assert.ok(walk.from! >= '2026-11-16');
   for (const key of ['margin', 'combined', 'pts'] as const) {
     const share = walk.coverage[key]!;

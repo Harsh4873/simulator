@@ -2,6 +2,7 @@ import { frozenFields, frozenTag } from '../feed-freeze.ts';
 import { bookLine } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
+import { BASELINE_CHIP } from '../feed.ts';
 import { escapeHtml } from '../slate.ts';
 import { PLAYER_STATS, RATE_STATS, TEAM_STATS, type LeagueRates, type PublishedCbbCalibration, type TeamPlan } from './model.ts';
 
@@ -481,7 +482,7 @@ function simMarkup(card: CbbCard, sim: CbbGameSim): string {
   </div>`;
 }
 
-function renderCard(card: CbbCard): string {
+function renderCard(card: CbbCard, baseline: boolean): string {
   const where = card.neutral_site ? (card.venue ? `${card.venue} · neutral site` : 'Neutral site') : card.venue ?? `At ${card.home.short_name}`;
   const tag = card.conference_game && card.home.conference ? `<p class="tag">${escapeHtml(card.home.conference)} game</p>` : '';
   const score =
@@ -496,7 +497,7 @@ function renderCard(card: CbbCard): string {
       ? simMarkup(card, card.sim)
       : '';
   return `<article class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${chip(card.status)}</div>
+    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${baseline && card.sim ? BASELINE_CHIP : ''}${chip(card.status)}</div>
     ${frozenTag(card, tipClock)}
     <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>
     <p class="where">${escapeHtml(where)}</p>
@@ -506,8 +507,8 @@ function renderCard(card: CbbCard): string {
   </article>`;
 }
 
-function section(title: string, cards: readonly CbbCard[]): string {
-  return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)} <span class="cbb-count">${cards.length} ${cards.length === 1 ? 'game' : 'games'}</span></h2><div class="slate">${cards.map(renderCard).join('')}</div></section>`;
+function section(title: string, cards: readonly CbbCard[], baseline: boolean): string {
+  return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)} <span class="cbb-count">${cards.length} ${cards.length === 1 ? 'game' : 'games'}</span></h2><div class="slate">${cards.map((card) => renderCard(card, baseline)).join('')}</div></section>`;
 }
 
 function signed(value: number): string {
@@ -551,8 +552,8 @@ export function renderCbbSlate(slate: CbbSlate, now: Date): string {
   const next = cards.find((card) => card.status === 'scheduled' && Date.parse(card.start_time) > now.getTime());
   const meta = [`College basketball · ${slate.conferences.join(', ')}`, next ? `next tip ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(slate.generated_at)}`)}</p></div></div>`;
-  const windowHtml = [today, yesterday].map((day) => (byDay.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDay.get(day)!) : '')).join('');
-  const later = [...byDay.entries()].filter(([day]) => day > today).map(([day, rows]) => section(dayTitle(day), rows)).join('');
+  const windowHtml = [today, yesterday].map((day) => (byDay.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDay.get(day)!, !slate.model.fitted) : '')).join('');
+  const later = [...byDay.entries()].filter(([day]) => day > today).map(([day, rows]) => section(dayTitle(day), rows, !slate.model.fitted)).join('');
   const empty = windowHtml ? '' : `<p class="state">${current ? 'No major-conference games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
   return `${stale}${head}${ratingsMarkup(slate)}${windowHtml}${empty}${later}`;
 }

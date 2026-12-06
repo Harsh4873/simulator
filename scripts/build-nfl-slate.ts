@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { FEED_STATS, packRecent, parseFeedSlate, type FeedBand, type FeedRecentGame, type FeedGame, type FeedGameSim, type FeedPlayerSim, type FeedSlate, type FeedStat, type FeedValidation } from '../src/feed.ts';
 import { packGame, parseNflCache, parseNflSummary, serializeNflCache, unpackGame, type NflBoxGame, type NflCache } from '../src/nfl/boxscore.ts';
-import { ELO_MODEL_NAME, fitElo, projectHomeWin, type EloGame } from '../src/nfl/elo.ts';
+import { baselineElo, ELO_MODEL_NAME, fitElo, projectHomeWin, type EloGame } from '../src/nfl/elo.ts';
 import {
   espnRegularWeeks,
   espnSeasonType,
@@ -19,7 +19,7 @@ import {
   type NflRosterPlayer,
   type EspnGame,
 } from '../src/nfl/espn.ts';
-import { nflSeed, planGame, playedRoster, publishCalibration, publishPlan, simulateGame, walkForward, type Band, type GameProjection, type RosterEntry, type WalkForwardResult } from '../src/nfl/projection.ts';
+import { IDENTITY_CALIBRATION, nflSeed, planGame, playedRoster, publishCalibration, publishPlan, simulateGame, walkForward, type Band, type GameProjection, type NflCalibration, type RosterEntry, type WalkForwardResult } from '../src/nfl/projection.ts';
 
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
@@ -70,6 +70,18 @@ function publish(slate: FeedSlate): void {
   const tmp = `${OUT}.tmp`;
   writeFileSync(tmp, raw);
   renameSync(tmp, OUT);
+}
+
+/** The calibration the simulation plays with: the checked one when the check passed, else none on top of the noise. */
+export function nflSimBasis(walk: WalkForwardResult | null): { verified: boolean; calibration: NflCalibration } {
+  if (walk !== null && walk.games >= MIN_CHECKED_GAMES && walk.winBrier < 0.25) return { verified: true, calibration: walk.calibration };
+  const sigma = walk && walk.games > 0 ? walk.calibration.sigma : IDENTITY_CALIBRATION.sigma;
+  return { verified: false, calibration: { ...IDENTITY_CALIBRATION, sigma } };
+}
+
+/** A side needs at least one box score before kickoff to be simulated. */
+export function hasNflHistory(games: readonly NflBoxGame[], abbr: string, asOf: number): boolean {
+  return games.some((game) => (game.home.abbr === abbr || game.away.abbr === abbr) && Date.parse(game.start_time) < asOf);
 }
 
 function toCard(game: EspnGame, projection: FeedGame['projection'], note: string, sim: FeedGameSim | null = null): FeedGame {
@@ -346,20 +358,19 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
   } catch (error) {
     console.error(`NFL walk-forward check failed: ${error instanceof Error ? error.message : 'unknown error'}`);
   }
-  const useSim = walk !== null && walk.games >= MIN_CHECKED_GAMES && walk.winBrier < 0.25;
+  const { verified: useSim, calibration } = nflSimBasis(walk);
 
   const fit = history.length ? fitElo(history) : null;
   const showElo = fit !== null && fit.holdout_brier < 0.25;
-  const brier = fit ? fit.holdout_brier.toFixed(3) : null;
-  const eloNote = !fit
-    ? 'Projection is not fitted. Not enough completed games to test a score-only Elo.'
-    : showElo
-      ? `Elo win chance from completed ${year} scores. K ${fit.k}, home advantage ${fit.hfa} Elo points, ${fit.margin ? 'updates scaled by the winning margin' : 'win or loss only'}; chosen on earlier games after a warm-up. Holdout Brier ${brier} on the latest ${fit.holdout_games} games, which the choice did not see. No market line was used.`
-      : `Projection is not fitted. The score-only Elo did not beat a coin flip on held-out games (Brier ${brier} on ${fit.holdout_games} games).`;
+  // Week one and a failed check still get a win chance: Elo with fixed settings, labelled as a baseline on the page.
+  const elo = fit ?? baselineElo(history);
+  const eloNote = showElo && fit
+    ? `Elo win chance from completed ${year} scores. K ${fit.k}, home advantage ${fit.hfa} Elo points, ${fit.margin ? 'updates scaled by the winning margin' : 'win or loss only'}; chosen on earlier games after a warm-up. Holdout Brier ${fit.holdout_brier.toFixed(3)} on the latest ${fit.holdout_games} games, which the choice did not see. No market line was used.`
+    : 'Baseline Elo win chance from completed scores, not yet checked on held-out games.';
   const eloCard = (game: EspnGame): FeedGame => {
-    const note = showElo ? 'Elo win chance from completed scores before this game. Not a spread or a total.' : 'Projection is not fitted.';
-    if (!showElo || !fit) return toCard(game, null, note);
-    const homeWin = fit.pregame_home_win.get(game.id) ?? projectHomeWin(fit, game.home.abbreviation, game.away.abbreviation, game.neutral_site);
+    eloCards += 1;
+    const note = 'Elo win chance from completed scores before this game. Not a spread or a total.';
+    const homeWin = elo.pregame_home_win.get(game.id) ?? projectHomeWin(elo, game.home.abbreviation, game.away.abbreviation, game.neutral_site);
     return toCard(game, { kind: 'game', away_win: 1 - homeWin, home_win: homeWin, summary: `${game.away.abbreviation} ${percent(1 - homeWin)} · ${game.home.abbreviation} ${percent(homeWin)}` }, note);
   };
 
@@ -372,8 +383,12 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
     return recent.length ? { since: Math.max(...recent), asOf: now.getTime() } : undefined;
   }
   const byId = new Map(boxGames.map((game) => [game.id, game]));
+  let simCards = 0;
+  let eloCards = 0;
   const simCard = async (game: EspnGame): Promise<FeedGame> => {
-    if (!useSim || !walk) return eloCard(game);
+    // A team with no box score yet cannot be simulated; its game keeps the Elo win chance.
+    const kickoff = Math.min(now.getTime(), Date.parse(game.start_time));
+    if (!hasNflHistory(boxGames, game.home.abbreviation, kickoff) || !hasNflHistory(boxGames, game.away.abbreviation, kickoff)) return eloCard(game);
     try {
       let summary: unknown;
       try {
@@ -399,14 +414,15 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
       // The page replays the published plan with the same seed, so the published numbers come from that same plan.
       const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
       const postseason = game.season_type === 3;
-      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nflSeed(game.id), walk.calibration, postseason);
+      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nflSeed(game.id), calibration, postseason);
       const projection = result.projection;
       const homeWin = projection.home_win;
       const recent = recentGames(boxGames, new Set(projection.players.map((player) => player.id)), asOf);
       const sim: FeedGameSim = {
         ...publishedSim(projection, game.status === 'final' ? byId.get(game.id) ?? null : null, recent),
-        plan: { neutral: game.neutral_site, ...(postseason ? { postseason: true } : {}), home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration) },
+        plan: { neutral: game.neutral_site, ...(postseason ? { postseason: true } : {}), home: plans.home, away: plans.away, calibration: publishCalibration(calibration) },
       };
+      simCards += 1;
       return toCard(
         game,
         { kind: 'game', away_win: round3(1 - homeWin), home_win: round3(homeWin), summary: `${game.away.abbreviation} ${percent(1 - homeWin)} · ${game.home.abbreviation} ${percent(homeWin)}` },
@@ -422,9 +438,9 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
   for (const game of slateGames.sort((a, b) => a.start_time.localeCompare(b.start_time))) games.push(await simCard(game));
   const later: FeedGame[] = [];
   for (const game of upcoming) later.push(await simCard(game));
-  const simNote = walk
+  const simNote = useSim
     ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times from ${boxGames.length} completed ${year} box scores: team points from offense and defense ratings, drive by drive, and each player's targets, carries, yards and touchdowns from his recent share of his team's. Players listed out or doubtful sit; questionable players play three draws in four. Win chances, ranges and player means are calibrated on earlier weeks. No market line was used.`
-    : eloNote;
+    : 'Baseline simulation from box scores, not yet checked on earlier weeks. No calibration and no bets.';
   publish({
     sport: 'nfl',
     source: 'ESPN NFL scoreboard and box scores',
@@ -433,12 +449,13 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
     dates: [yesterday, today],
     games,
     later,
-    model: useSim && walk
-      ? { fitted: true, name: SIM_MODEL_NAME, note: simNote, holdout_games: walk.games, holdout_brier: walk.winBrier, validation: publishedValidation(walk) }
-      : { fitted: showElo, name: showElo ? ELO_MODEL_NAME : 'none', note: eloNote, holdout_games: fit?.holdout_games ?? null, holdout_brier: fit?.holdout_brier ?? null },
+    // `fitted` says the shown model passed its check; bets read only a fitted slate.
+    model: simCards && (useSim || !eloCards)
+      ? { fitted: useSim, name: SIM_MODEL_NAME, note: simNote, holdout_games: walk && walk.games ? walk.games : null, holdout_brier: walk && Number.isFinite(walk.winBrier) ? walk.winBrier : null, ...(walk && walk.games ? { validation: publishedValidation(walk) } : {}) }
+      : { fitted: showElo && !simCards, name: ELO_MODEL_NAME, note: eloNote, holdout_games: fit?.holdout_games ?? null, holdout_brier: fit?.holdout_brier ?? null },
   });
   console.log(
-    `NFL slate: ${games.length} games in ${yesterday}..${today}, ${later.length} later this week; ${useSim ? `simulated from ${boxGames.length} box scores (${added} new), walk-forward Brier ${walk!.winBrier} on ${walk!.games} games` : `Elo ${showElo ? 'shown' : 'not fitted'}`}`,
+    `NFL slate: ${games.length} games in ${yesterday}..${today}, ${later.length} later this week; ${simCards} simulated (${useSim ? 'checked' : 'baseline'}) from ${boxGames.length} box scores (${added} new)${walk ? `, walk-forward Brier ${walk.winBrier} on ${walk.games} games` : ''}; ${eloCards} Elo (${showElo ? 'checked' : 'baseline'})`,
   );
 }
 

@@ -149,4 +149,5 @@ test('the NFL slate reads each game once, and an invalid file gives none', () =>
   assert.deepEqual(nflGamesOf(JSON.stringify(feed)).map((game) => game.id), ['401873083', '401873084']);
   assert.deepEqual(nflGamesOf(''), []);
   assert.deepEqual(nflGamesOf(JSON.stringify({ ...feed, games: [{ ...nflGame(), spread: -3 }] })), [], 'the slate never carries a price');
+  assert.deepEqual(nflGamesOf(JSON.stringify({ ...feed, model: { ...feed.model, fitted: false } })), [], 'a baseline slate posts no bets');
 });

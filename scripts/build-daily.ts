@@ -197,7 +197,8 @@ async function fetchNflQuotes(date: string, now: Date): Promise<Map<string, Preg
 /** The NFL slate's games, each once. A missing or invalid file posts no NFL spread. */
 export function nflGamesOf(text: string): FeedGame[] {
   const slate = text ? parseFeedSlate(text, 'nfl') : null;
-  if (!slate) return [];
+  // A baseline slate has not passed its check: it is shown, but it posts no bets.
+  if (!slate || !slate.model.fitted) return [];
   const seen = new Set<string>();
   return [...slate.games, ...slate.later].filter((game) => {
     if (seen.has(game.id)) return false;

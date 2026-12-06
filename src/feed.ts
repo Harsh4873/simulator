@@ -511,6 +511,9 @@ export function chip(status: FeedStatus): string {
   return '<span class="chip" data-state="pre">Scheduled</span>';
 }
 
+/** On a card whose forecast comes from a model that has not passed its check yet. */
+export const BASELINE_CHIP = '<span class="chip" data-state="baseline">Baseline</span>';
+
 export function statusLine(game: FeedGame): string {
   const word = game.status === 'in_progress' ? 'in progress' : game.status;
   if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return word;
@@ -523,7 +526,7 @@ export function tipClock(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(date);
 }
 
-function renderGame(game: FeedGame): string {
+function renderGame(game: FeedGame, baseline: boolean): string {
   const where = game.listed
     ? game.competition
     : game.neutral_site
@@ -536,7 +539,7 @@ function renderGame(game: FeedGame): string {
   const competition = game.listed ? '' : game.competition ? `<p class="tag">${escapeHtml(game.competition)}</p>` : '';
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   return `<article class="game-card" style="${paletteStyle(accent(game.away), accent(game.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${chip(game.status)}</div>
+    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${baseline && (game.sim || game.projection) ? BASELINE_CHIP : ''}${chip(game.status)}</div>
     ${frozenTag(game, tipClock)}
     <h2 class="matchup">${sideMarkup(game.away, leftRole)}<span class="at">${between}</span>${sideMarkup(game.home, rightRole)}</h2>
     ${whereHtml}
@@ -617,8 +620,8 @@ function simMarkup(game: FeedGame, sim: FeedGameSim): string {
   </div>`;
 }
 
-function section(title: string, games: readonly FeedGame[]): string {
-  const cards = games.map((game) => renderGame(game)).join('');
+function section(title: string, games: readonly FeedGame[], baseline = false): string {
+  const cards = games.map((game) => renderGame(game, baseline)).join('');
   return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)}</h2><div class="slate">${cards}</div></section>`;
 }
 
@@ -648,9 +651,9 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
   }
   const windowHtml = [today, yesterday].map((day) => {
     const rows = byDate.get(day);
-    return rows ? section(day === today ? 'Today' : 'Yesterday', rows) : '';
+    return rows ? section(day === today ? 'Today' : 'Yesterday', rows, !slate.model.fitted) : '';
   }).join('');
-  const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows)).join('');
+  const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows, !slate.model.fitted)).join('');
   const emptyMessage = current ? `No ${sportName} games today or yesterday.` : 'This published slate has no games for today or yesterday.';
   const empty = `<p class="state">${emptyMessage}${later ? ' Upcoming games are below.' : ''}</p>`;
   return `${stale}${head}${windowHtml || empty}${later}`;

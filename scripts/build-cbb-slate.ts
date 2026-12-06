@@ -10,6 +10,7 @@ import { MAJOR_CONFERENCES, parseCbbRoster, parseCbbScoreboard, parseCbbSummary,
 import {
   cbbSeed,
   chicagoDay,
+  DEFAULT_CALIBRATION,
   expectedPoints,
   fitPlayRates,
   fitRatings,
@@ -23,6 +24,7 @@ import {
   walkForward,
   PLAYER_STATS,
   type Band,
+  type Calibration,
   type OutsideTest,
   type PlayerStat,
   type PriorRatings,
@@ -239,6 +241,16 @@ async function priorRatings(season: number): Promise<PriorRatings | null> {
   return { season: previous, off, def };
 }
 
+/**
+ * What the cards play with. A check that passed lends its calibration. One that missed, or could not run, still leaves a
+ * forecast: the ratings and box scores with their measured scoring noise and nothing fitted on top, which posts no bets.
+ */
+export function cbbBasis(walk: WalkForwardResult | null): { verified: boolean; calibration: Calibration } {
+  if (walk !== null && walk.games >= MIN_CHECKED_GAMES && walk.win_brier < 0.25 && walk.win_brier <= walk.base_brier) return { verified: true, calibration: walk.calibration };
+  if (!walk) return { verified: false, calibration: DEFAULT_CALIBRATION };
+  return { verified: false, calibration: { ...DEFAULT_CALIBRATION, shared_sd: walk.calibration.shared_sd, side_sd: walk.calibration.side_sd } };
+}
+
 function publish(slate: CbbSlate): void {
   // A started game keeps the forecast it was published with before the start.
   const previous = existsSync(OUT) ? parseCbbSlate(readFileSync(OUT, 'utf8')) : null;
@@ -327,7 +339,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   } catch (error) {
     console.error(`College basketball walk-forward check failed: ${message(error)}`);
   }
-  const fitted = walk !== null && walk.games >= MIN_CHECKED_GAMES && walk.win_brier < 0.25 && walk.win_brier <= walk.base_brier;
+  const { verified: fitted, calibration } = cbbBasis(walk);
 
   // 4. Cards for games with a major-conference team.
   const ratingsAt = new Map<number, TeamRatings>();
@@ -370,7 +382,6 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
       away: sideOf(game.away, conferenceOf(game.away.id)),
       home: sideOf(game.home, conferenceOf(game.home.id)),
     };
-    if (!fitted || !walk) return { ...base, sim: null, note: 'Projection is not fitted yet: too few checked games this season.' };
     try {
       // A game that has tipped is projected as it stood at tip-off; one still to come, from now and today's roster.
       const tipped = game.status !== 'scheduled' || Date.parse(game.start_time) <= now.getTime();
@@ -389,10 +400,11 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
         league: publishCbbLeague(league),
         home: publishCbbPlan(home),
         away: publishCbbPlan(away),
-        calibration: publishCbbCalibration(walk.calibration),
+        calibration: publishCbbCalibration(calibration),
       };
       const sim = playCbbPlan(plan, SIM_DRAWS, cbbSeed(game.id));
-      if (!tipped && game.status === 'scheduled' && chicagoDay(game.start_time) === today) {
+      // Bets wait for a model that passed its check.
+      if (fitted && !tipped && game.status === 'scheduled' && chicagoDay(game.start_time) === today) {
         priced.push(lineGame(game, sim.raw.homePoints.map((points, draw) => points - sim.raw.awayPoints[draw]!), todayPayload, now));
       }
       const result = publishedCbbSim(sim, plan, game.status === 'final' ? boxes.get(game.id) : undefined);
@@ -430,7 +442,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   const conferences = [...new Set(Object.values(MAJOR_CONFERENCES))];
   const note = fitted && walk
     ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times. Team points come from offense and defense ratings fitted on all ${cache.results.length.toLocaleString('en-US')} Division I scores this season, with a home-floor edge${walk.settings.halfLifeDays < 3650 ? ' and recent games counting more' : ''}${prior && walk.settings.carry ? `, each team starting from ${Math.round(walk.settings.carry * 100)}% of its rating at the end of last season` : ''}. Players' minutes, points, rebounds, assists and threes come from their recent box scores (${cache.games.length.toLocaleString('en-US')} games involving ${conferences.join(', ')} teams), split by minutes and per-minute rates. A player who missed his team's latest games plays only as often as such players have this season; ESPN publishes no college injury report. No market line was used.`
-    : 'Projection is not fitted yet: too few checked games this season.';
+    : 'Baseline simulation from ratings and box scores, not yet checked against home court. No calibration and no bets.';
   writeDailyLines('cbb', priced, now);
   publish({
     sport: 'cbb',
@@ -444,7 +456,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
     ratings,
     model: {
       fitted,
-      name: fitted ? CBB_MODEL_NAME : 'none',
+      name: CBB_MODEL_NAME,
       note,
       validation: walk && walk.games
         ? {
@@ -465,7 +477,7 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
   console.log(
     `CBB slate: ${cards.length} games in ${yesterday}..${today}, ${laterCards.length} tomorrow; ${majors.size} major teams; ${cache.results.length} D1 results (${readDays} new days), ${cache.games.length} box scores (${added} new, ${Math.max(0, wanted.length - fetchNow.length)} waiting); ` +
       (walk ? `walk-forward ${walk.games} games, Brier ${walk.win_brier} vs home ${walk.base_brier}, margin MAE ${walk.margin_mae}, settings ${JSON.stringify(walk.settings)}, calibration ${JSON.stringify(walk.calibration)}, play ${JSON.stringify(walk.play_rates)}, coverage ${JSON.stringify(walk.coverage)}, mae ${JSON.stringify(walk.mae)}; ` : 'no walk-forward; ') +
-      `prior ${prior ? Object.keys(prior.off).length + ' teams' : 'none'}; ${fitted ? 'simulated' : 'not fitted'}; ${((Date.now() - started) / 1000).toFixed(1)}s`,
+      `prior ${prior ? Object.keys(prior.off).length + ' teams' : 'none'}; ${fitted ? 'simulated' : 'baseline'}; ${((Date.now() - started) / 1000).toFixed(1)}s`,
   );
 }
 

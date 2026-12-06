@@ -4,6 +4,7 @@ import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import {
   banned,
+  BASELINE_CHIP,
   chip,
   DAY,
   laterTitle,
@@ -550,7 +551,7 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
   </div>`;
 }
 
-function renderGame(game: NhlFeedGame): string {
+function renderGame(game: NhlFeedGame, baseline: boolean): string {
   const where = game.neutral_site ? 'Neutral site' : game.venue;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   // A game with a published plan reads like an NFL or NBA card: the matchup, then Simulate, which opens the box score.
@@ -560,7 +561,7 @@ function renderGame(game: NhlFeedGame): string {
     ? simMarkup(game, game.sim)
     : game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
   return `<article class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${chip(game.status)}</div>
+    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${baseline && game.sim ? BASELINE_CHIP : ''}${chip(game.status)}</div>
     ${frozenTag(game, tipClock)}
     <h2 class="matchup">${sideMarkup(game.away, 'Away')}<span class="at">@</span>${sideMarkup(game.home, 'Home')}</h2>
     ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
@@ -569,8 +570,8 @@ function renderGame(game: NhlFeedGame): string {
   </article>`;
 }
 
-function section(title: string, games: readonly NhlFeedGame[]): string {
-  return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)}</h2><div class="slate">${games.map(renderGame).join('')}</div></section>`;
+function section(title: string, games: readonly NhlFeedGame[], baseline: boolean): string {
+  return `<section class="slate-day"><h2 class="slate-title">${escapeHtml(title)}</h2><div class="slate">${games.map((game) => renderGame(game, baseline)).join('')}</div></section>`;
 }
 
 export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
@@ -588,8 +589,8 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
     const day = chicagoDate(new Date(game.start_time));
     byDate.set(day, [...(byDate.get(day) ?? []), game]);
   }
-  const windowHtml = [today, yesterday].map((day) => (byDate.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDate.get(day)!) : '')).join('');
-  const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows)).join('');
+  const windowHtml = [today, yesterday].map((day) => (byDate.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDate.get(day)!, !slate.model.fitted) : '')).join('');
+  const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows, !slate.model.fitted)).join('');
   const empty = `<p class="state">${current ? 'No NHL games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
   return `${stale}${head}${windowHtml || empty}${later}`;
 }
