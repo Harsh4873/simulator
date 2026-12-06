@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fnv1a } from '../src/rng.ts';
+import { gameSeed } from '../src/rng.ts';
 import { ITERATIONS, simulate } from '../src/simulate.ts';
 import { parsePublishedSim, publishedIndex, summarizeSimulation, type PublishedExpectation } from '../src/published-sim.ts';
 import type { RateCard } from '../src/types.ts';
@@ -27,7 +27,7 @@ export function publishSims(options: { dataDir: string; iterations?: number; log
     }
     const started = Date.now();
     try {
-      const seed = fnv1a(`${eventId}:${card.generated_at ?? ''}`);
+      const seed = gameSeed(game, card.generated_at);
       const meta: Omit<PublishedExpectation, 'iterations'> = { event_id: eventId, ...base, seed };
       const text = JSON.stringify(summarizeSimulation(simulate(game, seed, iterations), meta));
       // The page applies this same check on load; a file that fails it here would only waste a request.

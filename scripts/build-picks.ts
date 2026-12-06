@@ -10,7 +10,7 @@ import { emptyLedger, ledgerKey, mergeOpen, openRows, parseLedger, refreshLast, 
 import { buildRecord, gameLeans, LEAN_BUCKETS, MIN_PLAY_SHARE, type Lean, type LedgerFile, type PicksFile } from '../src/picks.ts';
 import { chicagoDate } from '../src/date.ts';
 import { mapIsCurrent, MAP_MAX_AGE_DAYS, type PropCalibrationArtifact, type PropCalibrationGroup } from '../src/prop-calibration.ts';
-import { fnv1a } from '../src/rng.ts';
+import { gameSeed } from '../src/rng.ts';
 import { ITERATIONS, simulate } from '../src/simulate.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
 import type { PlayerSample, PropMarket } from '../src/props.ts';
@@ -287,7 +287,7 @@ async function main(): Promise<void> {
     previous,
     now,
     calibration,
-    draws: (game, rate) => simulate(rate, fnv1a(`${game.event_id}:${card.generated_at ?? ''}`), ITERATIONS).playerDraws,
+    draws: (_game, rate) => simulate(rate, gameSeed(rate, card.generated_at), ITERATIONS).playerDraws,
   });
   let written = 0;
   for (const ledger of ledgers.values()) if (writeIfChanged(join(ledgerDir, `${ledger.date}.json`), serializeLedger(ledger))) written += 1;

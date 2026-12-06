@@ -118,6 +118,7 @@ function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number): 
   const spread = game.spread_caption ? `<p class="spread">${escapeHtml(game.spread_caption)}</p>` : '';
   const thin = rate?.thin_rotation ? '<p class="tag">Thin rotation: the team is short-handed, so the open minutes use a typical player\'s production.</p>' : '';
   const label = ready ? 'Simulate' : escapeHtml(unavailable);
+  const forecast = rate?.frozen_at ? `<p class="tag" title="${escapeHtml(rate.frozen_at)}">Pre-tip forecast, ${escapeHtml(tipClock(rate.frozen_at))}</p>` : rate?.rebuilt ? '<p class="tag">Rebuilt after tip</p>' : '';
   const edited = edits ? `<p class="chip chip-edit">${edits} lineup change${edits === 1 ? '' : 's'}</p>` : '';
   const lineups = rate && rate.players.length ? `<button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Lineups</button>` : '';
   return `<article class="game-card" style="${paletteStyle(game.away, game.home)}">
@@ -127,6 +128,7 @@ function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number): 
     ${season}
     ${spread}
     ${thin}
+    ${forecast}
     ${edited}
     <div class="card-actions"><button type="button" data-event="${escapeHtml(game.event_id)}"${ready ? '' : ' disabled'}>${label}</button>${lineups}</div>
   </article>`;

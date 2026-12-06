@@ -31,19 +31,27 @@ export function concentrate(weight:number,exponent:number):number{
  return weight>0?weight**exponent:0;
 }
 
-/** Attempts, free-throw trips, assists and rebounds by player inside each reconstructed lineup stint. */
+/**
+ * Attempts, free-throw trips, assists and rebounds by player inside each reconstructed lineup stint. Each game's
+ * weights come from the season through the previous game; its own box joins the totals only after its stints are read.
+ */
 export function stintObservations(events:CompletedEvent[]):{shots:Observation[];trips:Observation[];assists:Observation[];rebounds:Observation[]}{
  const totals=new Map<string,{minutes:number;fga:number;fta:number;ast:number;reb:number}>();
- for(const e of events)for(const p of e.players){
-  if(!(p.minutes>0))continue;
-  const key=`${e.season}:${p.athlete_id}`,t=totals.get(key)??{minutes:0,fga:0,fta:0,ast:0,reb:0};
-  t.minutes+=p.minutes;t.fga+=p.fga;t.fta+=p.fta;t.ast+=p.ast;t.reb+=p.reb;totals.set(key,t);
- }
  const rate=(season:number,id:string,key:'fga'|'fta'|'ast'|'reb')=>{const t=totals.get(`${season}:${id}`);return t&&t.minutes>=60?Math.max(0.01,t[key]/t.minutes):null;};
  const shots:Observation[]=[],trips:Observation[]=[],assists:Observation[]=[],rebounds:Observation[]=[];
- for(const e of events){
+ const ordered=[...events].sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time)||a.event_id.localeCompare(b.event_id));
+ for(const e of ordered){
+  observe(e);
+  for(const p of e.players){
+   if(!(p.minutes>0))continue;
+   const key=`${e.season}:${p.athlete_id}`,t=totals.get(key)??{minutes:0,fga:0,fta:0,ast:0,reb:0};
+   t.minutes+=p.minutes;t.fga+=p.fga;t.fta+=p.fta;t.ast+=p.ast;t.reb+=p.reb;totals.set(key,t);
+  }
+ }
+ return {shots,trips,assists,rebounds};
+ function observe(e:CompletedEvent):void{
   const {stints}=historicalStints(e);
-  if(!stints.length||!e.play_history)continue;
+  if(!stints.length||!e.play_history)return;
   const time=Date.parse(e.start_time),plays=e.play_history.plays;
   for(const s of stints){
    const start=s.end_seconds+s.seconds;
@@ -77,7 +85,6 @@ export function stintObservations(events:CompletedEvent[]):{shots:Observation[];
    }
   }
  }
- return {shots,trips,assists,rebounds};
 }
 
 function logLikelihood(observations:Observation[],exponent:number):number{
@@ -89,12 +96,15 @@ function logLikelihood(observations:Observation[],exponent:number):number{
  return total;
 }
 
-/** Exponents chosen on the earlier 70% of games and kept only where they beat proportional splitting on the later 30%. */
+/** Exponents chosen on the earlier 70% of stints (cut between games) and kept only where they beat proportional splitting on the later 30%. */
 export function fitUsageConcentration(events:CompletedEvent[]):UsageConcentration{
  const {shots,trips,assists,rebounds}=stintObservations(events);
  if(shots.length<2000)return empty(shots.length,'Fewer than 2,000 lineup stints with attempts');
  const fit=(observations:Observation[])=>{
-  const sorted=[...observations].sort((a,b)=>a.time-b.time),cut=Math.floor(sorted.length*0.7);
+  const sorted=[...observations].sort((a,b)=>a.time-b.time);
+  // Split on whole games: every stint of the game at the 70% mark goes to the later set.
+  let cut=Math.floor(sorted.length*0.7);
+  while(cut>0&&sorted[cut-1].time===sorted[cut]?.time)cut--;
   const train=sorted.slice(0,cut),hold=sorted.slice(cut);
   let best=1,bestLL=-Infinity;
   for(let e=USAGE_EXPONENT_RANGE[0];e<=USAGE_EXPONENT_RANGE[1]+1e-9;e+=0.05){const v=logLikelihood(train,e);if(v>bestLL){bestLL=v;best=Math.round(e*100)/100;}}
