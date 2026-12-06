@@ -1,5 +1,7 @@
 import { bestSpreadOffer } from './daily-spread.ts';
-import { nflUpcomingToday, type DailyOffer } from './daily-price.ts';
+import { compareOffers, currentDailyPrice, nflUpcomingToday, type DailyOffer } from './daily-price.ts';
+import { withinDailyPropOdds } from './daily-prop.ts';
+import { americanBreakEven, profitPerStake, PROP_POLICY } from './props.ts';
 import { pregameSpreadQuotes } from './spread-quotes.ts';
 import type { SpreadQuote } from './types.ts';
 
@@ -19,6 +21,8 @@ export interface DailyLineGame {
   /** Home final margin and how many draws ended with it. */
   margins: [number, number][];
   quotes: SpreadQuote[];
+  /** NHL only: the players' simulated stats and DraftKings' current player totals. */
+  props?: { players: NhlPropPlayer[]; quotes: NhlPropQuote[] };
 }
 
 export interface DailyLinesFile {
@@ -52,16 +56,18 @@ interface LineSource {
 }
 
 /**
- * One game's line entry, or null when the scoreboard prices none of its spreads now or moved its start. The prices are
+ * One game's line entry, or null when the scoreboard moved its start or (unless kept for its player props) prices none
+ * of its spreads now. The prices are
  * stamped with the build's clock, to the second.
  */
-export function lineGame(game: LineSource, margins: ArrayLike<number>, scoreboard: unknown, now: Date): DailyLineGame | null {
+export function lineGame(game: LineSource, margins: ArrayLike<number>, scoreboard: unknown, now: Date, keepUnpriced = false): DailyLineGame | null {
   const priced = pregameSpreadQuotes(scoreboard, now.toISOString().replace(/\.\d{3}Z$/, 'Z')).get(game.id);
-  if (!priced || Date.parse(priced.start) !== Date.parse(game.start_time) || !margins.length) return null;
+  if (priced && Date.parse(priced.start) !== Date.parse(game.start_time)) return null;
+  if ((!priced && !keepUnpriced) || !margins.length) return null;
   const side = ({ name, abbreviation }: { name: string; abbreviation: string }) => ({ name, abbreviation });
   return {
     eventId: game.id, start: new Date(Date.parse(game.start_time)).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    home: side(game.home), away: side(game.away), margins: marginCounts(margins), quotes: priced.quotes,
+    home: side(game.home), away: side(game.away), margins: marginCounts(margins), quotes: priced?.quotes ?? [],
   };
 }
 
@@ -101,4 +107,205 @@ export function dailyLineSpread(game: DailyLineGame, league: LineLeague, now: Da
     { eventId: game.eventId, start: game.start, home: game.home, away: game.away },
     expandMargins(game.margins), game.quotes, now, { released: false, evidence: UNRELEASED[league] },
   );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// NHL player props: DraftKings' two-sided player totals as ESPN carries them, priced from the same simulated draws.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const NHL_PROP_MARKETS = ['shots', 'points', 'assists', 'saves'] as const;
+export type NhlPropMarket = (typeof NHL_PROP_MARKETS)[number];
+
+const PROP_TYPE: Readonly<Record<string, NhlPropMarket>> = {
+  'Total Shots on Goal': 'shots', 'Total Points': 'points', 'Total Assists': 'assists', 'Total Saves': 'saves',
+};
+const MARKET_WORD: Readonly<Record<NhlPropMarket, string>> = { shots: 'shots on goal', points: 'points', assists: 'assists', saves: 'saves' };
+
+export interface NhlPropQuote {
+  athlete_id: string;
+  market: NhlPropMarket;
+  line: number;
+  over_odds: number;
+  under_odds: number;
+  book: string;
+  captured_at: string;
+}
+
+export interface NhlPropPlayer {
+  id: string;
+  name: string;
+  /** Share of draws he dressed, or for a goalie, started. */
+  play: number;
+  /** For each market, the stat and how many of his played draws ended with it. */
+  counts: Partial<Record<NhlPropMarket, [number, number][]>>;
+  /** Calibrated chances of a point and an assist when he plays, which a 0.5 line reads instead of the raw draws. */
+  point?: number;
+  assist?: number;
+}
+
+/** ESPN's odds feed for one NHL game's DraftKings player props. */
+export function nhlPropBetsUrl(eventId: string): string {
+  return `https://sports.core.api.espn.com/v2/sports/hockey/leagues/nhl/events/${eventId}/competitions/${eventId}/odds/100/propBets?limit=1000`;
+}
+
+function americanOf(value: unknown): number | null {
+  const text = typeof value === 'string' ? value.trim().toUpperCase() : typeof value === 'number' ? String(value) : '';
+  if (text === 'EVEN' || text === 'EV') return 100;
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const odds = Number(text);
+  return Number.isSafeInteger(odds) && Math.abs(odds) >= 100 ? odds : null;
+}
+
+/**
+ * The two-sided player totals in one game's prop feed. The feed lists each player's line as two rows, the over first
+ * and then the under: checked against the same player's one-sided milestone prices, the first row matched the over in
+ * every pair whose prices differ. A line listed more or fewer than twice is skipped.
+ */
+export function parseNhlPropBets(payload: unknown, capturedAt: string): NhlPropQuote[] {
+  const items = payload && typeof payload === 'object' && Array.isArray((payload as { items?: unknown }).items) ? (payload as { items: unknown[] }).items : [];
+  const rows = new Map<string, number[]>();
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as { type?: { name?: unknown }; athlete?: { $ref?: unknown }; current?: { target?: { value?: unknown } }; odds?: { american?: { value?: unknown } } };
+    const market = typeof item.type?.name === 'string' ? PROP_TYPE[item.type.name] : undefined;
+    const athlete = typeof item.athlete?.$ref === 'string' ? /\/athletes\/(\d+)/.exec(item.athlete.$ref)?.[1] : undefined;
+    const line = item.current?.target?.value;
+    const odds = americanOf(item.odds?.american?.value);
+    if (!market || !athlete || typeof line !== 'number' || !Number.isFinite(line) || line < 0 || !Number.isInteger(line * 2) || odds === null) continue;
+    const key = `${athlete}|${market}|${line}`;
+    rows.set(key, [...(rows.get(key) ?? []), odds]);
+  }
+  const quotes: NhlPropQuote[] = [];
+  for (const [key, odds] of rows) {
+    if (odds.length !== 2) continue;
+    const [athlete_id, market, line] = key.split('|') as [string, NhlPropMarket, string];
+    quotes.push({ athlete_id, market, line: Number(line), over_odds: odds[0]!, under_odds: odds[1]!, book: 'DraftKings', captured_at: capturedAt });
+  }
+  return quotes;
+}
+
+/** Below this share of draws dressed (or started, for a goalie) a player's prop is not posted: he may not play. */
+export const NHL_PROP_MIN_PLAY = 0.85;
+
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const points = (edge: number) => (Math.abs(edge) * 100).toFixed(1);
+
+/**
+ * The best NHL player prop on one game, by the same rules as a team bet: a current price inside the prop odds window,
+ * enough decided draws, no extreme edge, and the edge, noise and return bars for an unproven edge. Below the bar the
+ * prop the simulation favors most over the market is still offered, thin edge or no edge. Never a qualified pick: NHL
+ * prop leans have no graded record.
+ */
+export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null {
+  if (!nflUpcomingToday({ status: 'scheduled', start_time: game.start }, now) || !game.props) return null;
+  const players = new Map(game.props.players.map((player) => [player.id, player]));
+  const offers: DailyOffer[] = [];
+  for (const quote of game.props.quotes) {
+    const player = players.get(quote.athlete_id);
+    const counts = player?.counts[quote.market];
+    if (!player || !counts?.length || player.play < NHL_PROP_MIN_PLAY || !currentDailyPrice(quote.captured_at, game.start, now)) continue;
+    let over = 0;
+    let under = 0;
+    let total = 0;
+    for (const [value, count] of counts) {
+      total += count;
+      if (value > quote.line) over += count;
+      else if (value < quote.line) under += count;
+    }
+    const decided = over + under;
+    if (decided < PROP_POLICY.minDecided) continue;
+    let overChance = over / decided;
+    // A half-point line on points or assists is the calibrated chance of one, checked on earlier games.
+    const calibrated = quote.line === 0.5 ? (quote.market === 'points' ? player.point : quote.market === 'assists' ? player.assist : undefined) : undefined;
+    if (calibrated !== undefined && calibrated > 0 && calibrated < 1) overChance = calibrated;
+    const overNeed = americanBreakEven(quote.over_odds);
+    const underNeed = americanBreakEven(quote.under_odds);
+    if (overNeed === null || underNeed === null) continue;
+    const noVigOver = overNeed / (overNeed + underNeed);
+    const sides = (['over', 'under'] as const).map((side) => {
+      const odds = side === 'over' ? quote.over_odds : quote.under_odds;
+      const probability = side === 'over' ? overChance : 1 - overChance;
+      const need = side === 'over' ? overNeed : underNeed;
+      const wins = probability * decided;
+      const ev = (wins * (profitPerStake(odds) ?? 0) - (decided - wins)) / total;
+      return { side, odds, probability, need, edge: probability - need, ev, market: side === 'over' ? noVigOver : 1 - noVigOver };
+    });
+    if (sides.some((row) => row.edge >= PROP_POLICY.extremeEdge)) continue;
+    const mean = counts.reduce((sum, [value, count]) => sum + value * count, 0) / total;
+    const word = MARKET_WORD[quote.market];
+    for (const { side, odds, probability, need, edge, ev, market } of sides) {
+      if (!withinDailyPropOdds(odds)) continue;
+      const noise = Math.sqrt(probability * (1 - probability) / decided) * PROP_POLICY.noiseMultiple;
+      const read = `the simulation has it at ${percent(probability)} against the market’s ${percent(market)}`;
+      let grade: DailyOffer['grade'];
+      let evidence: string;
+      if (edge >= PROP_POLICY.leanEdge && edge > noise && ev >= PROP_POLICY.leanReturn) {
+        grade = 'EDGE';
+        evidence = `Not a qualified pick: ${read}, but NHL prop leans are not graded against results yet.`;
+      } else if (edge > 0 && ev > 0) {
+        grade = 'THIN';
+        evidence = `Below the edge bar: ${read}; its chance clears the ${percent(need)} break-even by ${points(edge)} points.`;
+      } else {
+        grade = 'TOP';
+        evidence = `No edge at this price: ${read}, under the ${percent(need)} break-even. It was the prop the simulation favored most over the market when posted, not a qualified pick.`;
+      }
+      offers.push({
+        eventId: game.eventId, title: `${player.name} ${side === 'over' ? 'Over' : 'Under'} ${quote.line} ${word}`,
+        projectionLabel: `Model projection ${mean.toFixed(1)} ${word}`,
+        matchup: `${game.away.abbreviation} at ${game.home.abbreviation}`, tip: game.start, pricedAt: quote.captured_at, book: quote.book,
+        odds, modelProbability: probability, breakEven: need, expectedReturn: ev, grade, evidence, rank: probability - market,
+        settle: { kind: 'nhl_prop', athlete_id: player.id, market: quote.market, side, line: quote.line },
+      });
+    }
+  }
+  return offers.sort(compareOffers)[0] ?? null;
+}
+
+/** How the page's ranges are calibrated on earlier games: a scale on the mean and a pull of each draw toward the median. */
+export type NhlPropCalibration = (position: string, market: NhlPropMarket) => { scale: number; spread: number };
+
+/** Counts of calibrated values, to a tenth: each draw scaled, then pulled toward the median like the page's ranges. */
+export function calibratedCounts(values: readonly number[], scale: number, spread: number): [number, number][] {
+  const scaled = values.map((value) => value * scale);
+  const sorted = [...scaled].sort((a, b) => a - b);
+  const median = sorted.length ? (sorted[(sorted.length - 1) >> 1]! + sorted[sorted.length >> 1]!) / 2 : 0;
+  const counts = new Map<number, number>();
+  for (const value of scaled) {
+    const key = Math.round((median + (value - median) * spread) * 10) / 10;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * The players' simulated prop stats from the draws each played, calibrated the way the page's ranges are, with the
+ * calibrated point and assist chances.
+ */
+export function nhlPropPlayers(
+  players: readonly { id: string; name: string; play: number; position: string; point: number; assist: number }[],
+  tally: ReadonlyMap<string, { active: ArrayLike<number>; shots: ArrayLike<number>; goals: ArrayLike<number>; assists: ArrayLike<number>; saves: ArrayLike<number> }>,
+  calibration: NhlPropCalibration,
+): NhlPropPlayer[] {
+  return players.flatMap((player): NhlPropPlayer[] => {
+    const row = tally.get(player.id);
+    if (!row) return [];
+    const played = (value: (draw: number) => number) => {
+      const out: number[] = [];
+      for (let draw = 0; draw < row.active.length; draw += 1) if (row.active[draw]) out.push(value(draw));
+      return out;
+    };
+    const counts = (market: NhlPropMarket, values: number[]) => {
+      const { scale, spread } = calibration(player.position, market);
+      return calibratedCounts(values, scale, spread);
+    };
+    if (player.position === 'G') return [{ id: player.id, name: player.name, play: player.play, counts: { saves: counts('saves', played((d) => row.saves[d]!)) } }];
+    return [{
+      id: player.id, name: player.name, play: player.play, point: player.point, assist: player.assist,
+      counts: {
+        shots: counts('shots', played((d) => row.shots[d]!)),
+        points: counts('points', played((d) => row.goals[d]! + row.assists[d]!)),
+        assists: counts('assists', played((d) => row.assists[d]!)),
+      },
+    }];
+  });
 }

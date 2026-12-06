@@ -48,7 +48,8 @@ export function gradeRank(grade: DailyGrade): number {
 /** How a pick settles: the side and handicap of a spread, or the player, stat, side and line of a prop. */
 export type DailySettle =
   | { kind: 'spread'; side: 'home' | 'away'; home_spread: number; home: string; away: string }
-  | { kind: 'prop'; athlete_id: string; market: PropMarket; side: PropSide; line: number };
+  | { kind: 'prop'; athlete_id: string; market: PropMarket; side: PropSide; line: number }
+  | { kind: 'nhl_prop'; athlete_id: string; market: 'shots' | 'points' | 'assists' | 'saves'; side: PropSide; line: number };
 
 export interface DailyOffer {
   eventId: string;
@@ -89,8 +90,9 @@ function validSettle(value: unknown): value is DailySettle {
     return (settle.side === 'home' || settle.side === 'away') && finite(settle.home_spread) && Number.isInteger(2 * settle.home_spread) &&
       text(settle.home) && text(settle.away);
   }
-  return settle.kind === 'prop' && text(settle.athlete_id) && text(settle.market) && (settle.side === 'over' || settle.side === 'under') &&
-    finite(settle.line) && settle.line >= 0;
+  if (settle.kind === 'nhl_prop' && !['shots', 'points', 'assists', 'saves'].includes(settle.market as string)) return false;
+  return (settle.kind === 'prop' || settle.kind === 'nhl_prop') && text(settle.athlete_id) && text(settle.market) &&
+    (settle.side === 'over' || settle.side === 'under') && finite(settle.line) && settle.line >= 0;
 }
 
 export function isDailyOffer(value: unknown): value is DailyOffer {

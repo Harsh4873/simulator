@@ -226,7 +226,7 @@ test('scoreboard finals come only from completed games, and a malformed ledger f
 });
 
 test('player props keep two picks up at a time, from different games, and refill a slot when its game tips', () => {
-  assert.deepEqual(DAILY_SLOTS, { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1 });
+  assert.deepEqual(DAILY_SLOTS, { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1, nhl_prop: 1 });
   const prop = (eventId: string, tip: string, expectedReturn: number, athlete = eventId): DailyOffer => offer(eventId, 'Guard Name', tip, expectedReturn, {
     title: `Guard ${athlete} Over 20.5 points`, settle: { kind: 'prop', athlete_id: athlete, market: 'pts', side: 'over', line: 20.5 },
   });

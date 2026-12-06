@@ -3,14 +3,15 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { writeDailyLines } from './daily-lines-file.ts';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
-import { lineGame, type DailyLineGame } from '../src/daily-lines.ts';
+import { lineGame, nhlPropBetsUrl, nhlPropPlayers, parseNhlPropBets, type DailyLineGame } from '../src/daily-lines.ts';
 import type { FeedProjection } from '../src/feed.ts';
 import { parseEspnScoreboard, parseInjuries, type EspnGame } from '../src/nfl/espn.ts';
-import { packGame, parseNhlCache, parseNhlSummary, serializeNhlCache, unpackGame, type NhlBoxGame, type NhlCache } from '../src/nhl/boxscore.ts';
+import { packGame, parseNhlCache, type NhlPosition, parseNhlSummary, serializeNhlCache, unpackGame, type NhlBoxGame, type NhlCache } from '../src/nhl/boxscore.ts';
 import { datesBetween, nhlStatuses, parseNhlRoster, type NhlRosterPlayer } from '../src/nhl/espn.ts';
 import { parseNhlSlate, type NhlBand, type NhlFeedGame, type NhlFeedPlayer, type NhlFeedSim, type NhlFeedSlate, type NhlFeedStat, type NhlFeedValidation } from '../src/nhl/feed.ts';
 import { playerDists, recentLog } from '../src/nhl/props-data.ts';
 import {
+  biasFor,
   leagueAssistsPerGoal,
   nhlSeed,
   planGame,
@@ -380,7 +381,24 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
       const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
       const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), walk.calibration, assistsPerGoal);
-      if (!played && game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) === today) priced.push(lineGame(game, result.raw.margins, todayPayload, now));
+      if (!played && game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) === today) {
+        const entry = lineGame(game, result.raw.margins, todayPayload, now, true);
+        if (entry) {
+          // DraftKings' player totals for the NHL player prop of the day. A missed feed posts no prop from this game.
+          try {
+            const quotes = parseNhlPropBets(await getJson(nhlPropBetsUrl(game.id)), now.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+            if (quotes.length) entry.props = {
+              players: nhlPropPlayers(result.projection.players, result.raw.tally, (position, market) => ({
+                scale: biasFor(walk.calibration, position as NhlPosition, market), spread: walk.calibration.spread[market] ?? 1,
+              })),
+              quotes,
+            };
+          } catch (error) {
+            console.error(`NHL player props ${game.id} were not loaded: ${message(error)}`);
+          }
+        }
+        priced.push(entry);
+      }
       const homeWin = result.projection.home_win;
       const projection: FeedProjection = {
         kind: 'game',

@@ -94,3 +94,59 @@ test('an older published file without the new leagues still reads, and each leag
   assert.match(cbbState.notes[0] ?? '', /^No college basketball games left today\. The next team bet posts on game day, Sunday, Dec 6\.$/);
   assert.equal(leagueDailyPanelState(null, 'nhl_spread', games, morning).status, 'unavailable');
 });
+
+const propRow = (type: string, athlete: string, line: number, odds: string) => ({
+  athlete: { $ref: `http://sports.core.api.espn.com/v2/sports/hockey/leagues/nhl/seasons/2027/athletes/${athlete}?lang=en` },
+  type: { name: type }, current: { target: { value: line } }, odds: { american: { value: odds } },
+});
+
+test('NHL player totals read as over-then-under pairs, and a lone or one-sided row is skipped', async () => {
+  const { parseNhlPropBets } = await import('../src/daily-lines.ts');
+  const payload = { items: [
+    propRow('Total Shots on Goal', '11', 2.5, '-120'), propRow('Total Shots on Goal', '11', 2.5, '+100'),
+    propRow('Total Saves', '30', 24.5, 'EVEN'), propRow('Total Saves', '30', 24.5, '-130'),
+    propRow('Total Points', '12', 0.5, '+120'),
+    propRow('Anytime Goalscorer', '11', 0.5, '+300'),
+  ] };
+  assert.deepEqual(parseNhlPropBets(payload, '2026-12-05T18:00:00Z'), [
+    { athlete_id: '11', market: 'shots', line: 2.5, over_odds: -120, under_odds: 100, book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z' },
+    { athlete_id: '30', market: 'saves', line: 24.5, over_odds: 100, under_odds: -130, book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z' },
+  ]);
+});
+
+test('the NHL player prop of the day is priced from the calibrated draws, posted, and graded on the box score', async () => {
+  const { calibratedCounts, dailyNhlProp } = await import('../src/daily-lines.ts');
+  // Shots pulled halfway toward a median of 3: draws of 1 and 5 become 2 and 4.
+  assert.deepEqual(calibratedCounts([1, 3, 3, 5], 1, 0.5), [[2, 1], [3, 2], [4, 1]]);
+  const entry = lineGame(game, margins, board, morning)!;
+  entry.props = {
+    players: [{ id: '11', name: 'Sky Shooter', play: 0.97, counts: { shots: [[1, 3000], [2, 2500], [3, 2500], [4, 2000]] } }],
+    quotes: [{ athlete_id: '11', market: 'shots', line: 2.5, over_odds: 140, under_odds: -170, book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z' }],
+  };
+  const offer = dailyNhlProp(entry, morning)!;
+  assert.equal(offer.title, 'Sky Shooter Over 2.5 shots on goal');
+  assert.equal(offer.modelProbability, 0.45);
+  assert.equal(offer.grade, 'EDGE');
+  assert.deepEqual(offer.settle, { kind: 'nhl_prop', athlete_id: '11', market: 'shots', side: 'over', line: 2.5 });
+  assert.equal(dailyNhlProp({ ...entry, props: { ...entry.props, players: [{ ...entry.props.players[0]!, play: 0.5 }] } }, morning), null, 'a doubtful player is skipped');
+
+  const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [entry] };
+  const days = new Map<string, DailyLedgerDay>();
+  const base = { slate: { date: '2026-12-04', games: [] } as unknown as Slate, card: { games: [] } as unknown as RateCard, picks: null, calibration: null, events: new Map(), days, lines: { nhl } };
+  const first = buildDaily({ ...base, finals: new Map(), now: morning });
+  assert.deepEqual(first.posted.map((pick) => pick.category).sort(), ['nhl_prop', 'nhl_spread']);
+  const later = new Date('2026-12-06T04:00:00Z');
+  const finals = new Map([['401', { home: 4, away: 2 }]]);
+  const waiting = buildDaily({ ...base, finals, now: later });
+  assert.equal(waiting.file.record.nhl_prop.pending, 1, 'the prop waits for the box score');
+  const line = (id: string, shots: number) => ({ id, name: 'x', position: 'W' as const, toi: 15, goals: 0, assists: 0, shots, blocks: 0, shots_against: 0, saves: 0 });
+  const box = { id: '401', home: { players: [line('11', 3)] }, away: { players: [] } } as unknown as import('../src/nhl/boxscore.ts').NhlBoxGame;
+  const graded = buildDaily({ ...base, finals, now: later, nhlBoxes: new Map([['401', box]]) });
+  assert.deepEqual([graded.file.record.nhl_prop.wins, graded.file.record.nhl_prop.units], [1, 1.4]);
+  const sat = { ...box, home: { players: [line('99', 3)] } } as typeof box;
+  const days2 = new Map<string, DailyLedgerDay>();
+  buildDaily({ ...base, days: days2, finals: new Map(), now: morning });
+  const voided = buildDaily({ ...base, days: days2, finals, now: later, nhlBoxes: new Map([['401', sat]]) });
+  assert.equal(voided.file.record.nhl_prop.voids, 1, 'a scratched player voids');
+  assert.equal(leagueDailyPanelState(graded.file, 'nhl_prop', [], later).today[0]?.title, 'Sky Shooter Over 2.5 shots on goal');
+});
