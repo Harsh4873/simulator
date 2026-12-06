@@ -1,3 +1,4 @@
+import { pct } from '../src/format.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -135,8 +136,8 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
   assert.equal(chips.includes('+2.0'), false);
   assert.match(html, /<h3>Expected line<\/h3>|line-hero/);
   const simulated = [...simulation.away.players, ...simulation.home.players].find((item) => item.athlete_id === player.athlete_id);
-  const share = `${((simulated?.expectation?.playRate ?? Number.NaN) * 100).toFixed(1)}%`;
-  assert.match(html, new RegExp(`play-meter-value">${share.replace('.', '\\.')}`));
+  const share = pct(simulated?.expectation?.playRate ?? Number.NaN);
+  assert.ok(html.includes(`play-meter-value">${share.replace('<', '&lt;').replace('>', '&gt;')}`) || html.includes(`play-meter-value">${share}`));
   assert.equal(html.includes('data-event='), false);
   assert.ok(slateGame);
   const homeName = slateGame.home.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -988,7 +989,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   assert.equal(bare.includes('No posted line is in'), false);
   // Without a posted line a role player has a projection and no line, over, under or edge.
   const roleRow = bare.split('<li class="pick-card').find((row) => row.includes(`data-projection-player="${roleA.athlete_id}"`))!;
-  assert.match(roleRow, /<span class="pick-stat pick-proj"><span class="pick-label">Projection<\/span><span class="pick-value">\d+\.\d<\/span>/);
+  assert.match(roleRow, /<span class="pick-stat pick-proj"><span class="pick-label">Projection<\/span><span class="pick-value">\d+<\/span>/);
   assert.match(roleRow, /<span class="pick-label">No line<\/span>/);
   assert.equal(/pick-odds|pick-edge/.test(roleRow), false);
   const meanOf = (id: string) => playedMean(playedValues(sim.playerDraws.get(id)!, 'pts')) ?? 0;
@@ -1004,7 +1005,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   assert.equal((overHtml.match(/class="line-posted"/g) ?? []).length, 2);
   assert.match(overHtml, /DraftKings lines\./);
   assert.match(overHtml, /<small class="line-price">-125<\/small>/);
-  assert.match(overHtml, /Over \+\d+\.\d pp|Over -\d+\.\d pp|Under \+\d+\.\d pp|Under -\d+\.\d pp/);
+  assert.match(overHtml, /Over \+\d+ pp|Over -\d+ pp|Under \+\d+ pp|Under -\d+ pp/);
   const firstOf = (html: string) => html.match(/<span class="pick-name">([^<]+)<\/span>/)?.[1];
   assert.equal(firstOf(overHtml), roleA.name);
   assert.equal(firstOf(projectionBoardHtml(game, sim, open, game.event_id, null, undefined, 'under', lines)), roleB.name);
@@ -1363,7 +1364,7 @@ test('a card at a posted line shows the chance anchored on its price and lights 
   // A line far under his projection at a fair price: the over keeps an edge after anchoring, and lights.
   const far = cardOf(line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115));
   assert.match(far, /data-lean="over"/);
-  assert.match(far, /class="pick-edge edge-up">Over \+\d+\.\d pp</);
+  assert.match(far, /class="pick-edge edge-up">Over \+\d+ pp</);
   // The card keeps the lit side and its edge; the simulated and no-vig chances behind it are in the player breakdown.
   assert.doesNotMatch(far, /pick-anchor|no-vig over/);
   assert.doesNotMatch(far, /hit-chip/);

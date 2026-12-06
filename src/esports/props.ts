@@ -1,3 +1,4 @@
+import { whole } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { escapeHtml } from '../slate.ts';
 import { CS2_STATS, DOTA_STATS, LOL_STATS, MIN_GAMES } from './config.ts';
@@ -188,7 +189,7 @@ export function cargoCount(value: unknown): number | null {
 /** One decimal, the same rendering the NBA forecast tile uses. Null is the words "not fitted" and no digit. */
 export function formatStat(mean: number | null): string {
   if (mean === null || !Number.isFinite(mean)) return 'not fitted';
-  return mean.toFixed(1);
+  return whole(mean);
 }
 
 function anyMean(titles: readonly EsportsTitle[]): boolean {
@@ -453,7 +454,7 @@ function whenLabel(iso: string, now: Date): string {
 
 /** The played value under a projection: whole counts as they are, CS2 per-map values to one decimal. */
 function actualText(actual: number): string {
-  return Number.isInteger(actual) ? String(actual) : actual.toFixed(1);
+  return Number.isInteger(actual) ? String(actual) : whole(actual);
 }
 
 const SCOPE_LABEL: Record<EsportsProjection['scope'], string> = { map: 'a map', maps12: 'maps 1-2', game: 'a game' };

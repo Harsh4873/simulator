@@ -290,7 +290,7 @@ test('the published slate validates, rejects market fields, and renders team and
   assert.match(text, /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
   assert.match(text, /AUB 70 – 76 KU/);
   assert.match(text, /KU 68%/);
-  assert.match(text, /KU by 6\.0/);
+  assert.match(text, /KU by 6(?!\.)/);
   assert.match(text, /Big 12 game/);
   assert.match(text, /Jay Guard/);
   assert.match(text, /Team ratings/);

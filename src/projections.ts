@@ -1,6 +1,7 @@
 import { historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from './charts.ts';
 import { chicagoDate, formatTip } from './date.ts';
 import { playerHeadshotUrl, teamLogoUrl } from './display.ts';
+import { bookLine, pct, signedLine, signedPoints, signedWhole, units, whole } from './format.ts';
 import { percent, propFormMarkup, renderPropResults, type PropFormState } from './boxscore.ts';
 import { summarizeOverrides, type LineupOverrides } from './lineup-overrides.ts';
 import {
@@ -322,8 +323,7 @@ export function modelChanceHtml(sample: PlayerSample | null, market: PropMarket,
 }
 
 function signedEdge(edge: number): string {
-  const points = edge * 100;
-  return `${points >= 0 ? '+' : ''}${points.toFixed(1)} pp`;
+  return signedPoints(edge);
 }
 
 function edgeText(sample: PlayerSample, market: PropMarket, form: PropFormState, line: number, calibration?: PropPanelCalibration | null): string {
@@ -413,7 +413,7 @@ export function americanText(odds: number): string {
 }
 
 function lineText(line: number): string {
-  return Number.isInteger(line) ? line.toFixed(1) : String(line);
+  return bookLine(line);
 }
 
 /**
@@ -579,8 +579,8 @@ function dvpChip(row: BoardRow, form: PropFormState, opponent: TeamSide | null):
   const [value, rank] = row.dvp;
   const tone = rankTone(rank, true);
   const who = opponent ? sideAbbr(opponent) : 'His opponent';
-  const title = `${who} allows ${value.toFixed(1)} ${defenseStatLabel(form.market)} a game to ${SLOT_WORD[row.slot]}: ${ordinal(rank)} of 30, where 30th allows the most.`;
-  return `<span class="dvp-chip" data-tone="${tone}" title="${escapeHtml(title)}"><small>${TONE_WORD[tone]} D</small><strong>${ordinal(rank)}</strong><em class="chip-tip">${value.toFixed(1)} / game</em></span>`;
+  const title = `${who} allows ${whole(value)} ${defenseStatLabel(form.market)} a game to ${SLOT_WORD[row.slot]}: ${ordinal(rank)} of 30, where 30th allows the most.`;
+  return `<span class="dvp-chip" data-tone="${tone}" title="${escapeHtml(title)}"><small>${TONE_WORD[tone]} D</small><strong>${ordinal(rank)}</strong><em class="chip-tip">${whole(value)} / game</em></span>`;
 }
 
 /** Whether a card passes the defense filter and the defense picked in the Defense view. */
@@ -601,7 +601,7 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
     ? `<span class="pick-value pick-muted">—</span>`
     : row.projection === null
       ? '<span class="pick-value pick-muted">…</span>'
-      : `<span class="pick-value">${row.projection.toFixed(1)}</span>`;
+      : `<span class="pick-value">${whole(row.projection)}</span>`;
   const lineValue =
     row.line === null
       ? '<span class="pick-value pick-muted">—</span>'
@@ -797,14 +797,14 @@ export function defenseModeHtml(view: ProjectionView): string {
       const cells = DEFENSE_COLUMNS.map((slot) => {
         const [value, rank] = row.cells[slot];
         const tone = rankTone(rank, true);
-        const title = `${abbr} allows ${value.toFixed(1)} ${stat} a game to ${SLOT_WORD[slot]}: ${ordinal(rank)} of 30, where 30th allows the most. Show the ${sideAbbr(row.offense)} ${slot === 'all' ? 'players' : SLOT_WORD[slot]} facing it.`;
-        return `<td data-label="${escapeHtml(SLOT_NAME[slot])}"><button type="button" class="dvp-cell" data-tone="${tone}" data-dvp-team="${escapeHtml(row.defense.team_id)}" data-dvp-slot="${slot}" data-dvp-event="${escapeHtml(row.game.event_id)}" title="${escapeHtml(title)}"><strong>${value.toFixed(1)}</strong><small>${ordinal(rank)}</small></button></td>`;
+        const title = `${abbr} allows ${whole(value)} ${stat} a game to ${SLOT_WORD[slot]}: ${ordinal(rank)} of 30, where 30th allows the most. Show the ${sideAbbr(row.offense)} ${slot === 'all' ? 'players' : SLOT_WORD[slot]} facing it.`;
+        return `<td data-label="${escapeHtml(SLOT_NAME[slot])}"><button type="button" class="dvp-cell" data-tone="${tone}" data-dvp-team="${escapeHtml(row.defense.team_id)}" data-dvp-slot="${slot}" data-dvp-event="${escapeHtml(row.game.event_id)}" title="${escapeHtml(title)}"><strong>${whole(value)}</strong><small>${ordinal(rank)}</small></button></td>`;
       }).join('');
       const [pace, paceRank] = row.pace;
       return `<tr>
           <th scope="row"><span class="dvp-team">${logoImg(row.defense)}<span class="dvp-team-copy"><span class="dvp-abbr">${escapeHtml(abbr)}</span><span class="dvp-vs">vs ${escapeHtml(sideAbbr(row.offense))} · ${escapeHtml(clockText(row.game.start_time))}</span></span></span></th>
           ${cells}
-          <td class="dvp-pace" data-label="Pace" data-tone="${rankTone(paceRank, false)}" title="${escapeHtml(`${pace.toFixed(1)} possessions per 48 minutes, ${ordinal(paceRank)} fastest of 30`)}"><strong>${pace.toFixed(1)}</strong><small>${ordinal(paceRank)}</small></td>
+          <td class="dvp-pace" data-label="Pace" data-tone="${rankTone(paceRank, false)}" title="${escapeHtml(`${whole(pace)} possessions per 48 minutes, ${ordinal(paceRank)} fastest of 30`)}"><strong>${whole(pace)}</strong><small>${ordinal(paceRank)}</small></td>
         </tr>`;
     })
     .join('');
@@ -878,7 +878,7 @@ function shareText(value: number | null | undefined): string {
 
 function minutesText(value: number | null | undefined): string {
   if (value === undefined || value === null || !Number.isFinite(value)) return 'not in the data';
-  return value.toFixed(1);
+  return whole(value);
 }
 
 function monogram(name: string): string {
@@ -933,7 +933,7 @@ function simPlayer(simulation: Simulation, athleteId: string) {
 }
 
 function meanTile(label: string, value: number | undefined, name: string, tone: '' | 'hero' | 'lead'): string {
-  const shown = value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(1);
+  const shown = value === undefined || !Number.isFinite(value) ? '—' : whole(value);
   const cls = tone ? `stat-tile stat-${tone}` : 'stat-tile';
   return `<div class="${cls}"><dt>${label}</dt><dd>${shown}</dd><span class="stat-name">${escapeHtml(name)}</span></div>`;
 }
@@ -943,7 +943,7 @@ function spotlightHtml(simulation: Simulation, athleteId: string, market: PropMa
   const line = simPlayer(simulation, athleteId);
   const sample = simulation.playerDraws.get(athleteId) ?? null;
   if (!line?.expectation?.played || !sample) return '<p class="prop-note">This player does not play in the simulations.</p>';
-  const share = `${(line.expectation.playRate * 100).toFixed(1)}%`;
+  const share = pct(line.expectation.playRate);
   const width = Math.max(0, Math.min(100, line.expectation.playRate * 100)).toFixed(1);
   const values = statMissing(sample, market) ? [] : playedValues(sample, market);
   const mean = playedMean(values);
@@ -951,7 +951,7 @@ function spotlightHtml(simulation: Simulation, athleteId: string, market: PropMa
     ? '<p class="prop-note">This stat is missing from the older card.</p>'
     : mean === null
       ? '<p class="prop-note">This player does not play in the simulations.</p>'
-      : `<p class="projection-headline"><span class="stat-group-label">${escapeHtml(marketLabel(market))} · projection</span><span class="projection-value">${mean.toFixed(1)}</span></p>`;
+      : `<p class="projection-headline"><span class="stat-group-label">${escapeHtml(marketLabel(market))} · projection</span><span class="projection-value">${whole(mean)}</span></p>`;
   return `${headline}
     <div class="play-meter"><p class="play-meter-label"><span>Simulated play share</span><span class="play-meter-value">${share}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>`;
 }
@@ -1003,7 +1003,7 @@ function marketPillValue(
   if (sample && !statMissing(sample, market)) {
     const vals = playedValues(sample, market);
     const mean = playedMean(vals);
-    if (mean !== null) return mean.toFixed(1);
+    if (mean !== null) return whole(mean);
   }
   if (rows.length) {
     const vals = rows
@@ -1011,7 +1011,7 @@ function marketPillValue(
       .filter((v): v is number => v !== null && Number.isFinite(v))
       .slice(-10);
     const mean = playedMean(vals);
-    if (mean !== null) return mean.toFixed(1);
+    if (mean !== null) return whole(mean);
   }
   return '';
 }
@@ -1048,9 +1048,9 @@ export function historySummaryHtml(
     .filter((v): v is number => v !== null && Number.isFinite(v));
   const seasonAvg = playedMean(seasonVals);
 
-  const lineText = graded === null ? '—' : Number.isInteger(graded) ? graded.toFixed(1) : String(graded);
-  const l10Text = l10Avg === null ? '—' : l10Avg.toFixed(1);
-  const seasonSub = seasonAvg === null ? `${l10Vals.length} games` : `season ${seasonAvg.toFixed(1)}`;
+  const lineText = graded === null ? '—' : bookLine(graded);
+  const l10Text = l10Avg === null ? '—' : whole(l10Avg);
+  const seasonSub = seasonAvg === null ? `${l10Vals.length} games` : `season ${whole(seasonAvg)}`;
 
   let diffText = '—';
   let diffSub = 'set a line';
@@ -1058,7 +1058,7 @@ export function historySummaryHtml(
   if (l10Avg !== null && graded !== null) {
     const diff = l10Avg - graded;
     const pct = graded > 0 ? Math.round((diff / graded) * 100) : 0;
-    diffText = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}`;
+    diffText = signedLine(diff, '-');
     diffSub = graded > 0 ? `${pct >= 0 ? '+' : ''}${pct}% vs line` : 'vs line';
     diffClass = diff > 0.04 ? 'edge-up' : diff < -0.04 ? 'edge-down' : '';
   }
@@ -1107,7 +1107,7 @@ export function historyChartBlockHtml(
       oppLabel,
       shortDate,
       value: val,
-      ariaLabel: `${shortDate} ${row.home ? 'vs' : 'at'} ${oppAbbr}: ${val} ${marketLabel(form.market)} in ${row.min.toFixed(0)} minutes`,
+      ariaLabel: `${shortDate} ${row.home ? 'vs' : 'at'} ${oppAbbr}: ${val} ${marketLabel(form.market)} in ${whole(row.min)} minutes`,
     };
   });
 
@@ -1121,8 +1121,8 @@ export function historyChartBlockHtml(
       : pickedVal === graded
         ? `<span class="result-pill push">push ${graded}</span>`
         : pickedVal > graded
-          ? `<span class="result-pill over">over ${graded} (${(pickedVal - graded >= 0 ? '+' : '') + (pickedVal - graded).toFixed(1)})</span>`
-          : `<span class="result-pill under">under ${graded} (${(pickedVal - graded).toFixed(1)})</span>`;
+          ? `<span class="result-pill over">over ${graded} (${signedLine(pickedVal - graded, '-')})</span>`
+          : `<span class="result-pill under">under ${graded} (${signedLine(pickedVal - graded, '-')})</span>`;
   const callout = `<div class="history-callout">
       <div class="callout-main">
         <span class="callout-date">${escapeHtml(shortCalendarDate(picked.date))} · ${picked.home ? 'HOME' : 'AWAY'}</span>
@@ -1131,11 +1131,11 @@ export function historyChartBlockHtml(
       </div>
       <div class="callout-stats">
         <span><b>${escapeHtml(marketShort(form.market))}</b> ${pickedVal}</span>
-        <span><b>MIN</b> ${picked.min.toFixed(0)}</span>
+        <span><b>MIN</b> ${whole(picked.min)}</span>
         <span><b>FG</b> ${picked.fgm}-${picked.fga}</span>
         <span><b>3PT</b> ${picked.tpm}-${picked.tpa}</span>
         <span><b>FT</b> ${picked.ftm}-${picked.fta}</span>
-        ${picked.usg !== null ? `<span><b>USG</b> ${picked.usg.toFixed(1)}%</span>` : ''}
+        ${picked.usg !== null ? `<span><b>USG</b> ${whole(picked.usg)}%</span>` : ''}
       </div>
     </div>`;
   return `<div class="history-chart-wrap">${svg}</div>${callout}`;
@@ -1242,7 +1242,7 @@ function defaultOnOffMate(
 }
 
 function signedDelta(val: number, suffix = ''): string {
-  return `${val >= 0 ? '+' : ''}${val.toFixed(1)}${suffix}`;
+  return `${signedWhole(val, '-')}${suffix}`;
 }
 
 function onOffPanelHtml(
@@ -1257,7 +1257,7 @@ function onOffPanelHtml(
   const matesById = new Map(rate.players.filter((p) => p.team_id === player.team_id).map((p) => [p.athlete_id, p]));
   const activeSplit = defaultOnOffMate(onOff, rate, player, overrides, selectedMateId);
   const [totalMin, totalUsg] = onOff.overall;
-  const intro = `<p class="section-copy">Usage <strong>${totalUsg.toFixed(1)}%</strong> · ${onOff.games} games · ${totalMin} min</p>`;
+  const intro = `<p class="section-copy">Usage <strong>${whole(totalUsg)}%</strong> · ${onOff.games} games · ${totalMin} min</p>`;
   if (!activeSplit) {
     return `<section class="projection-card onoff-panel" data-block="proj-onoff" aria-label="On and off court usage">
         <div class="section-head">
@@ -1300,11 +1300,11 @@ function onOffPanelHtml(
       return `<tr${selected ? ' class="is-selected"' : ''}>
           <th scope="row"><button type="button" class="projection-player" data-onoff-mate="${escapeHtml(split.mate_id)}" aria-pressed="${selected ? 'true' : 'false'}">${escapeHtml(name)}${note ? ` <small class="mate-inline-note">${escapeHtml(note)}</small>` : ''}</button></th>
           <td data-label="On min">${split.on[0]}</td>
-          <td data-label="On USG%">${split.on[1].toFixed(1)}%</td>
-          <td data-label="On P/36">${split.on[2].toFixed(1)}</td>
+          <td data-label="On USG%">${whole(split.on[1])}%</td>
+          <td data-label="On P/36">${whole(split.on[2])}</td>
           <td data-label="Off min">${split.off[0]}</td>
-          <td data-label="Off USG%">${split.off[1].toFixed(1)}%</td>
-          <td data-label="Off P/36">${split.off[2].toFixed(1)}</td>
+          <td data-label="Off USG%">${whole(split.off[1])}%</td>
+          <td data-label="Off P/36">${whole(split.off[2])}</td>
           <td class="${cls}" data-label="Off ΔUSG">${signedDelta(delta)}</td>
         </tr>`;
     })
@@ -1320,7 +1320,7 @@ function onOffPanelHtml(
       <div class="onoff-banner">
         <div>
           <p class="onoff-title">With <strong>${escapeHtml(activeName)}</strong> OFF the floor, his usage goes</p>
-          <p class="section-sub">Points / 36 moves ${signedDelta(ptsSwing)} (${onPts.toFixed(1)} with · ${offPts.toFixed(1)} without)</p>
+          <p class="section-sub">Points / 36 moves ${signedDelta(ptsSwing)} (${whole(onPts)} with · ${whole(offPts)} without)</p>
         </div>
         <div class="onoff-delta">
           <strong class="${swingClass}">${signedDelta(usgSwing)}</strong>
@@ -1331,12 +1331,12 @@ function onOffPanelHtml(
         <table class="onoff-compare">
           <thead><tr><th>Metric</th><th>With him</th><th>Without him</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Usage %</th><td data-label="With him">${onUsg.toFixed(1)}%</td><td data-label="Without him">${offUsg.toFixed(1)}%</td></tr>
-            <tr><th scope="row">Points / 36</th><td data-label="With him">${onPts.toFixed(1)}</td><td data-label="Without him">${offPts.toFixed(1)}</td></tr>
-            <tr><th scope="row">Shots / 36</th><td data-label="With him">${onFga.toFixed(1)}</td><td data-label="Without him">${offFga.toFixed(1)}</td></tr>
-            <tr><th scope="row">Rebounds / 36</th><td data-label="With him">${onReb.toFixed(1)}</td><td data-label="Without him">${offReb.toFixed(1)}</td></tr>
-            <tr><th scope="row">Assists / 36</th><td data-label="With him">${onAst.toFixed(1)}</td><td data-label="Without him">${offAst.toFixed(1)}</td></tr>
-            <tr><th scope="row">Turnovers / 36</th><td data-label="With him">${onTov.toFixed(1)}</td><td data-label="Without him">${offTov.toFixed(1)}</td></tr>
+            <tr><th scope="row">Usage %</th><td data-label="With him">${whole(onUsg)}%</td><td data-label="Without him">${whole(offUsg)}%</td></tr>
+            <tr><th scope="row">Points / 36</th><td data-label="With him">${whole(onPts)}</td><td data-label="Without him">${whole(offPts)}</td></tr>
+            <tr><th scope="row">Shots / 36</th><td data-label="With him">${whole(onFga)}</td><td data-label="Without him">${whole(offFga)}</td></tr>
+            <tr><th scope="row">Rebounds / 36</th><td data-label="With him">${whole(onReb)}</td><td data-label="Without him">${whole(offReb)}</td></tr>
+            <tr><th scope="row">Assists / 36</th><td data-label="With him">${whole(onAst)}</td><td data-label="Without him">${whole(offAst)}</td></tr>
+            <tr><th scope="row">Turnovers / 36</th><td data-label="With him">${whole(onTov)}</td><td data-label="Without him">${whole(offTov)}</td></tr>
             <tr><th scope="row">Minutes</th><td data-label="With him">${onMin}</td><td data-label="Without him">${offMin}</td></tr>
           </tbody>
         </table>
@@ -1373,8 +1373,8 @@ export function gameLogRowsHtml(
       let resCell = '—';
       if (graded !== null && val !== null) {
         if (val === graded) resCell = '<span class="result-pill push">push</span>';
-        else if (val > graded) resCell = `<span class="result-pill over">over +${(val - graded).toFixed(1)}</span>`;
-        else resCell = `<span class="result-pill under">under ${(val - graded).toFixed(1)}</span>`;
+        else if (val > graded) resCell = `<span class="result-pill over">over ${signedLine(val - graded, '-')}</span>`;
+        else resCell = `<span class="result-pill under">under ${signedLine(val - graded, '-')}</span>`;
       }
       const outcome = row.teamPts > row.oppPts ? 'W' : 'L';
       const statLabel = escapeHtml(marketShort(form.market));
@@ -1382,12 +1382,12 @@ export function gameLogRowsHtml(
           <th scope="row">${escapeHtml(shortCalendarDate(row.date))}</th>
           <td data-label="Opp">${row.home ? 'vs ' : '@ '}${escapeHtml(oppAbbr)}</td>
           <td data-label="Score">${outcome} ${row.teamPts}-${row.oppPts}</td>
-          <td data-label="Min">${row.min.toFixed(0)}</td>
+          <td data-label="Min">${whole(row.min)}</td>
           <td class="log-stat" data-label="${statLabel}">${escapeHtml(valText)}</td>
           <td data-label="FG">${row.fgm}-${row.fga}</td>
           <td data-label="3PT">${row.tpm}-${row.tpa}</td>
           <td data-label="FT">${row.ftm}-${row.fta}</td>
-          <td data-label="USG%">${row.usg === null ? '—' : `${row.usg.toFixed(1)}%`}</td>
+          <td data-label="USG%">${row.usg === null ? '—' : `${whole(row.usg)}%`}</td>
           <td data-label="Result">${resCell}</td>
         </tr>`;
     })
@@ -1475,7 +1475,7 @@ function defenseAsideHtml(
   const slotRow =
     activeSlot === 'all'
       ? ''
-      : `<div class="def-row"><span>${escapeHtml(slotLabel)}</span><span class="def-num">${slotEntry[0].toFixed(1)} <i class="rank-badge ${rankTone(slotEntry[1], true)}">${slotEntry[1]}</i></span></div>`;
+      : `<div class="def-row"><span>${escapeHtml(slotLabel)}</span><span class="def-num">${whole(slotEntry[0])} <i class="rank-badge ${rankTone(slotEntry[1], true)}">${slotEntry[1]}</i></span></div>`;
 
   let paceCallout = '';
   if (teamDef) {
@@ -1486,7 +1486,7 @@ function defenseAsideHtml(
     const dir = diff >= 0.3 ? 'Pace up' : diff <= -0.3 ? 'Pace down' : 'Neutral pace';
     paceCallout = `<div class="pace-box">
         <p class="pace-title"><strong class="${cls}">${dir} ${signedDelta(diff)}</strong></p>
-        <p class="section-sub">${escapeHtml(sideAbbr(teamSide))} plays at ${teamPace.toFixed(1)} · ${escapeHtml(sideAbbr(oppSide))} at ${oppPace.toFixed(1)}</p>
+        <p class="section-sub">${escapeHtml(sideAbbr(teamSide))} plays at ${whole(teamPace)} · ${escapeHtml(sideAbbr(oppSide))} at ${whole(oppPace)}</p>
       </div>`;
   }
 
@@ -1504,9 +1504,9 @@ function defenseAsideHtml(
         <table class="aside-table">
           <thead><tr><th>Stat</th><th>Avg</th><th>Median</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Usage rate</th><td>${perMin.usgAvg === null ? '—' : `${perMin.usgAvg.toFixed(1)}%`}</td><td>${perMin.usgMed === null ? '—' : `${perMin.usgMed.toFixed(1)}%`}</td></tr>
-            <tr><th scope="row">${escapeHtml(marketShort(form.market))} / 36</th><td>${perMin.rate36Avg === null ? '—' : perMin.rate36Avg.toFixed(1)}</td><td>${perMin.rate36Med === null ? '—' : perMin.rate36Med.toFixed(1)}</td></tr>
-            <tr><th scope="row">Minutes</th><td>${perMin.minAvg === null ? '—' : perMin.minAvg.toFixed(1)}</td><td>${perMin.minMed === null ? '—' : perMin.minMed.toFixed(1)}</td></tr>
+            <tr><th scope="row">Usage rate</th><td>${perMin.usgAvg === null ? '—' : `${whole(perMin.usgAvg)}%`}</td><td>${perMin.usgMed === null ? '—' : `${whole(perMin.usgMed)}%`}</td></tr>
+            <tr><th scope="row">${escapeHtml(marketShort(form.market))} / 36</th><td>${perMin.rate36Avg === null ? '—' : whole(perMin.rate36Avg)}</td><td>${perMin.rate36Med === null ? '—' : whole(perMin.rate36Med)}</td></tr>
+            <tr><th scope="row">Minutes</th><td>${perMin.minAvg === null ? '—' : whole(perMin.minAvg)}</td><td>${perMin.minMed === null ? '—' : whole(perMin.minMed)}</td></tr>
           </tbody>
         </table>
       </section>`
@@ -1520,8 +1520,8 @@ function defenseAsideHtml(
       <div class="slot-tabs" role="group" aria-label="Position defense">${tabs}</div>
       <div class="def-list">
         ${slotRow}
-        <div class="def-row"><span>All players / game</span><span class="def-num">${allEntry[0].toFixed(1)} <i class="rank-badge ${rankTone(allEntry[1], true)}">${allEntry[1]}</i></span></div>
-        <div class="def-row"><span>Pace (poss / 48)</span><span class="def-num">${oppPace.toFixed(1)} <i class="rank-badge ${rankTone(oppPaceRank, false)}">${oppPaceRank}</i></span></div>
+        <div class="def-row"><span>All players / game</span><span class="def-num">${whole(allEntry[0])} <i class="rank-badge ${rankTone(allEntry[1], true)}">${allEntry[1]}</i></span></div>
+        <div class="def-row"><span>Pace (poss / 48)</span><span class="def-num">${whole(oppPace)} <i class="rank-badge ${rankTone(oppPaceRank, false)}">${oppPaceRank}</i></span></div>
       </div>
       ${paceCallout}
       <p class="def-legend"><span><i class="dot fav"></i>Soft (21–30)</span><span><i class="dot mid"></i>Mid (11–20)</span><span><i class="dot tough"></i>Tough (1–10)</span></p>
@@ -1658,8 +1658,7 @@ function matchupAsideHtml(view: ProjectionView, game: SlateGame | null, rate: Ra
 }
 
 function points(value: number): string {
-  const text = (value * 100).toFixed(1);
-  return `${value >= 0 ? '+' : ''}${text} pp`;
+  return signedPoints(value);
 }
 
 function tierLabel(tier: Pick<TierRecord, 'lo' | 'hi'>): string {
@@ -1716,7 +1715,7 @@ function leanRowHtml(lean: RankedLean): string {
         <span class="lean-pct" data-side="${lean.side}">${escapeHtml(percent(lean.model))}</span>
       </span>
       <span class="lean-meter" aria-hidden="true"><span class="lean-meter-fill" data-side="${lean.side}" style="width:${modelWidth}%"></span><span class="lean-meter-need" style="left:${needAt}%"></span></span>
-      <span class="lean-meta">${escapeHtml(lean.matchup)} · projection ${lean.projection.toFixed(1)} in ${lean.minutes.toFixed(0)} min${lean.play < 0.9 ? ` · plays in ${escapeHtml(percent(lean.play))} of simulations, and a sit-out voids the line` : ''}</span>
+      <span class="lean-meta">${escapeHtml(lean.matchup)} · projection ${whole(lean.projection)} in ${whole(lean.minutes)} min${lean.play < 0.9 ? ` · plays in ${escapeHtml(percent(lean.play))} of simulations, and a sit-out voids the line` : ''}</span>
       <span class="lean-odds">Model ${escapeHtml(percent(lean.model))}${rawSideShare(lean) !== null ? ` calibrated, ${escapeHtml(percent(rawSideShare(lean)!))} in the raw simulation` : ''} · price needs ${escapeHtml(percent(lean.need))}${lean.also ? ` · ${lean.also} more of his lines ${lean.also === 1 ? 'leans' : 'lean'} ${lean.side}` : ''}</span>
     </button></li>`;
 }
@@ -1756,7 +1755,7 @@ export function recordHtml(record: PickRecord | null | undefined): string {
           <td>${escapeHtml(percent(hit))}</td>
           <td>${escapeHtml(percent(tier.need))}</td>
           <td class="${raw > 0 ? 'edge-up' : raw < 0 ? 'edge-down' : ''}">${escapeHtml(points(raw))}</td>
-          <td class="${tier.units > 0 ? 'edge-up' : tier.units < 0 ? 'edge-down' : ''}">${tier.units >= 0 ? '+' : ''}${tier.units.toFixed(1)}</td>
+          <td class="${tier.units > 0 ? 'edge-up' : tier.units < 0 ? 'edge-down' : ''}">${units(tier.units, '-').replace('u', '')}</td>
           <td class="${tier.lo !== null && tier.lo >= EXTREME_CLAIM ? '' : tier.edge > 0 ? 'edge-up' : 'edge-down'}">${tier.lo !== null && tier.lo >= EXTREME_CLAIM ? 'never listed' : escapeHtml(points(tier.edge))}</td>
         </tr>`;
       })
@@ -1889,7 +1888,7 @@ function leaderColumnHtml(game: SlateGame, rows: readonly LeaderTally[], draws: 
       const sole = draws > 0 ? row.sole / draws : 0;
       const tie = draws > 0 ? row.tied / draws : 0;
       return `<li class="leader-row"${index === 0 ? ' data-leader-top' : ''}>
-        <span class="leader-who"><strong>${escapeHtml(row.name)}</strong><span class="leader-meta">${escapeHtml(leaderTeamAbbr(game, row.team_id))} · mean ${row.mean.toFixed(1)}</span></span>
+        <span class="leader-who"><strong>${escapeHtml(row.name)}</strong><span class="leader-meta">${escapeHtml(leaderTeamAbbr(game, row.team_id))} · mean ${whole(row.mean)}</span></span>
         <span class="leader-chances"><span class="leader-any">${percent(any)} lead</span><span class="leader-split">${percent(sole)} sole · ${percent(tie)} tie</span></span>
       </li>`;
     })

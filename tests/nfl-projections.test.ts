@@ -184,7 +184,7 @@ test('NFL gets a Projections tab: a board of every player, then his distribution
     const odds = root.querySelector<HTMLInputElement>('[data-nflp-odds]')!;
     odds.value = '-110';
     odds.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(root.querySelector('[data-nflp-results]')?.textContent ?? '', /Break-even\s*52\.4%/);
+    assert.match(root.querySelector('[data-nflp-results]')?.textContent ?? '', /Break-even\s*52%/);
     root.querySelector<HTMLButtonElement>('.nflp-detail button[data-nflp-market="rec"]')!.click();
     assert.equal(root.querySelector('.nflp-detail button[data-nflp-market="rec"]')?.getAttribute('aria-pressed'), 'true');
     root.querySelector<HTMLButtonElement>('button[data-nflp-nudge="0.5"]')!.click();

@@ -1,3 +1,4 @@
+import { whole } from './format.ts';
 import { paletteStyle } from './display.ts';
 import { formatTip } from './date.ts';
 import { avatarMarkup, escapeHtml, placeLine, teamLogoMarkup } from './slate.ts';
@@ -31,7 +32,7 @@ function row(player: RatePlayer, choice: LineupChoice): string {
   const share = modelPlayShare(player);
   const meta = [
     player.position ? escapeHtml(player.position) : null,
-    `${player.minutes_mean.toFixed(1)} min role`,
+    `${whole(player.minutes_mean)} min role`,
     `${Math.round(share * 100)}% to play`,
   ]
     .filter(Boolean)
@@ -61,7 +62,7 @@ function teamColumn(side: TeamSide, players: RatePlayer[], overrides: LineupOver
   const changes = out + forcedIn ? ` · ${out} out, ${forcedIn} in by you` : '';
   const title = side.name.trim() || side.abbreviation.trim();
   return `<section class="lineup-team ${which}" aria-label="${escapeHtml(side.name || side.abbreviation)} lineup">
-    <header class="lineup-head">${teamLogoMarkup(side)}<div><h3>${which === 'away' ? 'Away' : 'Home'} · ${escapeHtml(title)}</h3><p class="lineup-count">${expectedPlayers(ordered, overrides).toFixed(1)} expected to play${changes}</p></div></header>
+    <header class="lineup-head">${teamLogoMarkup(side)}<div><h3>${which === 'away' ? 'Away' : 'Home'} · ${escapeHtml(title)}</h3><p class="lineup-count">${whole(expectedPlayers(ordered, overrides))} expected to play${changes}</p></div></header>
     <ul class="lineup-list">${ordered.map((p) => row(p, overrides[p.athlete_id] ?? 'auto')).join('')}</ul>
   </section>`;
 }

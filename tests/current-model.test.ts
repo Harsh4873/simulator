@@ -1,3 +1,4 @@
+import { whole } from '../src/format.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -59,7 +60,7 @@ test('forecast panel renders aggregate expectations, not a representative score'
   const html=renderPlayerPanel(slate.games[0],g,r,p.athlete_id);
   assert.match(html,/<h3>Expected line<\/h3>/);
   const shown=p.expectation!.played?.ptsMean??p.expectation!.ptsMean;
-  assert.ok(html.includes(shown.toFixed(1)));
+  assert.ok(html.includes(`<dd>${whole(shown)}</dd>`));
   assert.equal(html.includes('Averages from the games he plays'), false);
   assert.ok(!html.includes('>999<'));
 });

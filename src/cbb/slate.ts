@@ -1,3 +1,4 @@
+import { bookLine } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import { escapeHtml } from '../slate.ts';
@@ -432,7 +433,7 @@ function tipClock(iso: string): string {
 function signedMargin(card: CbbCard, sim: CbbGameSim): string {
   const mean = sim.margin.mean;
   if (Math.abs(mean) < 0.5) return 'Even';
-  return `${mean > 0 ? card.home.abbreviation : card.away.abbreviation} by ${Math.abs(mean).toFixed(1)}`;
+  return `${mean > 0 ? card.home.abbreviation : card.away.abbreviation} by ${bookLine(Math.abs(mean))}`;
 }
 
 function playerRow(player: CbbPlayerCard): string {
@@ -470,7 +471,7 @@ function simMarkup(card: CbbCard, sim: CbbGameSim): string {
     <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${whole(sim.away_points.mean)} <span class="feed-proj-dash">–</span> ${whole(sim.home_points.mean)} ${home}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(card, sim))}</span><span>${home} ${percent(sim.home_win)}</span></p>
-    <p class="feed-proj-range">Total ${sim.combined.mean.toFixed(1)} points</p>
+    <p class="feed-proj-range">Total ${bookLine(sim.combined.mean)} points</p>
     ${playersTable(card, sim)}
   </div>`;
 }
@@ -505,7 +506,7 @@ function section(title: string, cards: readonly CbbCard[]): string {
 
 function signed(value: number): string {
   const rounded = Math.round(value * 10) / 10;
-  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded).toFixed(1)}`;
+  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${whole(Math.abs(rounded))}`;
 }
 
 /** Major-conference teams by rating: what each scores and allows against an average Division I team on a neutral floor. */

@@ -1,3 +1,4 @@
+import { bookLine, pct, signedWhole, whole } from '../format.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
@@ -45,8 +46,8 @@ function sortedOf(values: ArrayLike<number>): Float64Array {
   return Float64Array.from(values).sort();
 }
 
-const percent = (share: number) => (share * 100).toFixed(share > 0 && share < 0.01 ? 1 : 0);
-const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+const percent = (share: number) => pct(share).replace('%', '');
+const signed = (value: number) => signedWhole(value);
 
 function shareOf(values: ArrayLike<number>, test: (value: number) => boolean): number {
   let count = 0;
@@ -172,14 +173,14 @@ function teamBox(side: 'away' | 'home', card: CbbCard, plan: TeamPlan, box: CbbB
       const did = actual.get(player.id)?.actual;
       const cells = COLUMNS.map((column) => {
         const line = cbbBoxLine(box, player.id, column.key);
-        return `<td data-col="${column.key}" data-label="${column.label}"><span class="stat">${line.mean.toFixed(1)}</span>${playedMark(did, column.key)}</td>`;
+        return `<td data-col="${column.key}" data-label="${column.label}"><span class="stat">${whole(line.mean)}</span>${playedMark(did, column.key)}</td>`;
       }).join('');
       return `<tr><th scope="row"><span class="who-cell">${avatarMarkup(player.name, player.id, cbbHeadshotUrl(player.id))}<button type="button" class="player-btn" data-cbb-athlete="${escapeHtml(player.id)}">${escapeHtml(player.name)}</button><span class="side-role">${escapeHtml(player.position)}</span>${statusMark(minutes.play, did)}</span></th>${cells}</tr>`;
     })
     .join('');
   const totals = COLUMNS.map((column) => {
     const sum = rows.reduce((total, row) => total + cbbBoxLine(box, row.player.id, column.key).mean, 0);
-    return `<td data-col="${column.key}" data-label="${column.label}">${column.key === 'min' ? Math.round(sum) : sum.toFixed(1)}</td>`;
+    return `<td data-col="${column.key}" data-label="${column.label}">${column.key === 'min' ? Math.round(sum) : whole(sum)}</td>`;
   }).join('');
   return `<section class="team-box" data-side="${side}">
     ${title}
@@ -199,9 +200,9 @@ function keyTiles(card: CbbCard, box: CbbBoxResult): string {
     .sort((a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name))[0];
   return `<div class="tiles" aria-label="Key numbers">
     ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(home, 1 - home))}%`, `share of ${projection.draws.toLocaleString('en-US')} games, calibrated`)}
-    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${Math.abs(projection.margin.mean).toFixed(1)}`, `median home margin ${signed(projection.margin.p50)}`)}
-    ${tile('Projected total', projection.combined.mean.toFixed(1), `mean of ${projection.draws.toLocaleString('en-US')} games`)}
-    ${top ? tile('Top scorer', top.points.toFixed(1), escapeHtml(top.player.name)) : ''}
+    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`, `median home margin ${signed(projection.margin.p50)}`)}
+    ${tile('Projected total', bookLine(projection.combined.mean), `mean of ${projection.draws.toLocaleString('en-US')} games`)}
+    ${top ? tile('Top scorer', whole(top.points), escapeHtml(top.player.name)) : ''}
   </div>`;
 }
 
@@ -209,7 +210,7 @@ function chartsPanel(card: CbbCard, box: CbbBoxResult): string {
   const away = escapeHtml(card.away.abbreviation);
   const home = escapeHtml(card.home.abbreviation);
   return `<div class="charts" data-block="cbb-box-charts">
-    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(box.margins, { label: `${home} margin (home minus away)`, binWidth: 2, split: 0, format: (value) => (value > 0 ? `+${value.toFixed(0)}` : value.toFixed(0)) })}</figure>
+    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(box.margins, { label: `${home} margin (home minus away)`, binWidth: 2, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
     <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(box.combined, { label: 'Total points', binWidth: 4 })}</figure>
   </div>`;
 }
@@ -226,7 +227,7 @@ function linesPanel(box: CbbBoxResult): string {
     for (const value of values) sum += value;
     const mean = values.length ? sum / values.length : 0;
     const name = kind === 'total' ? 'Total points' : 'Home margin';
-    return `<p>${name}: mean ${mean.toFixed(1)}; median ${quantile(values, 0.5).toFixed(0)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
+    return `<p>${name}: mean ${whole(mean)}; median ${whole(quantile(values, 0.5))}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   };
   return `<section class="dist-panel" data-block="cbb-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
 }

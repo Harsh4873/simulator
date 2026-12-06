@@ -162,11 +162,11 @@ test('a finished esports game shows each player\'s projection and what he did, a
   const html = renderEsports(parsed, now);
   // One table a match: the projected median, its range and the plain average in one cell, players under their team.
   assert.match(html, /<th scope="col">Kills<span class="th-sub">maps 1-2<\/span><\/th>/);
-  assert.match(html, /title="Plain average 18\.2 a map"><span class="stat">36<\/span><span class="pct" data-actual>/);
+  assert.match(html, /title="Plain average 18 a map"><span class="stat">36<\/span><span class="pct" data-actual>/);
   assert.match(html, /<tr class="team-row"><th colspan="3" scope="rowgroup">GamerLegion<\/th><\/tr>/);
   assert.doesNotMatch(html, /How these projections work/);
   // An older file's maps 1-2 number does not read against a map's average, so the result carries no over or under.
-  assert.match(html, /<span class="pct" data-actual>Played 21\.5<\/span>/);
+  assert.match(html, /<span class="pct" data-actual>Played 22<\/span>/);
   assert.match(html, /data-result>Final</);
   assert.doesNotMatch(html, /won/);
   const badProjection = JSON.parse(JSON.stringify(doc));
@@ -194,7 +194,7 @@ test('the esports fixture is a player-mean document', () => {
   const html = renderEsports(parsed, now);
   assert.match(html, /GamerLegion/);
   assert.match(html, /volt/);
-  assert.match(html, /18\.2/);
+  assert.match(html, /\b18\b/);
   assert.match(html, /not fitted/);
   assert.equal(/away_win|home_win|55\.0%/.test(html), false);
 });

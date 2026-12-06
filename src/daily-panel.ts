@@ -1,9 +1,10 @@
+import { pct, signedLine, units, whole } from './format.ts';
 import type { DailyCategory, DailyPanelPick, DailyPanelState, DailyRecordLine } from './daily-ledger.ts';
 import type { DailyGrade } from './daily-price.ts';
 import { formatTip } from './date.ts';
 import { escapeHtml } from './slate.ts';
 
-const percent = (value: number) => (value * 100).toFixed(1) + '%';
+const percent = (value: number) => pct(value);
 
 function timeTag(iso: string): string {
   return `<time datetime="${escapeHtml(iso)}">${escapeHtml(formatTip(iso))}</time>`;
@@ -76,9 +77,16 @@ const RECORD_LABEL: Readonly<Record<DailyCategory, string>> = {
   prop: 'player prop', spread: 'team bet', nfl_spread: 'NFL team bet', nhl_spread: 'NHL team bet', cbb_spread: 'college basketball team bet', nhl_prop: 'NHL player prop',
 };
 
+/** Posted labels may carry long decimals from older cards: a projection reads whole, a model spread reads like a book line. */
+export function projectionText(label: string): string {
+  return label
+    .replace(/^(Model projection )(-?\d+(?:\.\d+)?)/, (_, head: string, value: string) => `${head}${whole(Number(value))}`)
+    .replace(/^(Model spread \S+ )([+−-]?\d+(?:\.\d+)?)$/, (_, head: string, value: string) => `${head}${signedLine(Number(value.replace('−', '-')), '-')}`)
+    .replace(/(\d+\.\d+)%/g, (_, value: string) => pct(Number(value) / 100));
+}
+
 export function formatUnits(value: number): string {
-  const sign = value > 0 ? '+' : value < 0 ? '−' : '';
-  return `${sign}${Math.abs(value).toFixed(2)}u`;
+  return units(value);
 }
 
 function tally(line: DailyRecordLine): string {
@@ -156,7 +164,7 @@ function pickCard(pick: DailyPanelPick): string {
       <div><dt>Break-even</dt><dd>${percent(pick.breakEven)}</dd></div>
     </dl>
     <details class="daily-more"><summary>Details</summary>
-      <p class="daily-projection">${escapeHtml(pick.projectionLabel)}</p>
+      <p class="daily-projection">${escapeHtml(projectionText(pick.projectionLabel))}</p>
       <p class="daily-return">Est. net return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
       <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price checked ${timeTag(pick.pricedAt)}</p>
     </details>

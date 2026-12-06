@@ -207,7 +207,7 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     const odds = frame.querySelector<HTMLInputElement>('[data-nhl-prop-odds]')!;
     odds.value = '-110';
     odds.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /Break-even\s*52\.4%/);
+    assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /Break-even\s*52%/);
     frame.querySelector<HTMLButtonElement>('button[data-nhl-market="points"]')!.click();
     assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /Over 0\.5\s*[\d.]+%/);
     frame.querySelector<HTMLButtonElement>('[data-close]')!.click();
@@ -216,7 +216,7 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     const total = document.querySelector<HTMLInputElement>('#boxscore input[data-game-line="total"]')!;
     total.value = '5.5';
     total.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /Above \d+\.\d%; below \d+\.\d%/);
+    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /Above \d+%; below \d+%/);
 
     document.querySelector<HTMLButtonElement>('[data-nhl-back]')!.click();
     await settle();

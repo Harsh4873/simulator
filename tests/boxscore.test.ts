@@ -296,8 +296,8 @@ test('the scoreboard shows the median-nearest game and its interval', () => {
   assert.equal(html.includes('One simulated game'), false);
   assert.equal(html.includes('Random draw'), false);
   assert.equal(html.includes('Median of 10,000 games'), false);
-  assert.match(html, /Away wins 25\.0%\. Tie 0\.0%\. Home wins 75\.0%/);
-  assert.match(html, /Tie 0\.0%/);
+  assert.match(html, /Away wins 25%\. Tie 0%\. Home wins 75%/);
+  assert.match(html, /Tie 0%/);
   assert.match(html, /flex-grow: 2500/);
   assert.match(html, /flex-grow: 0/);
   assert.match(html, /flex-grow: 7500/);
@@ -401,7 +401,7 @@ test('the panel opens, swaps, and closes from the player button', () => {
   assert.match(open, /Away Name/);
   assert.match(open, /Away · Away Name at Home Name/);
   assert.match(open, /data-block-toggle="panel-line"/);
-  assert.match(open, /Minutes: 32\.0\./);
+  assert.match(open, /Minutes: 32\./);
   assert.match(open, /PG/);
   assert.match(open, /Guard/);
   assert.equal(open.includes('<a '), false);
@@ -438,7 +438,7 @@ test('thin sample follows the 2026 and 2027 counts', () => {
   assert.match(thin, /Shooting sample: 5 games\./);
   assert.match(thin, /No injury tag\./);
   assert.equal(thin.includes('Shot rates are the team and position prior.'), false);
-  assert.match(thin, /Projected minutes: 32\.0</);
+  assert.match(thin, /Projected minutes: 32</);
   assert.equal(thin.includes('Team volume shock'), false);
   assert.equal(thin.includes('265 minutes'), false);
   assert.equal(thin.includes('265 team-minutes'), false);

@@ -1,3 +1,4 @@
+import { pct } from './format.ts';
 import './styles.css';
 import './nhl/props.css';
 import {lineProbability} from './distributions.ts';
@@ -1662,7 +1663,7 @@ function onPropEdit(event: Event): void {
       return;
     }
     const p = lineProbability(nflGameLineValues(nflView.box, kind), line);
-    result.textContent = `Above ${(p.over * 100).toFixed(1)}%; below ${(p.under * 100).toFixed(1)}%; push ${(p.push * 100).toFixed(1)}%.`;
+    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-nfl-prop-form]')) {
@@ -1680,7 +1681,7 @@ function onPropEdit(event: Event): void {
       return;
     }
     const p = lineProbability(nhlGameLineValues(nhlView.box, kind), line);
-    result.textContent = `Above ${(p.over * 100).toFixed(1)}%; below ${(p.under * 100).toFixed(1)}%; push ${(p.push * 100).toFixed(1)}%.`;
+    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-nhl-prop-form]')) {
@@ -1698,7 +1699,7 @@ function onPropEdit(event: Event): void {
       return;
     }
     const p = lineProbability(cbbGameLineValues(cbbView.box, kind), line);
-    result.textContent = `Above ${(p.over * 100).toFixed(1)}%; below ${(p.under * 100).toFixed(1)}%; push ${(p.push * 100).toFixed(1)}%.`;
+    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-cbb-prop-form]')) {
@@ -1709,7 +1710,7 @@ function onPropEdit(event: Event): void {
   if(event.target instanceof HTMLInputElement&&event.target.matches('[data-game-line]')&&view){
     const kind=event.target.dataset.gameLine,values=kind==='total'?view.result.combinedTotals:marginsOf(view.result);
     const result=document.querySelector(`[data-line-result="${kind}"]`);
-    if(result){const line=Number(event.target.value);if(!event.target.value||!Number.isFinite(line)){result.textContent='Enter a line.';return;}const p=lineProbability(values,line);result.textContent=`Above ${(p.over*100).toFixed(1)}%; below ${(p.under*100).toFixed(1)}%; push ${(p.push*100).toFixed(1)}%.`;}
+    if(result){const line=Number(event.target.value);if(!event.target.value||!Number.isFinite(line)){result.textContent='Enter a line.';return;}const p=lineProbability(values,line);result.textContent=`Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;}
     return;
   }
   const target = event.target;

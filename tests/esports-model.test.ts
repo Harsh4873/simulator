@@ -53,7 +53,7 @@ test('fewer than 8 earlier values is null and renders with no digit', () => {
   assert.equal(meanOf([...short, 8]), 4.5);
   assert.equal(formatStat(null), 'not fitted');
   assert.equal(/\d/.test(formatStat(null)), false);
-  assert.equal(formatStat(11.25), '11.3');
+  assert.equal(formatStat(11.25), '11');
 });
 
 function title(mean: number | null, start: string): EsportsTitle {
@@ -88,7 +88,7 @@ test('a price or a win chance is rejected', () => {
   assert.ok(parsed);
   assert.equal(parsed.titles[0]?.matches[0]?.players[0]?.props[0]?.mean, 11.25);
   const html = renderEsports(parsed, now);
-  assert.match(html, /11\.3/);
+  assert.match(html, />11</);
   assert.match(html, />not fitted</);
   assert.equal(/\d/.test(formatStat(null)), false);
   const old = renderEsports(parseEsportsDocument(JSON.stringify(esportsDocument([title(null, '2026-01-05T18:00:00Z')], now)))!, now);
@@ -216,10 +216,10 @@ test('CS2 reads a map at a time with maps 1-2 beside it, and a result reads agai
   const html = renderEsports(parsed, now);
   assert.match(html, /<span class="th-sub">a map<\/span>/);
   assert.match(html, /data-maps12>Maps 1–2 31</);
-  assert.match(html, /data-actual data-result="over">Played 18\.5</);
+  assert.match(html, /data-actual data-result="over">Played 19</);
   // An older file's maps 1-2 number does not read against a map's average.
-  assert.match(html, /<span class="pct" data-actual>Played 9\.5</);
-  assert.match(html, /title="Plain average 15\.2 a map"/);
+  assert.match(html, /<span class="pct" data-actual>Played 10</);
+  assert.match(html, /title="Plain average 15 a map"/);
   assert.equal(parsed.model.checks?.[0]?.coverage, 0.81);
   assert.doesNotMatch(html, /How these projections work/);
   // A maps 1-2 band on a per-game number, or a broken band, fails the file.

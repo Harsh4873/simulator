@@ -1,3 +1,4 @@
+import { pct, signedPoints, whole } from '../format.ts';
 import { histogramSvg, propBarsSvg } from '../charts.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedGame, FeedSide } from '../feed.ts';
@@ -142,13 +143,12 @@ export function defaultNflForm(box: NflBoxResult, player: PlanPlayer, market: Nf
 }
 
 function percent(share: number): string {
-  const tenths = Math.round(share * 1000) / 10;
-  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)}%`;
+  return pct(share);
 }
 
 function shown(market: NflMarket, value: number): string {
   if (MARKETS[market].bin !== null) return String(Math.round(value));
-  return value.toFixed(1);
+  return whole(value);
 }
 
 export interface NflChances {
@@ -300,19 +300,19 @@ function forecast(box: NflBoxResult, player: PlanPlayer, share: number): string 
 function whyList(player: PlanPlayer): string {
   const rows: [string, string][] = [];
   if (player.position === 'QB') {
-    rows.push(['Interceptions per attempt', player.intRate.toFixed(3)]);
-    rows.push(['Pass attempts, latest game', player.lastPassAtt.toFixed(0)]);
+    rows.push(['Interceptions per attempt', pct(player.intRate)]);
+    rows.push(['Pass attempts, latest game', whole(player.lastPassAtt)]);
   }
   if (player.targetShare > 0) {
     rows.push(['Target share', percent(player.targetShare)]);
     rows.push(['Catch rate', percent(player.catchRate)]);
-    rows.push(['Yards per catch', player.ypr.toFixed(1)]);
-    rows.push(['Touchdowns per catch', player.tdPerRec.toFixed(3)]);
+    rows.push(['Yards per catch', whole(player.ypr)]);
+    rows.push(['Touchdowns per catch', pct(player.tdPerRec)]);
   }
   if (player.carryShare > 0) {
     rows.push(['Carry share', percent(player.carryShare)]);
-    rows.push(['Yards per carry', player.ypc.toFixed(1)]);
-    rows.push(['Touchdowns per carry', player.tdPerCarry.toFixed(3)]);
+    rows.push(['Yards per carry', whole(player.ypc)]);
+    rows.push(['Touchdowns per carry', pct(player.tdPerCarry)]);
   }
   rows.push(['Injury status', player.status ?? 'none listed']);
   return `<ul class="rates">${rows.map(([label, value]) => `<li class="rate-row">${escapeHtml(`${label}: ${value}`)}</li>`).join('')}</ul>`;
@@ -385,7 +385,7 @@ function priceCompare(form: NflPropForm, chances: NflChances): string {
     <dl class="verdict-stats">
       <div><dt>Model chance</dt><dd>${escapeHtml(percent(model))}</dd></div>
       <div><dt>Break-even</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
-      <div><dt>Gap</dt><dd class="${tone}">${edge >= 0 ? '+' : '−'}${Math.abs(edge * 100).toFixed(1)} pp</dd></div>
+      <div><dt>Gap</dt><dd class="${tone}">${signedPoints(edge)}</dd></div>
     </dl>
     <p class="prop-note">Fair price ${escapeHtml(fair)}. NFL props have no graded record here yet, so this is the simulation alone, not a recommendation.</p>`;
 }

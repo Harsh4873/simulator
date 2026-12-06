@@ -1,3 +1,4 @@
+import { bookLine } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import {
@@ -468,7 +469,7 @@ export function parseNhlSlate(source: string): NhlFeedSlate | null {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const oneDecimal = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
+const oneDecimal = (value: number) => String(Math.round(value));
 const whole = (value: number) => String(Math.round(value));
 
 function statusText(game: NhlFeedGame): string {
@@ -480,7 +481,7 @@ function statusText(game: NhlFeedGame): string {
 function signedMargin(sim: NhlFeedSim, game: NhlFeedGame): string {
   const mean = sim.margin.mean;
   if (Math.abs(mean) < 0.15) return 'Even';
-  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${Math.abs(mean).toFixed(1)}`;
+  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${bookLine(Math.abs(mean))}`;
 }
 
 function actualLine(player: NhlFeedPlayer, stat: NhlFeedStat): string {
@@ -538,7 +539,7 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${percent(sim.home_win)}</span></p>
     <p class="feed-proj-range">After 60 minutes: ${away} ${percent(regulation.away)} · tied ${percent(regulation.tie)} · ${home} ${percent(regulation.home)}</p>
-    <p class="feed-proj-range">Total ${escapeHtml(oneDecimal(sim.combined.mean))} goals · shots ${away} ${escapeHtml(oneDecimal(sim.away_shots.mean))}, ${home} ${escapeHtml(oneDecimal(sim.home_shots.mean))}</p>
+    <p class="feed-proj-range">Total ${escapeHtml(bookLine(sim.combined.mean))} goals · shots ${away} ${escapeHtml(oneDecimal(sim.away_shots.mean))}, ${home} ${escapeHtml(oneDecimal(sim.home_shots.mean))}</p>
     ${playersTable(game, sim)}
   </div>`;
 }

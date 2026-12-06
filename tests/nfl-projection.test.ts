@@ -219,7 +219,7 @@ test('the NFL page shows the simulated score, the player table, and the walk-for
   assert.ok(parsed);
   const html = renderFeedSlate(parsed, now);
   assert.match(html, /<span class="feed-proj-line">MIA 18 <span class="feed-proj-dash">–<\/span> 31 BUF<\/span>/);
-  assert.match(html, /<span>MIA 13%<\/span><span>BUF by 12\.9<\/span><span>BUF 87%<\/span>/);
+  assert.match(html, /<span>MIA 13%<\/span><span>BUF by 13<\/span><span>BUF 87%<\/span>/);
   assert.match(html, /role="img" aria-label="Win chance MIA 13%, BUF 87%"/);
   assert.doesNotMatch(html, /How these projections work/);
   assert.match(html, /<summary>Player projections<\/summary>/);

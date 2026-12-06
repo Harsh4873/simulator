@@ -1,3 +1,4 @@
+import { pct, whole } from './format.ts';
 import { type BookLine } from './book-lines.ts';
 import { currentDailyPrice, gradeRank, upcomingToday, type DailyGrade, type DailyOffer } from './daily-price.ts';
 import {
@@ -198,7 +199,7 @@ export function dailyPropOffer(pick: DailyPropPick): DailyPropPick & DailyOffer 
     ? `${pick.player} ${pick.side === 'over' ? 'to record a' : 'no'} ${stat}`
     : `${pick.player} ${pick.side === 'over' ? 'Over' : 'Under'} ${pick.line} ${stat}`;
   const projectionLabel = milestone
-    ? `Simulated ${stat} in ${(pick.projection * 100).toFixed(0)}% of games played`
-    : `Model projection ${pick.projection.toFixed(1)} ${stat}`;
+    ? `Simulated ${stat} in ${pct(pick.projection)} of games played`
+    : `Model projection ${whole(pick.projection)} ${stat}`;
   return { ...pick, title, projectionLabel, settle: { kind: 'prop', athlete_id: pick.athleteId, market: pick.market, side: pick.side, line: pick.line } };
 }
