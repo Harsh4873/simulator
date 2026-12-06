@@ -3418,43 +3418,6 @@ html {
 
 .feed-proj-range { margin: 0; color: var(--muted); font-size: 0.75rem; }
 
-/* Esports: one table a match, players under their team. */
-
-.esports-matchup {
-  margin: 0 0 4px;
-  font-size: 1.125rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-}
-
-.esports-card .table-scroll { margin: 12px -18px -16px; }
-
-.esports-table { font-size: 0.875rem; }
-
-.esports-table tbody th[scope="row"] { font-family: var(--sans); font-weight: 600; }
-
-.esports-table .team-row th {
-  position: static;
-  padding: 10px 18px 6px;
-  text-align: left;
-  font-family: var(--sans);
-  font-size: 0.6875rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: var(--surface);
-}
-
-.esports-table thead .th-sub {
-  display: block;
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  opacity: 0.8;
-}
-
 /* NFL box score: section labels line up with the table edge; the position sits beside the name. */
 
 .team-box > h3.stat-group-label { margin: 0; padding: 14px 18px 2px; }
@@ -4032,8 +3995,6 @@ body { background: var(--bg); }
 .section-picker .view-toggles { margin: 8px 0 0; }
 
 /* Esports: what a player did reads green over his projection and red under it. */
-.esports-table .pct[data-result="over"] { color: var(--accent); font-weight: 700; }
-.esports-table .pct[data-result="under"] { color: var(--danger); font-weight: 700; }
 
 /* Phone is a narrow column. A viewport at most 800px stacks tables even when the saved mode is laptop. */
 

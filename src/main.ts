@@ -67,7 +67,22 @@ import type { LeagueGame } from './daily-price.ts';
 import { renderDailyPanel } from './daily-panel.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
-import { parseEsportsDocument, renderEsports } from './esports/props.ts';
+import { parseEsportsDocument, type EsportsDocument } from './esports/props.ts';
+import { simulateMatch, type SimMatch } from './esports/sim.ts';
+import {
+  esportsBoardClick,
+  findEsportsGame,
+  initialEsportsBoard,
+  isTitleName,
+  openEsportsPlayer,
+  parseEsportsLine,
+  renderEsportsBoard,
+  renderEsportsBox,
+  renderEsportsGames,
+  type EsportsBoardState,
+  type EsportsGame,
+} from './esports/view.ts';
+import './esports/esports.css';
 import { nhlGameLineValues, playNhlGame, renderNhlBox, type NhlBoxResult } from './nhl/box.ts';
 import { parseNhlSlate, renderNhlSlate, type NhlFeedGame, type NhlFeedSlate } from './nhl/feed.ts';
 import { defaultNhlForm, defaultNhlLine, findNhlPlayer, isNhlMarket, nhlMarketValues, renderNhlPlayerPanel, renderNhlPropResults, type NhlPanelTab, type NhlPropForm } from './nhl/panel.ts';
@@ -112,7 +127,6 @@ import {
 import type { NflPosition } from './nfl/projection.ts';
 import { buildSearchIndex, type OpenTarget, type SearchEntry } from './search/index.ts';
 import { initialSearchState, openTargetFor, renderSearch, renderSearchResults, type SearchState } from './search/view.ts';
-import type { EsportsDocument } from './esports/props.ts';
 import { escapeHtml, renderSlate } from './slate.ts';
 import { ITERATIONS, type Simulation } from './simulate.ts';
 import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
@@ -194,7 +208,13 @@ let feedToken = 0;
 /** The Games/Projections tab for a feed sport (NFL, NHL); reset to Games on a sport switch. NBA uses the URL hash. */
 let feedTab: 'games' | 'projections' = 'games';
 /** Feed sports whose desk shows the Games/Projections tabs. */
-const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nfl', 'nhl']);
+const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nfl', 'nhl', 'esports']);
+let espDoc: EsportsDocument | null = null;
+let espTitle: EsportsGame['title'] | null = null;
+let espBoard: EsportsBoardState = initialEsportsBoard();
+let espView: { game: EsportsGame; sim: SimMatch } | null = null;
+const espBoxes = new Map<string, SimMatch>();
+let espRunning = false;
 let nhlSlate: NhlFeedSlate | null = null;
 let nhlProps: NhlPropsState = initialNhlPropsState();
 /** The NFL file on screen, and each game it has played on this page, by file and game. */
@@ -1221,6 +1241,7 @@ function onDeskClick(event: Event): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
   if (onNhlPropsClick(target)) return;
+  if (onEsportsClick(target)) return;
   const modeButton = target.closest('button[data-proj-mode]');
   if (modeButton instanceof HTMLButtonElement) {
     const next = modeButton.dataset.projMode ?? '';
@@ -1655,6 +1676,8 @@ function paintPropResults(): void {
 
 function onPropEdit(event: Event): void {
   if (event.type === 'input' && onNhlPropsInput(event.target)) return;
+  if (event.type === 'input' && onEsportsInput(event.target)) return;
+  if (event.type === 'change' && event.target instanceof HTMLInputElement && event.target.matches('[data-espb-line], [data-espb-search]')) return;
   if (event.type === 'change' && event.target instanceof HTMLInputElement && event.target.matches('[data-nhlp-line], [data-nhlp-search]')) return;
   if (currentSport() === 'nfl' && feedTab === 'projections' && onNflProjectionEdit(event.target)) return;
   if (event.target instanceof HTMLInputElement && event.target.matches('[data-game-line]') && nflView && event.target.closest('[data-nfl-event]')) {
@@ -1833,6 +1856,10 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     if (onNhlPropsClick(event.target)) {
       slateRoot?.querySelector<HTMLElement>(`.nhlp-detail [data-history-bar="${event.target.getAttribute('data-history-bar')}"]`)?.focus();
+      return;
+    }
+    if (onEsportsClick(event.target)) {
+      slateRoot?.querySelector<HTMLElement>(`.espb-detail [data-history-bar="${event.target.getAttribute('data-history-bar')}"]`)?.focus();
       return;
     }
     if (event.target.closest('.nflp-page')) {
@@ -2044,6 +2071,7 @@ function parkNbaViews(): void {
   nhlPanelPlayer = null;
   cbbView = null;
   cbbPanelPlayer = null;
+  espView = null;
   stopPrefetch();
   leaveSimulation();
   view = null;
@@ -2507,7 +2535,7 @@ function closeNflPanel(): void {
 }
 
 async function showEsports(): Promise<void> {
-  const token = openFeed('Esports');
+  const token = openFeed('Esports', true);
   if (token === null) return;
   let text: string | null = null;
   try {
@@ -2522,8 +2550,151 @@ async function showEsports(): Promise<void> {
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
-  slateRoot.innerHTML = renderEsports(parsed, new Date());
+  if (espDoc?.generated_at !== parsed.generated_at) espBoxes.clear();
+  espDoc = parsed;
+  paintEsports();
+}
+
+/** Repaints the esports desk: the match cards, or the projections board. */
+function paintEsports(): void {
+  if (!slateRoot || !espDoc || currentSport() !== 'esports') return;
+  slateRoot.innerHTML = feedTab === 'projections' ? renderEsportsBoard(espDoc, espBoard) : renderEsportsGames(espDoc, new Date(), espTitle);
   if (desk) desk.dataset.mode = 'sport';
+  markDeskTabs();
+}
+
+/** Repaints the board and puts the caret back in the field that was being typed in. */
+function paintEsportsBoard(): void {
+  const active = document.activeElement;
+  const field = active instanceof HTMLInputElement && slateRoot?.contains(active) ? (active.matches('[data-espb-line]') ? '[data-espb-line]' : active.matches('[data-espb-search]') ? '[data-espb-search]' : null) : null;
+  const caret = field && active instanceof HTMLInputElement ? active.selectionStart : null;
+  paintEsports();
+  if (!field) return;
+  const input = slateRoot?.querySelector<HTMLInputElement>(field);
+  if (!input) return;
+  input.focus();
+  if (caret !== null) {
+    try {
+      input.setSelectionRange(caret, caret);
+    } catch {
+      // Inputs without a text selection keep the focus only.
+    }
+  }
+}
+
+/** Every esports click: the title filter, Simulate, the box score, and the projections board. */
+function onEsportsClick(target: Element): boolean {
+  if (currentSport() !== 'esports' || !espDoc) return false;
+  const simulate = target.closest('button[data-esp-simulate]');
+  if (simulate instanceof HTMLButtonElement) {
+    if (!simulate.disabled) void onEsportsSimulate(simulate);
+    return true;
+  }
+  if (target.closest('[data-esp-back]')) {
+    closeEsportsBox();
+    return true;
+  }
+  const open = target.closest<HTMLElement>('[data-esp-open]');
+  if (open) {
+    espBoard = openEsportsPlayer(espDoc, open.dataset.espOpen ?? '', espBoard);
+    leaveEsportsBox();
+    feedTab = 'projections';
+    paintEsports();
+    window.scrollTo(0, 0);
+    slateRoot?.querySelector('.espb-detail')?.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  const title = target.closest<HTMLElement>('[data-esp-title]');
+  if (title && slateRoot?.contains(title)) {
+    const value = title.dataset.espTitle;
+    espTitle = isTitleName(value) ? value : null;
+    paintEsports();
+    slateRoot.querySelector<HTMLButtonElement>(`[data-esp-title="${CSS.escape(value ?? '')}"]`)?.focus();
+    return true;
+  }
+  if (feedTab !== 'projections' || !slateRoot?.contains(target)) return false;
+  const next = esportsBoardClick(target, espBoard, espDoc);
+  if (!next) return false;
+  const opened = next.player !== null && next.player !== espBoard.player;
+  espBoard = next;
+  paintEsportsBoard();
+  if (opened) slateRoot.querySelector('.espb-detail')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+
+function onEsportsInput(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLInputElement) || currentSport() !== 'esports' || feedTab !== 'projections') return false;
+  if (target.matches('[data-espb-search]')) {
+    espBoard = { ...espBoard, query: target.value };
+    paintEsportsBoard();
+    return true;
+  }
+  if (target.matches('[data-espb-line]')) {
+    if (!target.value.trim() || parseEsportsLine(target.value) === null) return true;
+    espBoard = { ...espBoard, line: target.value.trim() };
+    paintEsportsBoard();
+    return true;
+  }
+  return false;
+}
+
+function showEsportsBox(game: EsportsGame, sim: SimMatch): void {
+  if (!boxRoot) return;
+  espView = { game, sim };
+  boxRoot.innerHTML = renderEsportsBox(game, sim);
+  applyHiddenSections(boxRoot);
+  const games = gamesFrame();
+  if (games) games.hidden = true;
+  if (stageFrame) stageFrame.hidden = false;
+  window.scrollTo(0, 0);
+  boxRoot.querySelector<HTMLButtonElement>('[data-esp-back]')?.focus();
+}
+
+/** Plays the match 10,000 times on the page, as the other leagues' Simulate does, and opens its box score. */
+async function onEsportsSimulate(button: HTMLButtonElement): Promise<void> {
+  const key = button.dataset.espSimulate ?? '';
+  const game = findEsportsGame(espDoc, key);
+  if (!game || !espDoc || espRunning) return;
+  const cached = espBoxes.get(key);
+  if (cached) {
+    showEsportsBox(game, cached);
+    return;
+  }
+  espRunning = true;
+  button.disabled = true;
+  const [left, right] = game.match.teams;
+  const screen = openSimClock({ away: { abbreviation: left, name: left }, home: { abbreviation: right, name: right } });
+  paintSimClock(screen, 0.15);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const sim = simulateMatch(espDoc, game.title, game.match);
+    paintSimClock(screen, 1);
+    espBoxes.set(key, sim);
+    if (currentSport() === 'esports') showEsportsBox(game, sim);
+  } catch (error) {
+    const status = document.createElement('p');
+    status.setAttribute('role', 'alert');
+    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
+    button.after(status);
+  } finally {
+    closeSimClock(screen);
+    espRunning = false;
+    if (button.isConnected) button.disabled = false;
+  }
+}
+
+function leaveEsportsBox(): void {
+  espView = null;
+  if (stageFrame) stageFrame.hidden = true;
+  const games = gamesFrame();
+  if (games) games.hidden = false;
+  boxRoot?.replaceChildren();
+}
+
+function closeEsportsBox(): void {
+  const key = boxRoot?.querySelector<HTMLElement>('[data-esp-event]')?.dataset.espEvent ?? '';
+  leaveEsportsBox();
+  if (key) slateRoot?.querySelector<HTMLButtonElement>(`[data-esp-simulate="${CSS.escape(key)}"]`)?.focus();
 }
 
 async function showNhl(): Promise<void> {
@@ -2615,6 +2786,11 @@ function navigateFeedTab(mode: 'games' | 'projections'): void {
     else void showNhl();
   }
   if (currentSport() === 'nfl') showNflTab();
+  if (currentSport() === 'esports') {
+    if (espView) leaveEsportsBox();
+    if (espDoc) paintEsports();
+    else void showEsports();
+  }
 }
 
 function nhlGame(id: string): NhlFeedGame | null {

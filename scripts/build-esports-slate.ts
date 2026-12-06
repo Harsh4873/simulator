@@ -185,8 +185,25 @@ function bandOnly(band: ProjectionBand): EsportsBand {
   return { mean: Math.round(band.mean * 10) / 10, p10: Math.max(0, Math.round(band.p10)), p50: Math.max(0, Math.round(band.p50)), p90: Math.max(0, Math.round(band.p90)) };
 }
 
-function publishedProjection(band: ProjectionBand, scope: EsportsProjection['scope']): EsportsProjection {
-  return { scope, ...bandOnly(band) };
+function publishedProjection(band: ProjectionBand, scope: EsportsProjection['scope'], dispersion: number): EsportsProjection {
+  return { scope, ...bandOnly(band), dispersion };
+}
+
+const RECENT_GAMES = 10;
+
+/** A player's last ten earlier values, oldest first, for the page's recent-games chart. */
+export function recentValues(rows: readonly { id: string; start: number; value: number | null }[], id: string, start: number): number[] {
+  return rows
+    .filter((row): row is { id: string; start: number; value: number } => row.id !== id && row.start < start && typeof row.value === 'number' && Number.isFinite(row.value) && row.value >= 0)
+    .sort((a, b) => a.start - b.start)
+    .slice(-RECENT_GAMES)
+    .map((row) => Math.round(row.value * 10) / 10);
+}
+
+/** Both teams' ratings before a match, when both have enough earlier results to say anything. */
+export function matchRatings(ratings: Ratings, a: string | null, b: string | null, at: number): { ratings?: [number, number] } {
+  if (a === null || b === null || expectedShare(ratings, a, b, at) === null) return {};
+  return { ratings: [Math.round(ratings.before(a, at) * 10) / 10, Math.round(ratings.before(b, at) * 10) / 10] };
 }
 
 function checkOf(title: EsportsTitle['title'], stat: EsportsStat, fit: OpponentFit): EsportsCheck {
@@ -248,7 +265,7 @@ function gameProjection(rows: readonly OutcomeRow[], id: string, start: number, 
   // A player with no earlier game in the feed has no rate of his own to project.
   if (rate.n === 0) return null;
   const mean = adjustedRate(rate.rate, fit.fit.sensitivity, expected, usualOutcome(rows, start, id));
-  return publishedProjection(countBand(mean, 1, fit.fit.calibration, seed), 'game');
+  return publishedProjection(countBand(mean, 1, fit.fit.calibration, seed), 'game', fit.fit.calibration.dispersion);
 }
 
 interface ProGame {
@@ -425,11 +442,12 @@ async function buildDota(now: Date): Promise<TitleBuild | null> {
             mean: earlierMean(history.map((row) => ({ id: String(row.matchId), start: row.start, value: row[stat] })), String(game.id), game.startMs),
             actual: player.played[stat],
             projection: gameProjection(rows, String(game.id), game.startMs, expected, fits.get(stat)!, fnv1a(`dota:${game.id}:${player.name}:${stat}`)),
+            recent: recentValues(rows, String(game.id), game.startMs),
           };
         }),
       };
     });
-    matches.push({ ...match, players: built });
+    matches.push({ ...match, ...matchRatings(ratings, game.radiant, game.dire, game.startMs), players: built });
   }
   return {
     title: { title: 'Dota 2', source: 'OpenDota', matches },
@@ -603,6 +621,7 @@ function lolProps(player: string, team: string, game: LolGame, rows: readonly Lo
       mean: earlierMean(games, game.id, game.startMs),
       actual: played ? lolValue(played, stat) : null,
       projection: gameProjection(outcomeRows, game.id, game.startMs, expected, fits.get(stat)!, fnv1a(`lol:${game.id}:${player}:${stat}`)),
+      recent: recentValues(outcomeRows, game.id, game.startMs),
     };
   });
 }
@@ -676,6 +695,7 @@ async function buildLol(now: Date): Promise<TitleBuild | null> {
       status: 'finished',
       winner: game.winner === null ? null : sideWinner(game.teams, game.winner === 1),
       score: null,
+      ...matchRatings(ratings, game.teams[0], game.teams[1], game.startMs),
       players,
     });
   }
@@ -964,7 +984,8 @@ function csProps(history: readonly CsHist[], match: CsMatch, teamId: number | nu
       mean: cs2PerMapMean(rows, match.id, match.startMs),
       ...(finished ? { actual } : {}),
       // A player with no earlier series in the feed has no rate of his own to project.
-      projection: rate.n > 0 ? { ...publishedProjection(map, 'map'), ...(pair ? { maps12: bandOnly(pair) } : {}) } : null,
+      projection: rate.n > 0 ? { ...publishedProjection(map, 'map', model.calibration.dispersion), ...(pair ? { maps12: bandOnly(pair) } : {}) } : null,
+      recent: recentValues(rows.map((row) => ({ id: row.id, start: row.start, value: row.maps > 0 && row.total !== null ? row.total / row.maps : null })), match.id, match.startMs),
     };
   });
 }
@@ -1042,6 +1063,7 @@ async function buildCs(now: Date): Promise<TitleBuild | null> {
       competition: match.competition,
       ...csResult(match),
       ...(match.bestOf !== null ? { best_of: match.bestOf } : {}),
+      ...matchRatings(ratings, match.teams[0].id === null ? null : String(match.teams[0].id), match.teams[1].id === null ? null : String(match.teams[1].id), match.startMs),
       players,
     });
   }
