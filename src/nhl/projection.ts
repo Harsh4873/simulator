@@ -99,10 +99,28 @@ const DEFENSE = 6;
 /** Day-to-day players dress three times in five; questionable or game-time decisions half the time. */
 const DAY_TO_DAY_PLAYS = 0.6;
 const QUESTIONABLE_PLAYS = 0.5;
-/** Empty-net endings and overtime from league play: a pulled goalie and three-on-three hockey. */
-const EMPTY_NET_ONE = 0.3;
-const EQUALIZER_ONE = 0.09;
-const EMPTY_NET_TWO = 0.2;
+/**
+ * Late-game endings once a trailing side pulls its goalie, by the leader's margin before any empty-netter: the chance of
+ * zero, one and two empty-net goals. Read from 2026-27 regulation finishes (each team's goals less its opponent's
+ * goalies' goals against), where a two-goal lead ended with an empty-netter seven times in ten.
+ */
+const EMPTY_NET: Record<1 | 2 | 3 | 4, readonly [number, number, number]> = {
+  1: [0.58, 0.36, 0.06],
+  2: [0.3, 0.67, 0.03],
+  3: [0.67, 0.31, 0.02],
+  4: [0.97, 0.03, 0],
+};
+/** A side down one with its goalie pulled ties it this often before any empty-netter (score effects already pull most games level). */
+const EQUALIZER_ONE = 0.03;
+/** Empty-net goals per team game, folded out of the regulation rate as overtime goals are. */
+const EMPTY_NET_GOALS = 0.1;
+/**
+ * Score effects: regulation is played in periods of ten minutes, and while a side leads its finishing falls by this
+ * share per goal of lead (two at most) and the trailer's rises by as much. Without it margins run wider than the league's.
+ */
+const SCORE_EFFECT = 0.1;
+const SEGMENTS = 6;
+const SEGMENT_WEIGHTS: readonly number[] = Array.from({ length: SEGMENTS }, () => 1);
 const OVERTIME_DECIDED = 0.62;
 /** Overtime goals per team game, folded out of the regulation rate. */
 const OVERTIME_GOALS = 0.07;
@@ -190,11 +208,15 @@ export function expectedValue(ratings: TeamRatings, team: string, opp: string, v
   return clamp(ratings.mu + (ratings.off.get(team) ?? 0) + (ratings.def.get(opp) ?? 0) + ratings.home * venue, lo, hi);
 }
 
-/** The goalie who played the most minutes for a side: the starter of record. */
+/**
+ * The goalie who started for a side. A lone goalie started. With two, it is the one the play-by-play put in net first;
+ * a box score without that record leaves the start unknown (null) rather than crediting whoever played longer, since a
+ * pulled starter often plays fewer minutes than his reliever.
+ */
 export function starterOf(side: NhlTeamBox): NhlLine | null {
-  let best: NhlLine | null = null;
-  for (const line of side.players) if (line.position === 'G' && (!best || line.toi > best.toi)) best = line;
-  return best;
+  const goalies = side.players.filter((line) => line.position === 'G');
+  if (goalies.length <= 1) return goalies[0] ?? null;
+  return goalies.find((line) => line.id === side.starter) ?? null;
 }
 
 export interface GoalieUsage {
@@ -642,13 +664,18 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
       const plan = key === 'home' ? home : away;
       const other = key === 'home' ? away : home;
       const rate = Math.exp(sigma * normal(rng) - (sigma * sigma) / 2);
-      const goals = Math.max(0.3, plan.goals - OVERTIME_GOALS) * rate * factorOf(other, goalies[key === 'home' ? 'away' : 'home']);
+      const goals = Math.max(0.3, plan.goals - OVERTIME_GOALS - EMPTY_NET_GOALS) * rate * factorOf(other, goalies[key === 'home' ? 'away' : 'home']);
       const shots = poisson(plan.shots * (gamma(SHOT_NOISE_SHAPE, rng) / SHOT_NOISE_SHAPE) * rate ** 0.3, rng);
-      const scored = binomial(shots, clamp(goals / Math.max(1, plan.shots * rate ** 0.3), 0, 0.5), rng);
-      return { key, plan, shots, scored };
+      const finish = clamp(goals / Math.max(1, plan.shots * rate ** 0.3), 0, 0.5);
+      return { key, plan, shots, finish, segments: multinomial(shots, SEGMENT_WEIGHTS, rng), scored: 0 };
     });
     const h = sides[0]!;
     const a = sides[1]!;
+    for (let segment = 0; segment < SEGMENTS; segment += 1) {
+      const lead = clamp(h.scored - a.scored, -2, 2);
+      h.scored += binomial(h.segments[segment]!, clamp(h.finish * (1 - SCORE_EFFECT * lead), 0, 0.6), rng);
+      a.scored += binomial(a.segments[segment]!, clamp(a.finish * (1 + SCORE_EFFECT * lead), 0, 0.6), rng);
+    }
     for (const side of [h, a]) {
       const bench = benches[side.key];
       const weights = side.plan.skaters.map((skater, index) => (bench.active[index] ? skater.shotShare : 0));
@@ -660,16 +687,13 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
     let aGoals = a.scored;
     let hEmpty = 0;
     let aEmpty = 0;
-    // A trailing side pulls its goalie: the leader often adds an empty-netter, and now and then the trailer ties it.
+    // A trailing side pulls its goalie: now and then it ties a one-goal game, and otherwise the leader often adds an
+    // empty-netter. Each is a shot on goal for the scoring team that no goalie faced.
     const diff = hGoals - aGoals;
-    if (Math.abs(diff) === 1 || Math.abs(diff) === 2) {
+    if (diff !== 0) {
+      const lead = Math.min(4, Math.abs(diff)) as 1 | 2 | 3 | 4;
       const leader = diff > 0 ? 'home' : 'away';
-      const u = rng();
-      if (u < (Math.abs(diff) === 1 ? EMPTY_NET_ONE : EMPTY_NET_TWO)) {
-        creditGoal(benches[leader], rng, true, assistMix);
-        if (leader === 'home') hEmpty += 1;
-        else aEmpty += 1;
-      } else if (Math.abs(diff) === 1 && u > 1 - EQUALIZER_ONE) {
+      if (lead === 1 && rng() < EQUALIZER_ONE) {
         const trailer = leader === 'home' ? a : h;
         trailer.shots += 1;
         const bench = benches[trailer.key];
@@ -678,6 +702,14 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
         creditGoal(bench, rng, false, assistMix);
         if (trailer === h) hGoals += 1;
         else aGoals += 1;
+      } else {
+        const count = weightedPick(EMPTY_NET[lead], rng);
+        for (let goal = 0; goal < count; goal += 1) {
+          creditGoal(benches[leader], rng, true, assistMix);
+          (leader === 'home' ? h : a).shots += 1;
+          if (leader === 'home') hEmpty += 1;
+          else aEmpty += 1;
+        }
       }
     }
     hGoals += hEmpty;
@@ -998,7 +1030,7 @@ export function chooseSettings(games: readonly NhlBoxGame[], firstIndex: number)
       const keeper = starterOf(row.opp);
       const goalies = goaliesOf(row.opp.abbr, sideAsOf[at]!);
       const known = keeper ? goalies.get(keeper.id) : undefined;
-      const factor = goalieFactor(shrunkSavePct(known?.saves ?? 0, known?.shotsAgainst ?? 0, prior), teamSavePct(goalies));
+      const factor = keeper ? goalieFactor(shrunkSavePct(known?.saves ?? 0, known?.shotsAgainst ?? 0, prior), teamSavePct(goalies)) : 1;
       deviance += poissonDeviance(row.side.goals, expected * factor);
     });
     const mean = sides.length ? deviance / sides.length : Number.POSITIVE_INFINITY;
@@ -1155,9 +1187,10 @@ interface PlayerCheck {
 
 /**
  * Projects each game from the games before it and fits what the page uses: the scoring noise whose margins and totals
- * cover 80% of results, a win-chance temperature, a mean-bias scale per position and stat, a range scale per stat, and
- * maps for the chance of a goal and of a point. A past game's injury report is not stored, so its lineup is the players
- * who recorded a line and its goalie of record starts, which is what a confirmed lineup gives a live projection.
+ * score best, a mean-bias scale per position and stat, a range scale per stat, and maps for the chance of a goal and of
+ * a point. A past game's injury report is not stored, so its lineup is the players who recorded a line; its starting
+ * goalie is not taken from the box but drawn from recent starts, as before a live game. Win chances come straight from
+ * the draws. The reported player scores use maps fitted on the earlier two thirds of the checked games only.
  */
 export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: readonly number[] = [0.05, 0.15, 0.25], firstFraction = 0.25): WalkForwardResult {
   const ordered = [...games].filter((game) => game.season_type === 2 || game.season_type === 3).sort((a, b) => a.start_time.localeCompare(b.start_time));
@@ -1168,9 +1201,10 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
   const assistsPerGoal = leagueAssistsPerGoal(ordered.slice(0, firstIndex));
   const plans = scored.map((game) => {
     const asOf = Date.parse(game.start_time);
-    const home = starterOf(game.home)?.id ?? null;
-    const away = starterOf(game.away)?.id ?? null;
-    return { game, plan: planGame(ordered, game.home.abbr, game.away.abbr, game.neutral, asOf, { home: playedRoster(game.home), away: playedRoster(game.away) }, settings, { home: { starter: home }, away: { starter: away } }) };
+    // The starting goalie is a chance here, as it is before a live game: knowing who was in net would flatter the check
+    // and teach the calibration a confidence the page cannot have.
+    const options = { home: { backToBack: playedDayBefore(ordered, game.home.abbr, asOf) }, away: { backToBack: playedDayBefore(ordered, game.away.abbr, asOf) } };
+    return { game, plan: planGame(ordered, game.home.abbr, game.away.abbr, game.neutral, asOf, { home: playedRoster(game.home), away: playedRoster(game.away) }, settings, options) };
   });
   // A baseline: the home side's share of wins in earlier games, the same for every game.
   const baselineRows: { p: number; y: number }[] = [];
@@ -1184,12 +1218,14 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
       seen += 1;
     }
   }
-  let best: { sigma: number; gameRows: CheckRow[]; players: PlayerCheck[]; wins: { p: number; y: number }[]; goals: { p: number; y: number }[]; points: { p: number; y: number }[]; assists: { p: number; y: number }[]; marginErrors: number[]; combinedErrors: number[] } | null = null;
+  let best: { sigma: number; gameRows: CheckRow[]; players: PlayerCheck[]; playerGame: number[]; chanceGame: number[]; wins: { p: number; y: number }[]; goals: { p: number; y: number }[]; points: { p: number; y: number }[]; assists: { p: number; y: number }[]; marginErrors: number[]; combinedErrors: number[] } | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const sigma of sigmas) {
     const calibration: NhlCalibration = { ...IDENTITY_CALIBRATION, sigma };
     const gameRows: CheckRow[] = [];
     const players: PlayerCheck[] = [];
+    const playerGame: number[] = [];
+    const chanceGame: number[] = [];
     const wins: { p: number; y: number }[] = [];
     const goals: { p: number; y: number }[] = [];
     const points: { p: number; y: number }[] = [];
@@ -1213,8 +1249,10 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
           if (!line) continue;
           for (const [stat, value] of Object.entries(player.stats) as [NhlStat, Band][]) {
             players.push({ key: `${player.position}:${stat}`, stat, band: value, actual: actualOf(line, stat) });
+            playerGame.push(wins.length - 1);
           }
           if (player.position !== 'G') {
+            chanceGame.push(wins.length - 1);
             goals.push({ p: player.goal, y: line.goals > 0 ? 1 : 0 });
             points.push({ p: player.point, y: line.goals + line.assists > 0 ? 1 : 0 });
             assists.push({ p: player.assist, y: line.assists > 0 ? 1 : 0 });
@@ -1227,65 +1265,82 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
     const score = scoreSum / plans.length + meanLogLoss(wins, (p) => p) * 0.1;
     if (score < bestScore) {
       bestScore = score;
-      best = { sigma, gameRows, players, wins, goals, points, assists, marginErrors, combinedErrors };
+      best = { sigma, gameRows, players, playerGame, chanceGame, wins, goals, points, assists, marginErrors, combinedErrors };
     }
   }
   if (!best || !best.wins.length) {
     return { games: 0, from: null, through: null, winBrier: Number.NaN, winLogLoss: Number.NaN, baselineBrier: Number.NaN, marginMae: Number.NaN, combinedMae: Number.NaN, coverage: {}, playerRows: 0, goalBrier: Number.NaN, pointBrier: Number.NaN, mae: {}, settings, calibration: IDENTITY_CALIBRATION };
   }
-  let temperature = 1;
-  let bestLoss = meanLogLoss(best.wins, (p) => p);
-  for (let t = 0.5; t <= 2.01; t += 0.05) {
-    const loss = meanLogLoss(best.wins, (p) => sigmoid(logit(p) / t));
-    if (loss < bestLoss - 1e-9) {
-      bestLoss = loss;
-      temperature = Number(t.toFixed(2));
+  // The win chance is the share of draws the home side wins, so it always agrees with the simulated scores. A
+  // temperature fitted on these same games sharpened it (0.55 to 0.9) and left 65%+ favourites winning 62% of the time
+  // on later weeks, against 70% from the draws themselves; it stays at 1.
+  const temperature = 1;
+  const winLoss = meanLogLoss(best.wins, (p) => p);
+  /**
+   * Bias scales, range scales and goal, point and assist maps fitted on `rows`. The published calibration fits them on
+   * every checked game; the reported scores fit them on the earlier two thirds and score the rest.
+   */
+  const fitPlayers = (rows: readonly PlayerCheck[], chances: { goals: typeof best.goals; points: typeof best.points; assists: typeof best.assists }) => {
+    const bias: Record<string, number> = {};
+    for (const key of new Set(rows.map((row) => row.key))) {
+      const scale = fitBias(rows.filter((row) => row.key === key).map((row) => ({ projected: row.band.mean, actual: row.actual })));
+      if (scale !== 1) bias[key] = scale;
     }
-  }
-  const bias: Record<string, number> = {};
-  for (const key of new Set(best.players.map((row) => row.key))) {
-    const rows = best.players.filter((row) => row.key === key);
-    const scale = fitBias(rows.map((row) => ({ projected: row.band.mean, actual: row.actual })));
-    if (scale !== 1) bias[key] = scale;
-  }
+    const scaled = (row: PlayerCheck): CheckRow => {
+      const scale = bias[row.key] ?? 1;
+      return { stat: row.stat, p10: row.band.p10 * scale, p50: row.band.p50 * scale, p90: row.band.p90 * scale, actual: row.actual };
+    };
+    const spread: NhlCalibration['spread'] = {};
+    for (const stat of NHL_STATS) {
+      const checks = rows.filter((row) => row.stat === stat).map(scaled);
+      if (checks.length) spread[stat] = fitSpread(checks);
+    }
+    return { bias, spread, scaled, goal: fitPlattMap(chances.goals), point: fitPlattMap(chances.points), assist: fitPlattMap(chances.assists) };
+  };
   const spread: NhlCalibration['spread'] = {};
   const coverage: WalkForwardResult['coverage'] = {};
-  const mae: WalkForwardResult['mae'] = {};
-  const scaledRow = (row: PlayerCheck): CheckRow => {
-    const scale = bias[row.key] ?? 1;
-    return { stat: row.stat, p10: row.band.p10 * scale, p50: row.band.p50 * scale, p90: row.band.p90 * scale, actual: row.actual };
-  };
   for (const stat of ['margin', 'combined'] as const) {
     const rows = best.gameRows.filter((row) => row.stat === stat);
     spread[stat] = fitSpread(rows);
     coverage[stat] = Number(coverageAt(rows, spread[stat]!).toFixed(3));
   }
+  const full = fitPlayers(best.players, best);
+  Object.assign(spread, full.spread);
+  // Held-out player scores: rows are in game order, so the first two thirds are the earlier games.
+  const cutGame = best.wins.length - Math.floor(best.wins.length / 3);
+  const cutAt = <T,>(rows: readonly T[], gameOf: (index: number) => number) => rows.filter((_, index) => gameOf(index) < cutGame);
+  const lateOf = <T,>(rows: readonly T[], gameOf: (index: number) => number) => rows.filter((_, index) => gameOf(index) >= cutGame);
+  const early = fitPlayers(cutAt(best.players, (index) => best.playerGame[index]!), {
+    goals: cutAt(best.goals, (index) => best.chanceGame[index]!),
+    points: cutAt(best.points, (index) => best.chanceGame[index]!),
+    assists: cutAt(best.assists, (index) => best.chanceGame[index]!),
+  });
+  const latePlayers = lateOf(best.players, (index) => best.playerGame[index]!);
+  const mae: WalkForwardResult['mae'] = {};
   for (const stat of NHL_STATS) {
-    const rows = best.players.filter((row) => row.stat === stat);
+    const rows = latePlayers.filter((row) => row.stat === stat);
     if (!rows.length) continue;
-    const checks = rows.map(scaledRow);
-    spread[stat] = fitSpread(checks);
-    coverage[stat] = Number(coverageAt(checks, spread[stat]!).toFixed(3));
-    mae[stat] = Number((rows.reduce((sum, row) => sum + Math.abs(row.band.mean * (bias[row.key] ?? 1) - row.actual), 0) / rows.length).toFixed(3));
+    coverage[stat] = Number(coverageAt(rows.map(early.scaled), early.spread[stat] ?? 1).toFixed(3));
+    mae[stat] = Number((rows.reduce((sum, row) => sum + Math.abs(row.band.mean * (early.bias[row.key] ?? 1) - row.actual), 0) / rows.length).toFixed(3));
   }
-  const goal = fitPlattMap(best.goals);
-  const point = fitPlattMap(best.points);
-  const assist = fitPlattMap(best.assists);
+  const lateGoals = lateOf(best.goals, (index) => best.chanceGame[index]!);
+  const latePoints = lateOf(best.points, (index) => best.chanceGame[index]!);
+  const { goal, point, assist, bias } = full;
   const calibration: NhlCalibration = { sigma: best.sigma, temperature, goal, point, assist, spread, bias };
   const dates = scored.map((game) => game.start_time.slice(0, 10));
   return {
     games: best.wins.length,
     from: dates[0] ?? null,
     through: dates.at(-1) ?? null,
-    winBrier: Number(brier(best.wins, (p) => sigmoid(logit(p) / temperature)).toFixed(4)),
-    winLogLoss: Number(bestLoss.toFixed(4)),
+    winBrier: Number(brier(best.wins).toFixed(4)),
+    winLogLoss: Number(winLoss.toFixed(4)),
     baselineBrier: Number(brier(baselineRows).toFixed(4)),
     marginMae: Number((best.marginErrors.reduce((sum, value) => sum + value, 0) / best.marginErrors.length).toFixed(3)),
     combinedMae: Number((best.combinedErrors.reduce((sum, value) => sum + value, 0) / best.combinedErrors.length).toFixed(3)),
     coverage,
     playerRows: best.goals.length,
-    goalBrier: Number(brier(best.goals, (p) => calibrateChance(p, goal)).toFixed(4)),
-    pointBrier: Number(brier(best.points, (p) => calibrateChance(p, point)).toFixed(4)),
+    goalBrier: Number(brier(lateGoals, (p) => calibrateChance(p, early.goal)).toFixed(4)),
+    pointBrier: Number(brier(latePoints, (p) => calibrateChance(p, early.point)).toFixed(4)),
     mae,
     settings,
     calibration,

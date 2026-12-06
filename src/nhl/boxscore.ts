@@ -32,6 +32,11 @@ export interface NhlTeamBox {
   pp_goals: number;
   pp_chances: number;
   players: NhlLine[];
+  /**
+   * The goalie who started, read from the first play that names one of the side's goalies. Set only when more than one
+   * goalie played; otherwise the lone goalie started. Null when two played and no play named either.
+   */
+  starter?: string | null;
 }
 
 export interface NhlBoxGame {
@@ -61,7 +66,8 @@ export interface NhlCache {
 
 type CachedSkater = [string, Exclude<NhlPosition, 'G'>, number, number, number, number, number];
 type CachedGoalie = [string, 'G', number, number, number];
-type CachedTeam = [string, string, number, number, number, number, number, (CachedSkater | CachedGoalie)[]];
+/** The ninth slot, when present, is the starting goalie's id for a side where two goalies played (null when unknown). */
+type CachedTeam = [string, string, number, number, number, number, number, (CachedSkater | CachedGoalie)[], (string | null)?];
 
 export interface NhlCachedGame {
   id: string;
@@ -155,6 +161,34 @@ function teamLines(groups: unknown): NhlLine[] {
   return [...lines.values()];
 }
 
+/**
+ * The goalie in net at the start for each team that used more than one: the first play, in game order, naming one of
+ * its goalies as a participant. Ice time alone credits a reliever who played longer than a pulled starter.
+ */
+export function startersFromPlays(plays: unknown, goaliesByTeam: ReadonlyMap<string, ReadonlySet<string>>): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!Array.isArray(plays)) return out;
+  const ordered = plays
+    .map((item, index) => {
+      const play = record(item);
+      const period = num(record(play?.period)?.number) ?? 99;
+      const sequence = num(play?.sequenceNumber) ?? index;
+      return { play, period, sequence };
+    })
+    .filter((item) => item.play !== null)
+    .sort((a, b) => a.period - b.period || a.sequence - b.sequence);
+  for (const { play } of ordered) {
+    for (const entry of Array.isArray(play?.participants) ? play.participants : []) {
+      const athlete = record(record(entry)?.athlete);
+      const id = athlete?.id === undefined || athlete.id === null ? null : String(athlete.id);
+      if (!id) continue;
+      for (const [team, goalies] of goaliesByTeam) if (!out.has(team) && goalies.has(id)) out.set(team, id);
+    }
+    if (out.size === goaliesByTeam.size) break;
+  }
+  return out;
+}
+
 /** A completed game from an ESPN summary, or null when the game is not final or a side is missing. */
 export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
   const root = record(payload);
@@ -197,6 +231,15 @@ export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
   const home = side('home');
   const away = side('away');
   if (!home || !away || !home.players.length || !away.players.length) return null;
+  const split = new Map<string, Set<string>>();
+  for (const team of [home, away]) {
+    const goalies = team.players.filter((line) => line.position === 'G').map((line) => line.id);
+    if (goalies.length > 1) split.set(team.id, new Set(goalies));
+  }
+  if (split.size) {
+    const starters = startersFromPlays(root?.plays, split);
+    for (const team of [home, away]) if (split.has(team.id)) team.starter = starters.get(team.id) ?? null;
+  }
   const detail = typeof type?.shortDetail === 'string' ? type.shortDetail : typeof type?.detail === 'string' ? type.detail : '';
   const period = num(status?.period);
   const periods = /SO/i.test(detail) ? 5 : /OT/i.test(detail) ? 4 : period !== null && period >= 3 ? Math.min(5, period) : 3;
@@ -213,7 +256,7 @@ export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
 }
 
 function packTeam(team: NhlTeamBox, names: Record<string, string>): CachedTeam {
-  return [
+  const packed: CachedTeam = [
     team.id,
     team.abbr,
     team.score,
@@ -226,11 +269,14 @@ function packTeam(team: NhlTeamBox, names: Record<string, string>): CachedTeam {
       return line.position === 'G' ? [line.id, 'G', line.toi, line.shots_against, line.saves] : [line.id, line.position, line.toi, line.goals, line.assists, line.shots, line.blocks];
     }),
   ];
+  if (team.starter !== undefined) packed.push(team.starter);
+  return packed;
 }
 
 function unpackTeam(team: CachedTeam, names: Readonly<Record<string, string>>): NhlTeamBox {
-  const [id, abbr, score, goals, shots, pp_goals, pp_chances, lines] = team;
+  const [id, abbr, score, goals, shots, pp_goals, pp_chances, lines, starter] = team;
   return {
+    ...(starter !== undefined ? { starter } : {}),
     id,
     abbr,
     score,
