@@ -45,7 +45,7 @@ test('a player found by name opens with his games and lines', (t) => {
   const html = renderSearchResults(entries, { query: player.name, open: player.key });
   assert.match(html, /search-detail/);
   assert.match(html, /SOG|SV/);
-  assert.doesNotMatch(html, /\d\.\d{2,}/, 'no long decimals');
+  assert.doesNotMatch(html, /\d\.\d/, 'no long decimals');
 });
 
 test('a team opens with each game and its box score or sim lines', (t) => {
@@ -56,7 +56,7 @@ test('a team opens with each game and its box score or sim lines', (t) => {
   const html = renderSearchResults(entries, { query: team.name, open: team.key });
   assert.match(html, /search-box/);
   assert.match(html, /data-search-open/);
-  assert.doesNotMatch(html, /\d\.\d{2,}/);
+  assert.doesNotMatch(html, /\d\.\d/);
   assert.deepEqual(openTargetFor(entries, team.key, -1), { kind: 'sport', league: 'cbb' });
 });
 
@@ -70,11 +70,12 @@ test('matching ignores accents and case, and prefers name starts', () => {
   assert.equal(matchScore(make('Nikola Jokić'), ''), null);
 });
 
-test('numbers keep one decimal at most', () => {
-  assert.equal(projText(3.456), '3.5');
+test('numbers print whole', () => {
+  assert.equal(projText(3.456), '3');
+  assert.equal(projText(228.6), '229');
   assert.equal(projText(null), '–');
   assert.equal(actualText(4), '4');
-  assert.equal(actualText(18.25), '18.3');
+  assert.equal(actualText(18.25), '18');
 });
 
 test('short queries list nothing and the page renders its field', () => {
