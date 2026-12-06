@@ -213,7 +213,46 @@ test('a simulated game is reproducible, scores add up, and players play their mi
     assert.ok(Math.abs(player.stats.pra.mean - (player.stats.pts.mean + player.stats.reb.mean + player.stats.ast.mean)) < 1e-6);
   }
   const homePoints = projection.players.filter((player) => player.side === 'home').reduce((sum, player) => sum + player.play * player.stats.pts.mean, 0);
-  assert.ok(Math.abs(homePoints - projection.home_points.mean) < 3, `players ${homePoints} vs team ${projection.home_points.mean}`);
+  assert.ok(Math.abs(homePoints - projection.home_points.mean) < 1e-6, `players ${homePoints} vs team ${projection.home_points.mean}`);
+});
+
+test('every simulated box score adds up to its team\'s score, draw by draw', () => {
+  const { games, ids, results } = season();
+  const asOf = Date.UTC(2026, 11, 10);
+  const league = leagueRates(games, asOf);
+  const ratings = fitRatings(results, asOf, () => false);
+  for (const [h, a] of [[0, 1], [2, 3], [4, 5]] as const) {
+    const input = {
+      home: teamPlan(games, ids[h]!, 'H', asOf, league),
+      away: teamPlan(games, ids[a]!, 'A', asOf, league),
+      league,
+      home_points: expectedPoints(ratings, ids[h]!, ids[a]!, 1, () => false),
+      away_points: expectedPoints(ratings, ids[a]!, ids[h]!, -1, () => false),
+    };
+    const draws = 4000;
+    // A threes scale and a points scale on the card must not break the box.
+    const sim = simulateGame(input, draws, cbbSeed(`box-${h}`), { ...DEFAULT_CALIBRATION, bias: { pts: 0.9, tpm: 1.2, reb: 1.1 } });
+    for (const [plan, teamPoints] of [[input.home, sim.raw.homePoints], [input.away, sim.raw.awayPoints]] as const) {
+      const rows = plan.players.map((player) => sim.raw.players.get(player.id)!);
+      for (let draw = 0; draw < draws; draw += 1) {
+        let points = 0;
+        let threes = 0;
+        let minutes = 0;
+        for (const row of rows) {
+          const [min, pts, reb, ast, tpm, pra] = row.map((series) => series[draw]!);
+          if (Number.isNaN(min!)) continue;
+          assert.ok(Number.isInteger(pts) && pts! >= 3 * tpm!, `draw ${draw}: ${pts} points with ${tpm} threes`);
+          assert.equal(pra, pts! + reb! + ast!);
+          points += pts!;
+          threes += tpm!;
+          minutes += min!;
+        }
+        assert.equal(points, teamPoints[draw], `draw ${draw}`);
+        assert.ok(3 * threes <= teamPoints[draw]!);
+        assert.ok(minutes > 150, `draw ${draw}: ${minutes} minutes`);
+      }
+    }
+  }
 });
 
 test('the walk-forward check beats picking the home side and lands near 8 in 10 coverage', () => {
