@@ -102,6 +102,13 @@
         </nav>
         <div class="topbar-tools">
           <p class="fresh" data-fresh hidden></p>
+          <button type="button" class="search-toggle" data-search-toggle aria-pressed="false" aria-label="Search players and teams">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5"></circle>
+              <path d="M15.5 15.5L21 21"></path>
+            </svg>
+            <span>Search</span>
+          </button>
           <button type="button" data-theme-toggle aria-pressed="false">Dark</button>
           <button type="button" data-layout-toggle aria-pressed="false" aria-label="Phone or laptop layout">Laptop</button>
         </div>
@@ -126,6 +133,7 @@
         </aside>
         <section class="frame" data-region="projections" hidden><div id="projections"></div></section>
       </main>
+      <main class="search-page" id="search" aria-label="Search" hidden></main>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

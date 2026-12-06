@@ -1,6 +1,7 @@
 import { pct } from './format.ts';
 import './styles.css';
 import './nhl/props.css';
+import './search/search.css';
 import {lineProbability} from './distributions.ts';
 import {loadGeneration} from './load-generation.ts';
 import type {RefreshHealth} from './generation.ts';
@@ -109,6 +110,9 @@ import {
   type NflProjectionView,
 } from './nfl/props-board.ts';
 import type { NflPosition } from './nfl/projection.ts';
+import { buildSearchIndex, type OpenTarget, type SearchEntry } from './search/index.ts';
+import { initialSearchState, openTargetFor, renderSearch, renderSearchResults, type SearchState } from './search/view.ts';
+import type { EsportsDocument } from './esports/props.ts';
 import { escapeHtml, renderSlate } from './slate.ts';
 import { ITERATIONS, type Simulation } from './simulate.ts';
 import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
@@ -3056,6 +3060,7 @@ function navigateDesk(mode: 'games' | 'projections'): void {
 document.querySelectorAll<HTMLButtonElement>('[data-desk-tab]').forEach((button) => {
   button.addEventListener('click', () => {
     const tab = button.dataset.deskTab === 'projections' ? 'projections' : 'games';
+    closeSearch();
     if (currentSport() !== 'nba') navigateFeedTab(tab);
     else navigateDesk(tab);
   });
@@ -3076,6 +3081,7 @@ window.addEventListener('hashchange', () => {
 document.querySelectorAll<HTMLButtonElement>('[data-sport]').forEach((button) => {
   button.addEventListener('click', () => {
     const value = button.dataset.sport;
+    closeSearch();
     if (value === 'nba' || value === 'cbb' || value === 'nfl' || value === 'nhl' || value === 'esports') applySport(value);
   });
 });
@@ -3086,6 +3092,229 @@ applyLayout(storedLayout());
 bindLayout();
 applySport(storedSport());
 void load();
+
+
+// Search: one page over every league's loaded card. It sits beside the desk, so closing it leaves the desk as it was.
+const searchRoot = document.querySelector<HTMLElement>('#search');
+const searchToggle = document.querySelector<HTMLButtonElement>('[data-search-toggle]');
+let searchOpen = false;
+let searchState: SearchState = initialSearchState();
+let searchIndex: SearchEntry[] = [];
+let searchEsports: EsportsDocument | null = null;
+let searchLoad: Promise<void> | null = null;
+let searchTabsHidden = false;
+const searchSimFetches = new Set<string>();
+
+async function loadSearchSources(): Promise<void> {
+  const read = async (name: string): Promise<string | null> => {
+    try {
+      return await getData(name);
+    } catch {
+      return null;
+    }
+  };
+  const [nhlText, nflText, cbbText, esportsText] = await Promise.all([
+    nhlSlate ? null : read('nhl.json'),
+    nflSlate ? null : read('nfl.json'),
+    cbbSlate ? null : read('cbb.json'),
+    searchEsports ? null : read('esports.json'),
+  ]);
+  // Parsed cards are shared with the league views, so opening a player from here does not refetch or reset them.
+  if (!nhlSlate && nhlText) nhlSlate = parseNhlSlate(nhlText);
+  if (!nflSlate && nflText) nflSlate = parseFeedSlate(nflText, 'nfl');
+  if (!cbbSlate && cbbText) cbbSlate = parseCbbSlate(cbbText);
+  if (!searchEsports && esportsText) searchEsports = parseEsportsDocument(esportsText);
+}
+
+function rebuildSearchIndex(): void {
+  searchIndex = buildSearchIndex({
+    nba: slate && card ? { slate, card, sim: (eventId) => cachedSimulation(eventId) } : null,
+    nhl: nhlSlate,
+    nfl: nflSlate,
+    cbb: cbbSlate,
+    esports: searchEsports,
+  });
+}
+
+function paintSearch(): void {
+  if (!searchRoot || !searchOpen) return;
+  const results = searchRoot.querySelector<HTMLElement>('[data-search-results]');
+  if (results && searchLoad === null) {
+    results.innerHTML = renderSearchResults(searchIndex, searchState);
+    return;
+  }
+  searchRoot.innerHTML = renderSearch(searchIndex, searchState, searchLoad !== null);
+}
+
+/** An opened NBA entry fills in its sim lines from the published draws when this page has not played the game yet. */
+function fetchSearchSims(entry: SearchEntry): void {
+  if (entry.league !== 'nba' || !slate || !card) return;
+  const events = entry.kind === 'team' ? entry.games.map((game) => game.id) : entry.appearances.map((item) => item.game.id);
+  for (const eventId of events) {
+    if (cachedSimulation(eventId) || searchSimFetches.has(eventId)) continue;
+    searchSimFetches.add(eventId);
+    void publishedSimulation(eventId).then((result) => {
+      if (!result || !card) return;
+      storeCachedSimulation(simulationKey(eventId, editsFor(eventId)), result);
+      rebuildSearchIndex();
+      paintSearch();
+    });
+  }
+}
+
+function openSearch(): void {
+  if (!searchRoot || !desk || searchOpen) return;
+  searchOpen = true;
+  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
+  searchTabsHidden = tabs?.hidden ?? false;
+  if (tabs) tabs.hidden = true;
+  desk.hidden = true;
+  searchRoot.hidden = false;
+  searchToggle?.setAttribute('aria-pressed', 'true');
+  rebuildSearchIndex();
+  if (!searchLoad) {
+    searchLoad = loadSearchSources().finally(() => {
+      searchLoad = null;
+      rebuildSearchIndex();
+      if (searchOpen && searchRoot) {
+        const caret = searchRoot.querySelector<HTMLInputElement>('[data-search-input]');
+        const focused = caret !== null && document.activeElement === caret;
+        searchRoot.innerHTML = renderSearch(searchIndex, searchState, false);
+        if (focused) focusSearchInput();
+      }
+    });
+  }
+  searchRoot.innerHTML = renderSearch(searchIndex, searchState, true);
+  focusSearchInput();
+  window.scrollTo({ top: 0 });
+}
+
+function focusSearchInput(): void {
+  const input = searchRoot?.querySelector<HTMLInputElement>('[data-search-input]');
+  if (!input) return;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function closeSearch(): void {
+  if (!searchOpen || !desk || !searchRoot) return;
+  searchOpen = false;
+  searchRoot.hidden = true;
+  desk.hidden = false;
+  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
+  if (tabs) tabs.hidden = searchTabsHidden;
+  searchToggle?.setAttribute('aria-pressed', 'false');
+}
+
+function openNbaPlayer(eventId: string, athleteId: string): void {
+  applySport('nba');
+  if (!slate || !card) return;
+  projectionMode = 'players';
+  projectionQuery = '';
+  projectionEvent = eventId;
+  projectionAthlete = athleteId;
+  projectionSelectedBar = null;
+  projectionTeammate = null;
+  projectionDefenseSlot = null;
+  const cached = cachedSimulation(eventId);
+  applyDefaultLine(propForm.market, cached?.playerDraws.get(athleteId) ?? null, eventId, athleteId);
+  navigateDesk('projections');
+  showProjections();
+  if (desk?.dataset.mode !== 'projections') return;
+  if (!cached && !(running && drawingEvent === eventId)) {
+    drawingEvent = eventId;
+    drawingProgress = 0;
+    paintProjection();
+    void simulateProjection(eventId);
+  }
+  reveal('.projection-detail');
+}
+
+function openNhlPlayer(gameId: string, playerId: string, goalie: boolean): void {
+  applySport('nhl');
+  feedTab = 'projections';
+  const statIsGoalie = nhlProps.stat === 'saves' || nhlProps.stat === 'goals_against';
+  const stat = goalie ? 'saves' : statIsGoalie ? 'shots' : nhlProps.stat;
+  nhlProps = { ...nhlProps, stat, game: null, query: '', player: `${gameId}:${playerId}`, line: '', bar: null };
+  navigateFeedTab('projections');
+  slateRoot?.querySelector('.nhlp-detail')?.scrollIntoView({ block: 'nearest' });
+}
+
+function openNflPlayer(eventId: string, athleteId: string): void {
+  applySport('nfl');
+  feedTab = 'projections';
+  nflProj = { ...nflProj, scope: null, query: '', expanded: false, eventId, athleteId, line: '', autoLine: true, bar: null };
+  const projView = nflProjView();
+  const opened = projView ? openedPlayer(projView) : null;
+  if (opened && projView) {
+    const position = opened.player.position as NflPosition;
+    if (['QB', 'RB', 'WR', 'TE'].includes(position)) {
+      const markets = marketsFor(position);
+      const market = markets.includes(nflProj.market) ? nflProj.market : (markets.find((item) => isNflBoardMarket(item)) ?? nflProj.market);
+      if (isNflBoardMarket(market)) nflProj = { ...nflProj, market, line: nflDefaultLine(projView, opened.game, opened.player, market) };
+    }
+  }
+  markDeskTabs();
+  if (nflSlate) showNflTab();
+  projectionsRoot?.querySelector('.nflp-detail')?.scrollIntoView({ block: 'nearest' });
+}
+
+function followSearchTarget(target: OpenTarget): void {
+  closeSearch();
+  if (target.kind === 'nba-player') openNbaPlayer(target.eventId, target.athleteId);
+  else if (target.kind === 'nhl-player') openNhlPlayer(target.gameId, target.playerId, target.goalie);
+  else if (target.kind === 'nfl-player') openNflPlayer(target.eventId, target.athleteId);
+  else applySport(target.league);
+  window.scrollTo({ top: 0 });
+}
+
+if (searchRoot) {
+  searchRoot.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.matches('[data-search-input]')) return;
+    searchState = { query: target.value, open: null };
+    paintSearch();
+  });
+  searchRoot.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const hit = target.closest<HTMLButtonElement>('button[data-search-hit]');
+    if (hit) {
+      const key = hit.dataset.searchHit ?? null;
+      searchState = { ...searchState, open: key === searchState.open ? null : key };
+      const entry = searchIndex.find((item) => item.key === searchState.open);
+      if (entry) fetchSearchSims(entry);
+      paintSearch();
+      searchRoot.querySelector('.search-detail')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (target.closest('button[data-search-back]')) {
+      searchState = { ...searchState, open: null };
+      paintSearch();
+      searchRoot.querySelector<HTMLButtonElement>('button[aria-pressed="true"], .search-hit')?.focus();
+      return;
+    }
+    const open = target.closest<HTMLButtonElement>('button[data-search-open]');
+    if (open) {
+      const next = openTargetFor(searchIndex, open.dataset.searchOpen ?? '', Number(open.dataset.searchIndex ?? -1));
+      if (next) followSearchTarget(next);
+    }
+  });
+  searchRoot.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (searchState.open) {
+      searchState = { ...searchState, open: null };
+      paintSearch();
+      focusSearchInput();
+    } else closeSearch();
+  });
+  searchRoot.addEventListener('error', onImageError, true);
+}
+
+searchToggle?.addEventListener('click', () => {
+  if (searchOpen) closeSearch();
+  else openSearch();
+});
 
 function recheckFreshness(): void {
   paintFreshness();
