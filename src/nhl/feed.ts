@@ -1,3 +1,4 @@
+import { frozenFields, frozenTag } from '../feed-freeze.ts';
 import { bookLine } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
@@ -99,6 +100,10 @@ export interface NhlFeedPlan {
 
 export interface NhlFeedGame {
   id: string;
+  /** Generation time of the pre-start forecast this card still shows, once the game has started. */
+  frozen_at?: string;
+  /** Started with no saved pre-start forecast. */
+  rebuilt?: true;
   start_time: string;
   status: FeedStatus;
   away: FeedSide;
@@ -395,6 +400,7 @@ function gameOf(value: unknown): NhlFeedGame | null {
     projection,
     projection_note: note,
     sim,
+    ...frozenFields(row),
   };
 }
 
@@ -555,6 +561,7 @@ function renderGame(game: NhlFeedGame): string {
     : game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
   return `<article class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${chip(game.status)}</div>
+    ${frozenTag(game, tipClock)}
     <h2 class="matchup">${sideMarkup(game.away, 'Away')}<span class="at">@</span>${sideMarkup(game.home, 'Home')}</h2>
     ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
     ${game.status === 'scheduled' ? '' : `<p class="status">${escapeHtml(statusText(game))}</p>`}

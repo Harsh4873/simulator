@@ -1,3 +1,4 @@
+import { frozenFields, frozenTag } from './feed-freeze.ts';
 import { bookLine, whole } from './format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from './date.ts';
 import { paletteStyle } from './display.ts';
@@ -28,6 +29,10 @@ export interface FeedProjection {
 
 export interface FeedGame {
   id: string;
+  /** Generation time of the pre-start forecast this card still shows, once the game has started. */
+  frozen_at?: string;
+  /** Started with no saved pre-start forecast. */
+  rebuilt?: true;
   start_time: string;
   status: FeedStatus;
   /** NFL cards are away at home. */
@@ -430,6 +435,7 @@ function gameOf(value: unknown): FeedGame | null {
     projection,
     projection_note: note,
     ...(sim !== undefined ? { sim } : {}),
+    ...frozenFields(row),
   };
 }
 
@@ -531,6 +537,7 @@ function renderGame(game: FeedGame): string {
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   return `<article class="game-card" style="${paletteStyle(accent(game.away), accent(game.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${chip(game.status)}</div>
+    ${frozenTag(game, tipClock)}
     <h2 class="matchup">${sideMarkup(game.away, leftRole)}<span class="at">${between}</span>${sideMarkup(game.home, rightRole)}</h2>
     ${whereHtml}
     ${game.status === 'scheduled' ? '' : `<p class="status">${escapeHtml(statusLine(game))}</p>`}
