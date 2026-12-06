@@ -1,0 +1,149 @@
+/* Search page: every league's players and teams from the loaded cards. */
+.search-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+  padding: 7px 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+}
+.search-toggle svg { width: 16px; height: 16px; }
+.search-toggle:hover { border-color: var(--muted); box-shadow: none; }
+.search-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.search-view { display: grid; gap: 16px; }
+.search-bar input {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  padding: 14px 16px;
+  font-size: 1.0625rem;
+}
+.search-bar input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+.search-results { display: grid; gap: 16px; align-items: start; }
+.search-results[data-has-detail="true"] { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); }
+.search-back { display: none; }
+
+.search-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.search-hit {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  font-weight: 600;
+}
+.search-hit:hover { border-color: var(--border-strong); box-shadow: none; }
+.search-hit[aria-pressed="true"] { border-color: var(--accent); background: var(--card-2); }
+.search-hit-copy { display: grid; flex: 1 1 auto; min-width: 0; }
+.search-hit-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit-sub { color: var(--muted); font-size: 0.8125rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-league {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-detail {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  min-width: 0;
+}
+.search-detail-head { display: flex; align-items: center; gap: 12px; }
+.search-detail-head h2 { margin: 0; font-size: 1.25rem; }
+.search-detail-head p { margin: 2px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.search-detail-head .avatar,
+.search-detail-head .avatar > img { width: 56px; height: 56px; }
+.search-hit .avatar > img { object-fit: contain; }
+.search-detail-head .avatar > img { object-fit: cover; }
+
+.search-game {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-2);
+  min-width: 0;
+}
+.search-game-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.search-game-head h3 { margin: 0; font-size: 1rem; }
+.search-game-state { display: inline-flex; align-items: center; gap: 8px; }
+.search-score { font-family: var(--mono); font-weight: 800; }
+.search-score[data-result="W"] { color: var(--accent); }
+.search-score[data-result="L"] { color: var(--danger); }
+.search-comp { color: var(--muted); font-size: 0.8125rem; }
+.search-proj { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--mono); font-weight: 700; }
+.search-proj em { font-family: var(--sans); font-style: normal; font-weight: 600; color: var(--muted); margin-right: 6px; }
+
+.search-table-wrap { overflow-x: auto; }
+.search-table { width: auto; min-width: min(18rem, 100%); border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.search-table.search-box { width: 100%; }
+.search-view .search-table th,
+.search-view .search-table td { padding: 6px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); background: none; }
+.search-table thead th { color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; }
+.search-table td { font-family: var(--mono); font-weight: 700; }
+.search-view .search-table thead th:first-child,
+.search-view .search-table tbody th:first-child { position: static; text-align: left; background: none; font-weight: 600; }
+.search-table tr[data-actual] td { color: var(--accent); }
+.search-table tbody tr:last-child > * { border-bottom: 0; }
+.search-pos { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.search-open { justify-self: start; margin: 0; }
+
+@media (max-width: 800px) {
+  .search-results[data-has-detail="true"] { grid-template-columns: minmax(0, 1fr); }
+  .search-results[data-has-detail="true"] .search-hits { display: none; }
+  .search-back { display: inline-flex; justify-self: start; margin: 0; }
+  .search-bar input { font-size: 16px; }
+  .search-toggle span { display: none; }
+}
+html[data-layout="phone"] .search-results[data-has-detail="true"] { grid-template-columns: minmax(0, 1fr); }
+html[data-layout="phone"] .search-results[data-has-detail="true"] .search-hits { display: none; }
+html[data-layout="phone"] .search-back { display: inline-flex; justify-self: start; margin: 0; }
+html[data-layout="phone"] .search-toggle span { display: none; }
+
+/* The phone layout stacks tables into cards; these stay real tables that scroll sideways. */
+.search-view .search-table thead { display: table-header-group; }
+.search-view .search-table tbody { display: table-row-group; }
+.search-view .search-table tr,
+.search-view .search-table thead tr { display: table-row; }
+.search-view .search-table th,
+.search-view .search-table td,
+.search-view .search-table tbody th:first-child,
+.search-view .search-table thead th:first-child { display: table-cell; width: auto; white-space: nowrap; }
+.search-view .search-table tbody th { font-family: var(--sans); }
+.search-view .search-table.search-box { min-width: 0; }
+@media (max-width: 800px) {
+  .search-view .search-table th,
+  .search-view .search-table td { padding: 6px 8px; font-size: 0.875rem; }
+  .search-detail { padding: 12px; }
+  .search-game { padding: 10px; }
+}
+
+/* With the search button the tools no longer fit beside the sport switch on a narrow phone, so they take their own row. */
+@media (max-width: 560px) {
+  .topbar-tools { flex: 1 0 auto; }
+}
