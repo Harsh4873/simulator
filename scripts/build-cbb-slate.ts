@@ -1,3 +1,4 @@
+import { freezeStarted } from '../src/feed-freeze.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -239,7 +240,15 @@ async function priorRatings(season: number): Promise<PriorRatings | null> {
 }
 
 function publish(slate: CbbSlate): void {
-  const raw = `${JSON.stringify(slate)}\n`;
+  // A started game keeps the forecast it was published with before the start.
+  const previous = existsSync(OUT) ? parseCbbSlate(readFileSync(OUT, 'utf8')) : null;
+  let games = freezeStarted(slate.games, previous, ['sim', 'note']);
+  let raw = `${JSON.stringify({ ...slate, games })}\n`;
+  if (!parseCbbSlate(raw)) {
+    console.error('College basketball pre-start forecasts failed validation; publishing the rebuild');
+    games = freezeStarted(slate.games, null, ['sim', 'note']);
+    raw = `${JSON.stringify({ ...slate, games })}\n`;
+  }
   if (!parseCbbSlate(raw)) throw new Error('College basketball slate failed validation');
   mkdirSync(dirname(OUT), { recursive: true });
   const tmp = `${OUT}.tmp`;

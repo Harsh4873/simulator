@@ -1,3 +1,4 @@
+import { freezeStarted } from '../src/feed-freeze.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -55,7 +56,15 @@ export function serializeNflSlate(slate: FeedSlate): string {
 }
 
 function publish(slate: FeedSlate): void {
-  const raw = serializeNflSlate(slate);
+  // A started game keeps the forecast it was published with before the start.
+  const previous = existsSync(OUT) ? parseFeedSlate(readFileSync(OUT, 'utf8'), 'nfl') : null;
+  let games = freezeStarted(slate.games, previous, ['projection', 'projection_note', 'sim']);
+  let raw = serializeNflSlate({ ...slate, games });
+  if (!parseFeedSlate(raw, 'nfl')) {
+    console.error('NFL pre-start forecasts failed validation; publishing the rebuild');
+    games = freezeStarted(slate.games, null, ['projection', 'projection_note', 'sim']);
+    raw = serializeNflSlate({ ...slate, games });
+  }
   if (!parseFeedSlate(raw, 'nfl')) throw new Error('NFL slate failed validation');
   mkdirSync(dirname(OUT), { recursive: true });
   const tmp = `${OUT}.tmp`;

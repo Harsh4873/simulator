@@ -1,3 +1,4 @@
+import { frozenFields, frozenTag } from '../feed-freeze.ts';
 import { bookLine } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
@@ -70,6 +71,10 @@ export interface CbbFeedPlan {
 
 export interface CbbCard {
   id: string;
+  /** Generation time of the pre-start forecast this card still shows, once the game has started. */
+  frozen_at?: string;
+  /** Started with no saved pre-start forecast. */
+  rebuilt?: true;
   start_time: string;
   status: CbbCardStatus;
   venue: string | null;
@@ -312,7 +317,7 @@ function cardOf(value: unknown): CbbCard | null {
   const note = typeof row.note === 'string' ? row.note : null;
   if (!away || !home || sim === undefined || venue === undefined || note === null) return null;
   if (typeof row.neutral_site !== 'boolean' || typeof row.conference_game !== 'boolean') return null;
-  return { id, start_time: new Date(start).toISOString(), status: row.status as CbbCardStatus, venue, neutral_site: row.neutral_site, conference_game: row.conference_game, away, home, sim, note };
+  return { id, start_time: new Date(start).toISOString(), status: row.status as CbbCardStatus, venue, neutral_site: row.neutral_site, conference_game: row.conference_game, away, home, sim, note, ...frozenFields(row) };
 }
 
 function ratingOf(value: unknown): CbbRatingRow | null {
@@ -492,6 +497,7 @@ function renderCard(card: CbbCard): string {
       : '';
   return `<article class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${chip(card.status)}</div>
+    ${frozenTag(card, tipClock)}
     <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>
     <p class="where">${escapeHtml(where)}</p>
     ${score}
