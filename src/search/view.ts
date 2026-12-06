@@ -1,4 +1,5 @@
 import { formatTip } from '../date.ts';
+import { pct, whole } from '../format.ts';
 import { escapeHtml } from '../slate.ts';
 import { LEAGUE_LABEL, searchEntries, type BoxRow, type OpenTarget, type PlayerAppearance, type SearchEntry, type SearchGame, type SearchPlayer, type SearchTeam, type StatCell } from './index.ts';
 
@@ -12,21 +13,16 @@ export function initialSearchState(): SearchState {
   return { query: '', open: null };
 }
 
-/** Simulated means carry one decimal; recorded values stay as recorded. */
+/** Sim means and recorded lines both print as whole numbers, like the rest of the site. */
 export function projText(value: number | null): string {
-  return value === null ? '–' : value.toFixed(1);
+  return value === null ? '–' : whole(value);
 }
 
 export function actualText(value: number | null): string {
-  if (value === null) return '–';
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return value === null ? '–' : whole(value);
 }
 
-function percent(value: number): string {
-  if (value > 0.99) return '>99%';
-  if (value < 0.01) return '<1%';
-  return `${Math.round(value * 100)}%`;
-}
+const percent = pct;
 
 function initials(name: string): string {
   return name
