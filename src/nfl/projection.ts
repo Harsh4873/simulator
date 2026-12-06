@@ -99,6 +99,16 @@ const OFFENSIVE_TD_POINTS = 6.95;
 const DEFENSIVE_TD_RATE = 0.13;
 const SAFETY_RATE = 0.03;
 const XP_RATE = 0.95;
+/** Points a team scores in a game that are not offensive touchdowns or field goals: return touchdowns and safeties. */
+const NONOFFENSIVE_POINTS = DEFENSIVE_TD_RATE * (6 + XP_RATE) + SAFETY_RATE * 2;
+/** Overtime: share won by a field goal (the rest by a walk-off touchdown), and the regular-season tie rate. */
+const OT_FIELD_GOAL = 0.55;
+const OT_TIE = 0.05;
+/**
+ * Points per team that overtime adds on average: about 3.5% of regulations end level, and the winner then scores a
+ * field goal or a touchdown. Ratings learn from final scores, so regulation aims that much lower.
+ */
+const OVERTIME_POINTS = (0.035 * (1 - OT_TIE) * (3 * OT_FIELD_GOAL + 6 * (1 - OT_FIELD_GOAL))) / 2;
 const PASS_SCRIPT = -0.33;
 const RUSH_SCRIPT = 0.27;
 
@@ -452,8 +462,10 @@ function multinomial(n: number, weights: readonly number[], rng: Rng): number[] 
 }
 
 function scoreTeam(plan: TeamPlan, drives: number, rate: number, rng: Rng): { points: number; offTd: number } {
-  const expectedTd = (plan.points * plan.tdPointShare) / OFFENSIVE_TD_POINTS;
-  const expectedFg = (plan.points * (1 - plan.tdPointShare)) / 3;
+  // The fitted points are final scores, so return scores, safeties and overtime come out of them, not on top.
+  const offense = Math.max(0, plan.points - NONOFFENSIVE_POINTS - OVERTIME_POINTS);
+  const expectedTd = (offense * plan.tdPointShare) / OFFENSIVE_TD_POINTS;
+  const expectedFg = (offense * (1 - plan.tdPointShare)) / 3;
   const pTd = clamp((expectedTd / drives) * rate, 0, 0.7);
   const pFg = clamp((expectedFg / Math.max(1, drives - expectedTd)) * rate, 0, 0.6);
   const offTd = binomial(drives, pTd, rng);
@@ -588,7 +600,15 @@ export interface SimulatedGame {
 }
 
 /** Plays one game `draws` times from two team plans. */
-export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, draws: number, seed: number, calibration: NflCalibration = IDENTITY_CALIBRATION): SimulatedGame {
+export function simulateGame(
+  home: TeamPlan,
+  away: TeamPlan,
+  neutral: boolean,
+  draws: number,
+  seed: number,
+  calibration: NflCalibration = IDENTITY_CALIBRATION,
+  postseason = false,
+): SimulatedGame {
   const rng = mulberry32(seed);
   const tally = new Map<string, Tally>();
   for (const plan of [home, away]) {
@@ -602,7 +622,6 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
   const awayPoints = new Float64Array(draws);
   const pace = (home.drives + away.drives) / 2;
   const expectedMargin = home.points - away.points;
-  let homeWins = 0;
   const wins = { away: 0, tie: 0, home: 0 };
   for (let draw = 0; draw < draws; draw += 1) {
     const drives = clamp(Math.round(pace + normal(rng) * 1.1), 7, 15);
@@ -611,28 +630,24 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
     const awayRate = Math.exp(sigma * normal(rng) - (sigma * sigma) / 2);
     const h = scoreTeam(home, drives, homeRate, rng);
     const a = scoreTeam(away, drives, awayRate, rng);
+    if (h.points === a.points && (postseason || rng() >= OT_TIE)) {
+      // Overtime is settled by a score, a field goal or a walk-off touchdown, and the final score carries it.
+      const homeTakes = rng() < clamp(0.5 + expectedMargin / 40 + (neutral ? 0 : 0.02), 0.2, 0.8);
+      const touchdown = rng() >= OT_FIELD_GOAL;
+      const winner = homeTakes ? h : a;
+      winner.points += touchdown ? 6 : 3;
+      if (touchdown) winner.offTd += 1;
+    }
     homePoints[draw] = h.points;
     awayPoints[draw] = a.points;
-    if (h.points > a.points) {
-      homeWins += 1;
-      wins.home += 1;
-    } else if (h.points < a.points) wins.away += 1;
-    else {
-      // Overtime: a little better than a coin for the stronger side, and a tie one time in twenty.
-      const u = rng();
-      if (u < 0.95) {
-        const homeTakes = rng() < clamp(0.5 + expectedMargin / 40 + (neutral ? 0 : 0.02), 0.2, 0.8);
-        homeWins += homeTakes ? 1 : 0;
-        if (homeTakes) wins.home += 1;
-        else wins.away += 1;
-      } else {
-        homeWins += 0.5;
-        wins.tie += 1;
-      }
-    }
+    // Winner, tie, margin and total all read the one final score.
+    if (h.points > a.points) wins.home += 1;
+    else if (h.points < a.points) wins.away += 1;
+    else wins.tie += 1;
     playTeam(home, h.points - a.points, expectedMargin, homeRate, h.offTd, rng, tally, draw);
     playTeam(away, a.points - h.points, -expectedMargin, awayRate, a.offTd, rng, tally, draw);
   }
+  const homeWins = wins.home + wins.tie / 2;
   const margins = homePoints.map((value, index) => value - awayPoints[index]!);
   const combined = homePoints.map((value, index) => value + awayPoints[index]!);
   const players: PlayerProjection[] = [];
@@ -844,7 +859,7 @@ export function walkForward(games: readonly NflBoxGame[], draws = 1500, firstWee
         const awayUsage = teamUsage(games, game.away.abbr, asOf);
         const home = teamPlan(homeUsage, game.home.abbr, expectedPoints(ratings, game.home.abbr, game.away.abbr, venue), participants(game.home, homeUsage));
         const away = teamPlan(awayUsage, game.away.abbr, expectedPoints(ratings, game.away.abbr, game.home.abbr, -venue), participants(game.away, awayUsage));
-        const sim = simulateGame(home, away, game.neutral, draws, Number.parseInt(game.id, 10) || 1, calibration);
+        const sim = simulateGame(home, away, game.neutral, draws, Number.parseInt(game.id, 10) || 1, calibration, game.season_type === 3);
         const actualMargin = game.home.points - game.away.points;
         wins.push({ p: sim.raw.homeWin, y: actualMargin > 0 ? 1 : actualMargin < 0 ? 0 : 0.5 });
         marginErrors.push(Math.abs(sim.projection.margin.mean - actualMargin));

@@ -389,13 +389,14 @@ export async function buildNflSlate(now = new Date()): Promise<void> {
       const built = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away });
       // The page replays the published plan with the same seed, so the published numbers come from that same plan.
       const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
-      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nflSeed(game.id), walk.calibration);
+      const postseason = game.season_type === 3;
+      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nflSeed(game.id), walk.calibration, postseason);
       const projection = result.projection;
       const homeWin = projection.home_win;
       const recent = recentGames(boxGames, new Set(projection.players.map((player) => player.id)), asOf);
       const sim: FeedGameSim = {
         ...publishedSim(projection, game.status === 'final' ? byId.get(game.id) ?? null : null, recent),
-        plan: { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration) },
+        plan: { neutral: game.neutral_site, ...(postseason ? { postseason: true } : {}), home: plans.home, away: plans.away, calibration: publishCalibration(walk.calibration) },
       };
       return toCard(
         game,

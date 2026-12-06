@@ -114,6 +114,8 @@ export interface FeedGameSim {
 
 export interface FeedSimPlan {
   neutral: boolean;
+  /** Playoff games cannot end tied. Older files omit it. */
+  postseason?: boolean;
   home: TeamPlan;
   away: TeamPlan;
   calibration: PublishedCalibration;
@@ -342,7 +344,7 @@ function planOf(value: unknown): FeedSimPlan | null | undefined {
   const away = teamPlanOf(row.away);
   const calibration = calibrationOf(row.calibration);
   if (!home || !away || !calibration) return undefined;
-  return { neutral: row.neutral, home, away, calibration };
+  return { neutral: row.neutral, ...(row.postseason === true ? { postseason: true } : {}), home, away, calibration };
 }
 
 function simOf(value: unknown): FeedGameSim | null | undefined {

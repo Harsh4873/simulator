@@ -23,7 +23,7 @@ export function playNflGame(game: FeedGame): NflBoxResult | null {
   const plan = game.sim?.plan;
   if (!plan) return null;
   const calibration = readCalibration(plan.calibration);
-  return { result: simulateGame(plan.home, plan.away, plan.neutral, NFL_BOX_DRAWS, nflSeed(game.id), calibration), calibration };
+  return { result: simulateGame(plan.home, plan.away, plan.neutral, NFL_BOX_DRAWS, nflSeed(game.id), calibration, plan.postseason === true), calibration };
 }
 
 function quantile(sorted: Float64Array, q: number): number {
