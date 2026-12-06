@@ -13,6 +13,8 @@ test('a started NHL game keeps its pre-start forecast and takes only the new res
   const before = new Date(Date.parse(next.start_time) - 3600_000).toISOString();
   const shown = structuredClone(next);
   shown.status = 'scheduled';
+  delete shown.frozen_at;
+  delete shown.rebuilt;
   shown.away.score = null;
   shown.home.score = null;
   shown.sim!.home_win = 0.42;
@@ -34,7 +36,7 @@ test('a started NHL game keeps its pre-start forecast and takes only the new res
 test('a started game first seen after its start is marked rebuilt, and upcoming games are untouched', () => {
   const started = cbb.games.find((g) => g.status !== 'scheduled')!;
   const upcoming = cbb.games.find((g) => g.status === 'scheduled')!;
-  const late = { ...cbb, generated_at: new Date(Date.parse(started.start_time) + 60_000).toISOString(), games: [{ ...started, status: 'scheduled' as const }] };
+  const late = { ...cbb, generated_at: new Date(Date.parse(started.start_time) + 60_000).toISOString(), games: [{ ...started, status: 'scheduled' as const, frozen_at: undefined, rebuilt: undefined }] };
   const [rebuilt, same] = freezeStarted([started, upcoming], late, ['sim', 'note']);
   assert.equal(rebuilt!.rebuilt, true);
   assert.equal(rebuilt!.frozen_at, undefined);
