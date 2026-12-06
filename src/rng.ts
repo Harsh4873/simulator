@@ -11,6 +11,11 @@ export function fnv1a(text: string): number {
   return hash >>> 0;
 }
 
+/** A game's draw seed: a frozen pre-tip game keeps the seed of the card it was shown on. */
+export function gameSeed(game: { event_id: string; frozen_at?: string }, generatedAt: string | null | undefined): number {
+  return fnv1a(`${game.event_id}:${game.frozen_at ?? generatedAt ?? ''}`);
+}
+
 export function iterationSeed(base: number, index: number): number {
   let z = (base + Math.imul(index, 0x9e3779b9)) >>> 0;
   z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);

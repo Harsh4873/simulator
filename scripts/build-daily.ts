@@ -21,7 +21,7 @@ import { parseNhlCache, unpackGame, type NhlBoxGame } from '../src/nhl/boxscore.
 import type { CompletedEvent } from '../src/parse-summary.ts';
 import { parsePicksFile, type PicksFile } from '../src/picks.ts';
 import { parsePublishedPropCalibration } from '../src/prop-calibration.ts';
-import { fnv1a } from '../src/rng.ts';
+import { gameSeed } from '../src/rng.ts';
 import { ITERATIONS, simulate, type Simulation } from '../src/simulate.ts';
 import { pregameSpreadQuotes, type PregameQuotes } from '../src/spread-quotes.ts';
 import type { RateCard, RateGame, Slate } from '../src/types.ts';
@@ -65,7 +65,7 @@ export interface DailyInput {
 /** Pure step: posts what each category needs, grades what has finished, and builds the published file. */
 export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; settled: number; changed: string[]; file: DailyFile } {
   const { slate, card, picks, calibration, events, finals, days, now } = input;
-  const draw = input.draw ?? ((rate: RateGame) => simulate(rate, fnv1a(`${rate.event_id}:${card.generated_at ?? ''}`), ITERATIONS));
+  const draw = input.draw ?? ((rate: RateGame) => simulate(rate, gameSeed(rate, card.generated_at), ITERATIONS));
   const today = chicagoDate(now);
   const before = new Map([...days].map(([date, day]) => [date, serializeDailyDay(day)]));
   const day = days.get(today) ?? emptyDay(today);

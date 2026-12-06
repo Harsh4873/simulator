@@ -23,7 +23,7 @@ import { nextPanelAthlete, sportFromStorage, themeFromStorage, type Sport } from
 import { renderLineupEditor } from './lineup-editor.ts';
 import { applyLineupOverrides, cleanOverrides, isLineupChoice, LINEUP_STORAGE_KEY, overridesKey, readStoredLineups, summarizeOverrides, type LineupOverrides } from './lineup-overrides.ts';
 import { healthyCheck } from './generation.ts';
-import { fnv1a } from './rng.ts';
+import { gameSeed } from './rng.ts';
 import type { BookLine } from './book-lines.ts';
 import { gameLeans, LEAN_BUCKETS, linesByKey, MIN_PLAY_SHARE, parsePicksFile, type Lean, type PicksFile } from './picks.ts';
 import { parsePublishedPropCalibration, type PropCalibrationArtifact, type PropCalibrationCard, type PropCalibrationGroup, type PropPanelCalibration } from './prop-calibration.ts';
@@ -359,7 +359,7 @@ function publishedExpectation(eventId: string): PublishedExpectation | null {
     generated_at: card.generated_at,
     input_hash: card.input_hash ?? null,
     model_hash: card.model_hash ?? null,
-    seed: fnv1a(`${eventId}:${card.generated_at ?? ''}`),
+    seed: gameSeed(card.games.find((g) => g.event_id === eventId) ?? { event_id: eventId }, card.generated_at),
     iterations: ITERATIONS,
   };
 }
@@ -791,7 +791,7 @@ function scheduleNextPrefetch(): void {
       if (event.data.result) prefetched(nextGame.event_id, key, event.data.result);
     };
     worker.onerror = () => finish();
-    worker.postMessage({ game: rates, seed: fnv1a(`${nextGame.event_id}:${card.generated_at ?? ''}`), iterations: ITERATIONS });
+    worker.postMessage({ game: rates, seed: gameSeed(rates, card.generated_at), iterations: ITERATIONS });
   }, 180);
 }
 
@@ -963,7 +963,6 @@ function closeSimClock(screen: HTMLElement | null): void {
 
 function drawSimulation(
   rates: RateGame,
-  eventId: string,
   screen: HTMLElement | null,
   epoch: number,
   onProgress?: (progress: number) => void,
@@ -1016,7 +1015,7 @@ function drawSimulation(
         finish();
         fail(new Error('Simulation worker failed'));
       };
-      worker.postMessage({ game: rates, seed: fnv1a(`${eventId}:${card!.generated_at ?? ''}`), iterations: ITERATIONS });
+      worker.postMessage({ game: rates, seed: gameSeed(rates, card!.generated_at), iterations: ITERATIONS });
     }, 0);
   });
 }
@@ -1072,7 +1071,6 @@ async function runSimulation(
   try {
     const result = await drawSimulation(
       rates,
-      eventId,
       screen,
       epoch,
       useModal ? undefined : (progress) => {

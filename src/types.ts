@@ -129,6 +129,10 @@ export interface RateGame {
   players: RatePlayer[];
   context?: MatchupContext;
   thin_rotation?: true;
+  /** After tip: generated_at of the pre-tip card this game was copied from; its draws are seeded with this time. */
+  frozen_at?: string;
+  /** After tip with no saved pre-tip card: the game was fitted after the fact. */
+  rebuilt?: true;
 }
 
 export interface RateCard {

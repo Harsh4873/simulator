@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fitReboundCredit,MIN_DEFENSIVE_CREDIT} from '../src/rebound-credit.ts';
-import {concentrate,fitUsageConcentration,USAGE_EXPONENT_RANGE} from '../src/usage-concentration.ts';
+import {concentrate,fitUsageConcentration,stintObservations,USAGE_EXPONENT_RANGE} from '../src/usage-concentration.ts';
 import {fitPlayers,K_RATE_MINUTES,PLAYER_RATE_PRIOR_SEASON_WEIGHT,type RosterPlayer} from '../src/fit.ts';
 import {eligibleEvents} from '../src/team-model.ts';
 import {simulate} from '../src/simulate.ts';
@@ -48,6 +48,18 @@ test('real lineup stints concentrate shots and assists toward high-usage players
  assert.ok(fit.shots>1&&fit.shots<=USAGE_EXPONENT_RANGE[1],`shots ${fit.shots}`);
  assert.ok(fit.log_loss.shots!<fit.baseline_log_loss.shots!);
  assert.ok((fit.assists??1)>=1);
+});
+
+test('a later box score never changes the usage weights of earlier stints',()=>{
+ const cache=JSON.parse(readFileSync('data/shooting-cache.json','utf8')) as ShootingCache;
+ attachPlayCache(cache,'data/shooting-cache.json');
+ const events=eligibleEvents(cache.events!,'2026-11-06T18:00:00Z');
+ const lastStart=events.at(-1)!.start_time;
+ const bumped=events.map(e=>e.start_time===lastStart?{...e,players:e.players.map(p=>({...p,fga:p.fga+1,fta:p.fta+1,ast:p.ast+1,reb:p.reb+1}))}:e);
+ const earlier=(xs:ReturnType<typeof stintObservations>)=>Object.values(xs).flatMap(list=>list.filter(o=>o.time<Date.parse(lastStart)).map(o=>o.weights));
+ const before=earlier(stintObservations(events)),after=earlier(stintObservations(bumped));
+ assert.ok(before.length>1000);
+ assert.deepEqual(after,before);
 });
 
 test('a concentrated split gives the high-usage player more shots while team attempts hold',()=>{

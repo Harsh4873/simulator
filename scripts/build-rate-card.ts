@@ -4,7 +4,7 @@ import { buildProjectionContext } from '../src/projection-context.ts';
 import {sourceVenue} from '../src/schedule-context.ts';
 import {attachPlayCache,savePlayCache} from './play-cache.ts';
 import {availabilityHistory} from '../src/availability-history.ts';
-import {sameInstant,type ForecastArchive} from '../src/forecast-archive.ts';
+import {preTipGame,sameInstant,type ForecastArchive} from '../src/forecast-archive.ts';
 import {fitShootingPriors} from '../src/shooting-priors.ts';
 import {marketObservations} from '../src/market-evaluation.ts';
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
@@ -559,6 +559,42 @@ export function hashCanonical(value: unknown): string {
  * stays bounded to a single parsed file in V8 heap, while producing byte-identical
  * `availabilityHistory` observations and archived position groups.
  */
+/** Archives saved on a game's date or the day before, generated before the given time, newest first. */
+function archivesBefore(archiveRoot: string, dates: readonly string[], beforeMs: number, parsed: Map<string, ForecastArchive>): ForecastArchive[] {
+  const out: { at: number; path: string }[] = [];
+  for (const date of dates) {
+    let names: string[] = [];
+    try { names = readdirSync(join(archiveRoot, date)); } catch { continue; }
+    for (const name of names) {
+      const stamp = /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2}(?:\.\d+)?Z)\.json$/.exec(name);
+      const at = stamp ? Date.parse(`${stamp[1]}:${stamp[2]}:${stamp[3]}`) : NaN;
+      if (at < beforeMs) out.push({ at, path: join(archiveRoot, date, name) });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at).map((f) => {
+    let archive = parsed.get(f.path);
+    if (!archive) parsed.set(f.path, archive = JSON.parse(readFileSync(f.path, 'utf8')) as ForecastArchive);
+    return archive;
+  });
+}
+
+/**
+ * After tip a game shows the pre-tip card it was forecast on, never a refit that has seen its own result. A game with no
+ * saved pre-tip card keeps the refit and is marked rebuilt.
+ */
+export function freezeTippedGames(card: RateCard, games: readonly SlateGame[], archiveRoot: string, now: Date): void {
+  const parsed = new Map<string, ForecastArchive>();
+  for (const [index, rate] of card.games.entries()) {
+    const game = games.find((g) => g.event_id === rate.event_id);
+    if (!game) continue;
+    const tipMs = Date.parse(game.start_time);
+    if (game.status_state === 'pre' && !(tipMs <= now.getTime())) continue;
+    const prior = new Date(tipMs - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const frozen = preTipGame(archivesBefore(archiveRoot, [game.date, prior], tipMs, parsed), rate.event_id, game.start_time);
+    card.games[index] = frozen ? frozen.game : { ...rate, rebuilt: true };
+  }
+}
+
 export function loadArchiveSummaries(
   archiveRoot: string,
   events: CompletedEvent[],
@@ -791,6 +827,7 @@ export async function buildRateCard(options:{now?:Date;outputRoot?:string;summar
         const issue = rosterIssue(game);
         if (issue) game.simulation_error = issue.message;
       }
+      freezeTippedGames(rateCard, games, archiveRoot, now);
       rateCard.unavailable_features=rateCard.unavailable_features!.filter(feature=>!rateCard.games.length||!rateCard.games.every(g=>{
         const c=g.context;
         return feature==='lineup_defense'?c?.lineup_effects?.status==='fitted':feature==='absence_efficiency'?c?.usage_effects?.status==='fitted':feature==='ft_trip_types'?c?.free_throws?.status==='fitted':feature==='foul_outs'?c?.fouls?.status==='fitted':feature==='late_game_tactics'?c?.rotation_state?.status==='fitted'&&c?.free_throws?.late?.status==='fitted':false;
