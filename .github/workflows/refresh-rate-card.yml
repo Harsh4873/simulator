@@ -129,6 +129,10 @@ jobs:
           if [ -f data/nhl-cache.json ]; then
             git add -- data/nhl-cache.json
           fi
+          # NHL markets beside the model's numbers before each game, kept only to grade the model against the books.
+          if [ -d data/nhl-lines ]; then
+            git add -- data/nhl-lines
+          fi
           # College basketball scores and box scores. Off the site; a run adds only newly finished games.
           if [ -f data/cbb-cache.json ]; then
             git add -- data/cbb-cache.json
