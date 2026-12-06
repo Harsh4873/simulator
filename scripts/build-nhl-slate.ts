@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { writeDailyLines } from './daily-lines-file.ts';
+import { archiveSnapshot, lineSnapshot, nhlLineArchivePath, parseNhlLineArchive, serializeNhlLineArchive, type ArchivedSnapshot } from '../src/nhl/line-archive.ts';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { lineGame, nhlPropBetsUrl, nhlPropPlayers, parseNhlPropBets, type DailyLineGame } from '../src/daily-lines.ts';
 import type { FeedProjection } from '../src/feed.ts';
@@ -348,6 +349,8 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
 
   // Today's games still to start, with their simulated margins and current puck lines, for the bets of the day.
   const priced: (DailyLineGame | null)[] = [];
+  // The same games' markets beside the model's numbers, kept in data/nhl-lines to grade the model against the books later.
+  const snapshots: { game: Parameters<typeof archiveSnapshot>[1]; snapshot: ArchivedSnapshot }[] = [];
   const card = async (game: EspnGame): Promise<NhlFeedGame> => {
     const ended = game.status === 'final' ? payloads.map((payload) => (payload ? endedOf(payload, game.id) : null)).find((value) => value !== null) ?? null : null;
     const base = { id: game.id, start_time: game.start_time, status: game.status, away: game.away, home: game.home, venue: game.venue, neutral_site: game.neutral_site, ended };
@@ -398,6 +401,10 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
           }
         }
         priced.push(entry);
+        if (entry) {
+          const at = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+          snapshots.push({ game: { eventId: entry.eventId, start: entry.start, home: entry.home.abbreviation, away: entry.away.abbreviation }, snapshot: lineSnapshot(entry, todayPayload, result.projection.home_win, result.raw.combined, at) });
+        }
       }
       const homeWin = result.projection.home_win;
       const projection: FeedProjection = {
@@ -424,6 +431,18 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
     ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times from ${boxGames.length} completed ${year - 1}-${String(year).slice(2)} box scores. Goals and shots come from each team's offense and defense ratings and the likely starting goalie's save rate; a draw plays regulation, a pulled goalie, overtime and a shootout. Each skater's shots, goals and assists come from his recent share of his team's. Injured players sit and day-to-day players dress three games in five. Win chances, ranges and goal and point chances are calibrated on earlier games. No market line was used.`
     : unfitted;
   writeDailyLines('nhl', priced, now);
+  if (snapshots.length) {
+    try {
+      const path = nhlLineArchivePath(today);
+      let archive = parseNhlLineArchive(existsSync(path) ? readFileSync(path, 'utf8') : '', today);
+      for (const { game, snapshot } of snapshots) archive = archiveSnapshot(archive, game, snapshot);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(`${path}.tmp`, serializeNhlLineArchive(archive));
+      renameSync(`${path}.tmp`, path);
+    } catch (error) {
+      console.error(`NHL line archive was not written: ${message(error)}`);
+    }
+  }
   publish({
     sport: 'nhl',
     source: 'ESPN NHL scoreboard and box scores',

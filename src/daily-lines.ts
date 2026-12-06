@@ -185,6 +185,31 @@ export function parseNhlPropBets(payload: unknown, capturedAt: string): NhlPropQ
   return quotes;
 }
 
+/**
+ * The simulation's chance of the over on one player total, from his played draws: pushes are left out, and a half-point
+ * line on points or assists reads the calibrated chance of one, checked on earlier games. Null without draws.
+ */
+export function nhlPropChance(player: NhlPropPlayer, quote: Pick<NhlPropQuote, 'market' | 'line'>): { over: number; decided: number; total: number; mean: number } | null {
+  const counts = player.counts[quote.market];
+  if (!counts?.length) return null;
+  let over = 0;
+  let under = 0;
+  let total = 0;
+  let sum = 0;
+  for (const [value, count] of counts) {
+    total += count;
+    sum += value * count;
+    if (value > quote.line) over += count;
+    else if (value < quote.line) under += count;
+  }
+  const decided = over + under;
+  if (!decided) return null;
+  let chance = over / decided;
+  const calibrated = quote.line === 0.5 ? (quote.market === 'points' ? player.point : quote.market === 'assists' ? player.assist : undefined) : undefined;
+  if (calibrated !== undefined && calibrated > 0 && calibrated < 1) chance = calibrated;
+  return { over: chance, decided, total, mean: sum / total };
+}
+
 /** Below this share of draws dressed (or started, for a goalie) a player's prop is not posted: he may not play. */
 export const NHL_PROP_MIN_PLAY = 0.85;
 
@@ -203,22 +228,10 @@ export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null 
   const offers: DailyOffer[] = [];
   for (const quote of game.props.quotes) {
     const player = players.get(quote.athlete_id);
-    const counts = player?.counts[quote.market];
-    if (!player || !counts?.length || player.play < NHL_PROP_MIN_PLAY || !currentDailyPrice(quote.captured_at, game.start, now)) continue;
-    let over = 0;
-    let under = 0;
-    let total = 0;
-    for (const [value, count] of counts) {
-      total += count;
-      if (value > quote.line) over += count;
-      else if (value < quote.line) under += count;
-    }
-    const decided = over + under;
-    if (decided < PROP_POLICY.minDecided) continue;
-    let overChance = over / decided;
-    // A half-point line on points or assists is the calibrated chance of one, checked on earlier games.
-    const calibrated = quote.line === 0.5 ? (quote.market === 'points' ? player.point : quote.market === 'assists' ? player.assist : undefined) : undefined;
-    if (calibrated !== undefined && calibrated > 0 && calibrated < 1) overChance = calibrated;
+    if (!player || player.play < NHL_PROP_MIN_PLAY || !currentDailyPrice(quote.captured_at, game.start, now)) continue;
+    const read = nhlPropChance(player, quote);
+    if (!read || read.decided < PROP_POLICY.minDecided) continue;
+    const { over: overChance, decided, total, mean } = read;
     const overNeed = americanBreakEven(quote.over_odds);
     const underNeed = americanBreakEven(quote.under_odds);
     if (overNeed === null || underNeed === null) continue;
@@ -232,23 +245,22 @@ export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null 
       return { side, odds, probability, need, edge: probability - need, ev, market: side === 'over' ? noVigOver : 1 - noVigOver };
     });
     if (sides.some((row) => row.edge >= PROP_POLICY.extremeEdge)) continue;
-    const mean = counts.reduce((sum, [value, count]) => sum + value * count, 0) / total;
     const word = MARKET_WORD[quote.market];
     for (const { side, odds, probability, need, edge, ev, market } of sides) {
       if (!withinDailyPropOdds(odds)) continue;
       const noise = Math.sqrt(probability * (1 - probability) / decided) * PROP_POLICY.noiseMultiple;
-      const read = `the simulation has it at ${percent(probability)} against the market’s ${percent(market)}`;
+      const said = `the simulation has it at ${percent(probability)} against the market’s ${percent(market)}`;
       let grade: DailyOffer['grade'];
       let evidence: string;
       if (edge >= PROP_POLICY.leanEdge && edge > noise && ev >= PROP_POLICY.leanReturn) {
         grade = 'EDGE';
-        evidence = `Not a qualified pick: ${read}, but NHL prop leans are not graded against results yet.`;
+        evidence = `Not a qualified pick: ${said}, but NHL prop leans are not graded against results yet.`;
       } else if (edge > 0 && ev > 0) {
         grade = 'THIN';
-        evidence = `Below the edge bar: ${read}; its chance clears the ${percent(need)} break-even by ${points(edge)} points.`;
+        evidence = `Below the edge bar: ${said}; its chance clears the ${percent(need)} break-even by ${points(edge)} points.`;
       } else {
         grade = 'TOP';
-        evidence = `No edge at this price: ${read}, under the ${percent(need)} break-even. It was the prop the simulation favored most over the market when posted, not a qualified pick.`;
+        evidence = `No edge at this price: ${said}, under the ${percent(need)} break-even. It was the prop the simulation favored most over the market when posted, not a qualified pick.`;
       }
       offers.push({
         eventId: game.eventId, title: `${player.name} ${side === 'over' ? 'Over' : 'Under'} ${quote.line} ${word}`,

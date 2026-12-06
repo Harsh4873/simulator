@@ -129,7 +129,12 @@ async function bo3Get(path: string): Promise<unknown> {
       await sleep(1500 * (attempt + 1));
       continue;
     }
-    if (!response.ok) throw new Error(`BO3.gg failed (${response.status})`);
+    if (!response.ok) {
+      // Which layer refused (the API itself or a bot wall in front of it) shows in the log, so a block can be told apart.
+      const body = (await response.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+      const via = [response.headers.get('server'), response.headers.get('cf-ray') ? 'cf-ray' : null, response.headers.get('content-type')].filter(Boolean).join(', ');
+      throw new Error(`BO3.gg failed (${response.status}${via ? `; ${via}` : ''}${body ? `; ${body}` : ''})`);
+    }
     return response.json();
   }
   throw new Error('BO3.gg rate limit');
