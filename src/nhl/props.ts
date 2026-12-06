@@ -1,3 +1,4 @@
+import { bookLine, signedLine, whole } from '../format.ts';
 import { historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from '../charts.ts';
 import { chicagoDate, formatTip } from '../date.ts';
 import type { FeedSide } from '../feed.ts';
@@ -107,7 +108,7 @@ export function distValues(dist: NhlDist, count = 2_000): number[] {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const lineText = (line: number) => (Number.isInteger(line) ? line.toFixed(1) : String(line));
+const lineText = (line: number) => bookLine(line);
 
 interface Row {
   game: NhlFeedGame;
@@ -236,7 +237,7 @@ function cardHtml(row: Row, stat: NhlFeedStat, selected: boolean): string {
           <span class="pick-who"><span class="pick-name">${escapeHtml(row.player.name)}</span><span class="pick-sub">${escapeHtml(subLine(row))}</span></span>
         </span>
         <span class="pick-numbers">
-          <span class="pick-stat pick-proj"><span class="pick-label">Projection</span><span class="pick-value">${row.mean.toFixed(1)}</span></span>
+          <span class="pick-stat pick-proj"><span class="pick-label">Projection</span><span class="pick-value">${whole(row.mean)}</span></span>
           <span class="pick-stat pick-line"><span class="pick-label">Line</span><span class="pick-value">${escapeHtml(lineText(row.line))}</span>${typeof actual === 'number' ? `<span class="pick-open">Had ${actual}</span>` : ''}</span>
         </span>
         <span class="pick-spark">${sparkBarsSvg(distValues(row.dist, 1_000), row.line, `${row.player.name}: ${label} in simulated games he played`)}</span>
@@ -277,9 +278,9 @@ function recentHtml(row: Row, stat: NhlFeedStat, line: number, bar: number | nul
   const diff = average - line;
   return `<dl class="history-kpis">
       <div><dt>Line</dt><dd>${escapeHtml(lineText(line))}</dd><span>${missed > 0 ? `${row.player.position === 'G' ? 'started' : 'played'} ${pairs.length} of ${row.recentGames.length}` : 'graded here'}</span></div>
-      <div><dt>L${pairs.length} avg</dt><dd>${average.toFixed(1)}</dd><span>games he played</span></div>
+      <div><dt>L${pairs.length} avg</dt><dd>${whole(average)}</dd><span>games he played</span></div>
       <div><dt>L${l5.games} over</dt><dd>${l5.hits}/${l5.games}</dd><span>most recent</span></div>
-      <div><dt>L${l10.games} over</dt><dd class="${diff > 0 ? 'edge-up' : diff < 0 ? 'edge-down' : ''}">${l10.hits}/${l10.games}</dd><span>avg ${diff >= 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)} vs line</span></div>
+      <div><dt>L${l10.games} over</dt><dd class="${diff > 0 ? 'edge-up' : diff < 0 ? 'edge-down' : ''}">${l10.hits}/${l10.games}</dd><span>avg ${signedLine(diff)} vs line</span></div>
     </dl>
     <div class="history-chart-wrap">${historyBarsSvg(points, line, active, `Last ${points.length} games, ${label.toLowerCase()}`)}</div>
     <div class="history-callout"><div class="callout-main"><span class="callout-date">${escapeHtml(shortDate(picked.game.date))} · ${picked.game.home ? 'HOME' : 'AWAY'} vs ${escapeHtml(picked.game.opp)}</span><strong>${picked.value} ${escapeHtml(label.toLowerCase())}</strong><span class="result-pill ${verdict}">${verdict} ${escapeHtml(lineText(line))}</span></div></div>`;
@@ -293,7 +294,7 @@ function detailHtml(row: Row, state: NhlPropsState): string {
   const pills = NHL_PROP_MARKETS.filter((item) => item.goalie === goalie && row.player.dist?.[item.stat])
     .map((item) => {
       const mean = distMean(row.player.dist![item.stat]!);
-      return `<button type="button" class="market-pill" data-nhlp-stat="${item.stat}" aria-pressed="${item.stat === stat ? 'true' : 'false'}"><span class="pill-name">${item.short}</span><span class="pill-val">${mean.toFixed(1)}</span></button>`;
+      return `<button type="button" class="market-pill" data-nhlp-stat="${item.stat}" aria-pressed="${item.stat === stat ? 'true' : 'false'}"><span class="pill-name">${item.short}</span><span class="pill-val">${whole(mean)}</span></button>`;
     })
     .join('');
   const actual = row.player.actual?.[stat];
@@ -316,7 +317,7 @@ function detailHtml(row: Row, state: NhlPropsState): string {
           <span class="pick-side" data-side="over"${chances.over > chances.under ? ' data-lead' : ''}><span class="pick-side-name">Over ${escapeHtml(lineText(row.line))}</span><span class="pick-pct">${percent(chances.over)}</span></span>
           ${chances.push > 0.0005 ? `<span class="pick-side"><span class="pick-side-name">Push</span><span class="pick-pct">${percent(chances.push)}</span></span>` : ''}
           <span class="pick-side" data-side="under"${chances.under > chances.over ? ' data-lead' : ''}><span class="pick-side-name">Under ${escapeHtml(lineText(row.line))}</span><span class="pick-pct">${percent(chances.under)}</span></span>
-          <span class="pick-side"><span class="pick-side-name">Projection</span><span class="pick-pct">${row.mean.toFixed(2)}</span></span>
+          <span class="pick-side"><span class="pick-side-name">Projection</span><span class="pick-pct">${whole(row.mean)}</span></span>
         </div>
       </div>
       ${final}

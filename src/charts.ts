@@ -1,3 +1,5 @@
+import { bookLine, whole } from './format.ts';
+
 export interface HistogramOptions {
   /** Short name used in the accessible label, for example "Home margin". */
   label: string;
@@ -194,7 +196,7 @@ export function historyBarsSvg(
       const by = base - h;
       const tone = !graded ? 'plain' : pt.value === line ? 'push' : pt.value > (line as number) ? 'over' : 'under';
       const active = selectedIndex === idx;
-      const shown = Number.isInteger(pt.value) ? String(pt.value) : pt.value.toFixed(1);
+      const shown = whole(pt.value);
       return `<g class="history-col${active ? ' is-selected' : ''}" data-history-bar="${idx}" role="button" tabindex="0" aria-pressed="${active ? 'true' : 'false'}" aria-label="${chartText(pt.ariaLabel)}">
         ${active ? `<rect class="history-band" x="${(cx - slotW * 0.46).toFixed(1)}" y="${top - 14}" width="${(slotW * 0.92).toFixed(1)}" height="${(base - top + 14).toFixed(1)}" rx="6"></rect>` : ''}
         <rect class="bar ${tone}" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4"></rect>
@@ -209,7 +211,7 @@ export function historyBarsSvg(
   let lineOverlay = '';
   if (graded && (line as number) >= 0 && (line as number) <= yMax) {
     const ly = yAt(line as number);
-    const lineText = Number.isInteger(line) ? (line as number).toFixed(1) : String(line);
+    const lineText = bookLine(line as number);
     const badgeW = Math.max(34, lineText.length * 7.5 + 12);
     lineOverlay = `<line class="history-rule" x1="${left}" x2="${right}" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}"></line>
       <g class="history-line-pill" transform="translate(${(right - badgeW - 2).toFixed(1)}, ${(ly - 10).toFixed(1)})">

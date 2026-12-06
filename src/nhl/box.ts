@@ -1,3 +1,4 @@
+import { bookLine, pct, whole } from '../format.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nhlHeadshotUrl, paletteStyle } from '../display.ts';
@@ -45,7 +46,7 @@ function logoMarkup(side: FeedSide): string {
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-const percent = (share: number) => (share * 100).toFixed(share > 0 && share < 0.01 ? 1 : 0);
+const percent = (share: number) => pct(share).replace('%', '');
 
 function shareOf(values: ArrayLike<number>, test: (value: number) => boolean): number {
   let count = 0;
@@ -72,10 +73,10 @@ function scoreboard(game: NhlFeedGame, box: NhlBoxResult): string {
     <div class="team-head home">${logoMarkup(game.home)}<div class="head-id"><span class="side-role">Home</span><p class="abbr home">${escapeHtml(game.home.abbreviation)}</p></div></div>
     <p class="club-name away">${escapeHtml(game.away.name)}</p>
     <p class="club-name home">${escapeHtml(game.home.name)}</p>
-    <p class="score away">${projection.away_goals.mean.toFixed(1)}</p>
-    <p class="score home">${projection.home_goals.mean.toFixed(1)}</p>
-    <p class="interval away">${projection.away_shots.mean.toFixed(1)} shots</p>
-    <p class="interval home">${projection.home_shots.mean.toFixed(1)} shots</p>
+    <p class="score away">${whole(projection.away_goals.mean)}</p>
+    <p class="score home">${whole(projection.home_goals.mean)}</p>
+    <p class="interval away">${whole(projection.away_shots.mean)} shots</p>
+    <p class="interval home">${whole(projection.home_shots.mean)} shots</p>
     <p class="interval-caption">Expected shots on goal</p>
     <p class="percentile-caption">Expected goals from ${projection.draws.toLocaleString('en-US')} games</p>
     <p class="margin-caption">After 60 minutes: ${escapeHtml(game.away.abbreviation)} ahead ${percent(regulation.away)}%, tied ${percent(regulation.tie)}%, ${escapeHtml(game.home.abbreviation)} ahead ${percent(regulation.home)}%. Home by 2+ ${percent(shareOf(margins, (value) => value >= 2))}%. Away by 2+ ${percent(shareOf(margins, (value) => value <= -2))}%.</p>
@@ -180,7 +181,7 @@ function skaterCell(box: NhlBoxResult, skater: PlanSkater, key: SkaterKey, label
   const projected = projectionOf(box, skater.id);
   const chance = key === 'goals' ? projected?.goal : key === 'assists' ? projected?.assist : key === 'points' ? projected?.point : undefined;
   const sub = chance !== undefined ? `${percent(chance)}% 1+` : '';
-  return `<td data-col="${key}" data-label="${label}"><span class="stat">${line.mean.toFixed(key === 'shots' ? 1 : 2)}</span>${sub ? `<span class="pct">${sub}</span>` : ''}${playedMark(actual, key)}</td>`;
+  return `<td data-col="${key}" data-label="${label}"><span class="stat">${whole(line.mean)}</span>${sub ? `<span class="pct">${sub}</span>` : ''}${playedMark(actual, key)}</td>`;
 }
 
 function skaterTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlFeedPlayer>): string {
@@ -198,7 +199,7 @@ function skaterTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlF
     .join('');
   const totals = SKATER_COLUMNS.map((column) => {
     const sum = rows.reduce((total, row) => total + nhlBoxLine(box, row.skater.id, row.skater.position, column.key).mean, 0);
-    return `<td data-col="${column.key}" data-label="${column.label}">${sum.toFixed(1)}</td>`;
+    return `<td data-col="${column.key}" data-label="${column.label}">${whole(sum)}</td>`;
   }).join('');
   return `<h3 class="stat-group-label">Skaters</h3><div class="table-scroll"><table><thead><tr><th>Player</th>${head}</tr></thead><tbody>${body}<tr data-footer><th scope="row">Expected</th>${totals}</tr></tbody></table></div>`;
 }
@@ -213,7 +214,7 @@ function goalieTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlF
         const line = nhlBoxLine(box, goalie.id, 'G', key);
         // A goalie's line is read in the games he starts: a backup's average over every draw says little.
         const shown = starts > 0 ? line.mean / starts : 0;
-        return `<td data-col="${key}" data-label="${label}"><span class="stat">${shown.toFixed(1)}</span>${playedMark(actual.get(goalie.id)?.actual, key)}</td>`;
+        return `<td data-col="${key}" data-label="${label}"><span class="stat">${whole(shown)}</span>${playedMark(actual.get(goalie.id)?.actual, key)}</td>`;
       };
       return `<tr><th scope="row"><span class="who-cell">${avatarMarkup(goalie.name, goalie.id, nhlHeadshotUrl(goalie.id))}<button type="button" class="player-btn" data-nhl-athlete="${escapeHtml(goalie.id)}">${escapeHtml(goalie.name)}</button><span class="side-role">G</span>${statusMark(goalie.status, starts, 'starts')}</span></th><td data-col="start" data-label="Start">${percent(starts)}%</td>${cell('saves', 'SV')}${cell('goals_against', 'GA')}</tr>`;
     })
@@ -243,8 +244,8 @@ function keyTiles(game: NhlFeedGame, box: NhlBoxResult): string {
   const topChance = top ? projectionOf(box, top.skater.id)?.point : undefined;
   return `<div class="tiles" aria-label="Key numbers">
     ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(home, 1 - home))}%`, `share of ${projection.draws.toLocaleString('en-US')} games, calibrated`)}
-    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${Math.abs(projection.margin.mean).toFixed(1)}`, `goes past regulation ${percent(projection.regulation.tie)}%`)}
-    ${tile('Projected goals', projection.combined.mean.toFixed(1), `both teams, overtime included`)}
+    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`, `goes past regulation ${percent(projection.regulation.tie)}%`)}
+    ${tile('Projected goals', bookLine(projection.combined.mean), `both teams, overtime included`)}
     ${top && topChance !== undefined ? tile('Likeliest point', `${percent(topChance)}%`, `${escapeHtml(top.skater.name)} records a point`) : ''}
   </div>`;
 }
@@ -253,7 +254,7 @@ function chartsPanel(game: NhlFeedGame, result: SimulatedGame): string {
   const away = escapeHtml(game.away.abbreviation);
   const home = escapeHtml(game.home.abbreviation);
   return `<div class="charts" data-block="nhl-box-charts">
-    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 1, split: 0, format: (value) => (value > 0 ? `+${value.toFixed(0)}` : value.toFixed(0)) })}</figure>
+    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 1, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
     <figure class="chart"><figcaption><span>Total goals</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total goals', binWidth: 1 })}</figure>
   </div>`;
 }
@@ -270,7 +271,7 @@ function linesPanel(box: NhlBoxResult): string {
     for (const value of values) sum += value;
     const mean = values.length ? sum / values.length : 0;
     const name = kind === 'total' ? 'Total goals' : 'Home margin';
-    return `<p>${name}: mean ${mean.toFixed(2)}; median ${quantile(values, 0.5).toFixed(0)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
+    return `<p>${name}: mean ${whole(mean)}; median ${whole(quantile(values, 0.5))}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   };
   return `<section class="dist-panel" data-block="nhl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
 }

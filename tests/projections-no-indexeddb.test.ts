@@ -15,7 +15,7 @@ test('the projection board fills in on a browser without IndexedDB', async () =>
     await wait(50);
     assert.ok(page.asked.length >= 2, `games drawn: ${page.asked.length}`);
     const projections = [...page.document.querySelectorAll('[data-projection-board] .pick-proj .pick-value')].map((cell) => cell.textContent ?? '');
-    assert.ok(projections.some((text) => /^\d+\.\d$/.test(text)), `projections rendered: ${projections.slice(0, 4).join(', ')}`);
+    assert.ok(projections.some((text) => /^\d+$/.test(text)), `projections rendered: ${projections.slice(0, 4).join(', ')}`);
   } finally {
     page.cleanup();
   }

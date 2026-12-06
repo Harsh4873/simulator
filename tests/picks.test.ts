@@ -462,7 +462,7 @@ test('a large model gap is not a lean when graded gaps of that side and size hav
   assert.equal(decideVerdict(quote, context, 'pts')?.verdict, 'LEAN');
   const lost = decideVerdict(quote, { ...context, measured: { edge: -0.0289, graded: 686 } }, 'pts')!;
   assert.equal(lost.verdict, 'PASS');
-  assert.match(lost.text, /settled 2\.9 points short of the posted price across 686 graded leans/);
+  assert.match(lost.text, /settled 3 points short of the posted price across 686 graded leans/);
   assert.equal(decideVerdict(quote, { ...context, measured: { edge: 0.0294, graded: 935 } }, 'pts')?.verdict, 'LEAN');
   // A gap the price already beats still passes for its own reason, record or not.
   const thin = quoteProp(draws, 'pts', 'over', 17.5, -260)!;

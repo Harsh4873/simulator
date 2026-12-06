@@ -1,3 +1,4 @@
+import { bookLine, pct, signedWhole, whole } from '../format.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
@@ -44,8 +45,8 @@ function logoMarkup(side: FeedSide): string {
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-const percent = (share: number) => (share * 100).toFixed(share > 0 && share < 0.01 ? 1 : 0);
-const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+const percent = (share: number) => pct(share).replace('%', '');
+const signed = (value: number) => signedWhole(value);
 
 /** Outright wins on each side once the calibrated win chance is applied; ties stay as drawn. */
 export function sideShares(result: SimulatedGame, draws: number): { away: number; tie: number; home: number } {
@@ -167,7 +168,7 @@ function table(title: string, columns: Column[], lead: Column['key'], min: numbe
       const cells = columns
         .map((column, index) => {
           const line = lines[index]!;
-          const shown = column.yards ? String(Math.round(line.mean)) : line.mean.toFixed(1);
+          const shown = column.yards ? String(Math.round(line.mean)) : whole(line.mean);
           const did = played && typeof played[column.key as FeedStat] === 'number' ? `<span class="pct" data-actual>Played ${played[column.key as FeedStat]}</span>` : '';
           return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}"><span class="stat">${shown}</span>${did}</td>`;
         })
@@ -178,7 +179,7 @@ function table(title: string, columns: Column[], lead: Column['key'], min: numbe
   const totals = columns
     .map((column, index) => {
       const sum = rows.reduce((total, row) => total + row.lines[index]!.mean, 0);
-      return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}">${column.yards ? Math.round(sum) : sum.toFixed(1)}</td>`;
+      return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}">${column.yards ? Math.round(sum) : whole(sum)}</td>`;
     })
     .join('');
   return `<h3 class="stat-group-label">${escapeHtml(title)}</h3><div class="table-scroll"><table><thead><tr><th>Player</th>${head}</tr></thead><tbody>${body}<tr data-footer><th scope="row">Expected</th>${totals}</tr></tbody></table></div>`;
@@ -208,8 +209,8 @@ function keyTiles(game: FeedGame, box: NflBoxResult, draws: number): string {
     .sort((a, b) => b.yards - a.yards)[0];
   return `<div class="tiles" aria-label="Key numbers">
     ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(shares.home, shares.away))}%`, `share of ${draws.toLocaleString('en-US')} games, calibrated`)}
-    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${Math.abs(projection.margin.mean).toFixed(1)}`, `median home margin ${signed(projection.margin.p50)}`)}
-    ${tile('Projected total', projection.combined.mean.toFixed(1), 'mean of all draws')}
+    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`, `median home margin ${signed(projection.margin.p50)}`)}
+    ${tile('Projected total', bookLine(projection.combined.mean), 'mean of all draws')}
     ${top ? tile('Top passer', String(Math.round(top.yards)), `${escapeHtml(top.player.name)} passing yards`) : ''}
   </div>`;
 }
@@ -218,7 +219,7 @@ function chartsPanel(game: FeedGame, result: SimulatedGame): string {
   const away = escapeHtml(game.away.abbreviation);
   const home = escapeHtml(game.home.abbreviation);
   return `<div class="charts" data-block="nfl-box-charts">
-    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 3, split: 0, format: (value) => (value > 0 ? `+${value.toFixed(0)}` : value.toFixed(0)) })}</figure>
+    <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 3, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
     <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total points', binWidth: 3 })}</figure>
   </div>`;
 }
@@ -242,7 +243,7 @@ function linesPanel(box: NflBoxResult): string {
     for (const value of values) sum += value;
     const mean = values.length ? sum / values.length : 0;
     const name = kind === 'total' ? 'Total' : 'Home margin';
-    return `<p>${name}: mean ${mean.toFixed(1)}; median ${quantile(values, 0.5).toFixed(1)}; 10–90% ${quantile(values, 0.1).toFixed(1)} to ${quantile(values, 0.9).toFixed(1)}; 5–95% ${quantile(values, 0.05).toFixed(1)} to ${quantile(values, 0.95).toFixed(1)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
+    return `<p>${name}: mean ${whole(mean)}; median ${whole(quantile(values, 0.5))}; 10–90% ${whole(quantile(values, 0.1))} to ${whole(quantile(values, 0.9))}; 5–95% ${whole(quantile(values, 0.05))} to ${whole(quantile(values, 0.95))}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   };
   return `<section class="dist-panel" data-block="nfl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
 }

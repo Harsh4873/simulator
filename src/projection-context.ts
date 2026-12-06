@@ -1,3 +1,4 @@
+import { whole } from './format.ts';
 import { chicagoDate } from './date.ts';
 import { positionGroup } from './fit.ts';
 import type { CompletedEvent, ParsedPlayerGame } from './parse-summary.ts';
@@ -1045,7 +1046,7 @@ export function computeSupportingStats(
   const fmt = (nums: readonly (number | null)[], suffix = '') => {
     const clean = nums.filter((v): v is number => v !== null && Number.isFinite(v));
     const res = agg(clean);
-    return res === null ? '—' : `${res.toFixed(1)}${suffix}`;
+    return res === null ? '—' : `${whole(res)}${suffix}`;
   };
   if (market === 'reb' || market === 'ra' || market === 'pr') {
     const oreb = recent.map((r) => r.orb);

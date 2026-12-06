@@ -1,3 +1,4 @@
+import { pct, signedPoints, whole } from '../format.ts';
 import { propBarsSvg } from '../charts.ts';
 import { nhlHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedSide } from '../feed.ts';
@@ -128,8 +129,7 @@ export function defaultNhlForm(box: NhlBoxResult, found: NhlPanelPlayer, market:
 }
 
 function percent(share: number): string {
-  const tenths = Math.round(share * 1000) / 10;
-  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)}%`;
+  return pct(share);
 }
 
 export interface NhlChances {
@@ -204,7 +204,7 @@ function tile(box: NhlBoxResult, found: NhlPanelPlayer, market: NhlMarket, value
   const cls = tone ? `stat-tile stat-${tone}` : 'stat-tile';
   const chance = calibratedChance(box, found, market);
   const sub = chance !== null ? `${MARKETS[market].label}, 1+ in ${percent(chance)}` : MARKETS[market].label;
-  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(meanOf(values).toFixed(market === 'saves' ? 1 : 2)) : '—'}</dd><span class="stat-name">${escapeHtml(sub)}</span></div>`;
+  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(whole(meanOf(values))) : '—'}</dd><span class="stat-name">${escapeHtml(sub)}</span></div>`;
 }
 
 function forecast(box: NhlBoxResult, found: NhlPanelPlayer, share: number): string {
@@ -240,11 +240,11 @@ function whyList(found: NhlPanelPlayer): string {
     rows.push(['Save rate used', `.${Math.round(found.player.savePct * 1000)}`]);
   } else {
     const skater = found.player;
-    rows.push(['Ice time per game', `${skater.toi.toFixed(1)} min`]);
+    rows.push(['Ice time per game', `${whole(skater.toi)} min`]);
     rows.push(['Share of team shots', percent(skater.shotShare)]);
     rows.push(['Shooting percentage used', percent(skater.shPct)]);
     rows.push(['Share of team assists', percent(skater.assistShare)]);
-    rows.push(['Blocks per game', skater.blocks.toFixed(1)]);
+    rows.push(['Blocks per game', whole(skater.blocks)]);
   }
   rows.push(['Injury status', found.player.status ?? 'none listed']);
   return `<ul class="rates">${rows.map(([label, value]) => `<li class="rate-row">${escapeHtml(`${label}: ${value}`)}</li>`).join('')}</ul>`;
@@ -313,7 +313,7 @@ function priceCompare(form: NhlPropForm, chances: NhlChances): string {
     <dl class="verdict-stats">
       <div><dt>Model chance</dt><dd>${escapeHtml(percent(model))}</dd></div>
       <div><dt>Break-even</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
-      <div><dt>Gap</dt><dd class="${tone}">${edge >= 0 ? '+' : '−'}${Math.abs(edge * 100).toFixed(1)} pp</dd></div>
+      <div><dt>Gap</dt><dd class="${tone}">${signedPoints(edge)}</dd></div>
     </dl>
     <p class="prop-note">Fair price ${escapeHtml(fair)}.</p>`;
 }

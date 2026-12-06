@@ -1,3 +1,4 @@
+import { bookLine, whole } from './format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from './date.ts';
 import { paletteStyle } from './display.ts';
 import { escapeHtml } from './slate.ts';
@@ -563,13 +564,13 @@ const YARDS = new Set<FeedStat>(['pass_yds', 'rush_yds', 'rec_yds']);
 /** Points and yards as whole numbers; a count is whole when it is, else one decimal. */
 function statText(stat: FeedStat | 'points', value: number): string {
   if (stat === 'points' || YARDS.has(stat as FeedStat) || Number.isInteger(value)) return String(Math.round(value));
-  return value.toFixed(1);
+  return whole(value);
 }
 
 function signedMargin(sim: FeedGameSim, game: FeedGame): string {
   const mean = sim.margin.mean;
   if (Math.abs(mean) < 0.5) return 'Even';
-  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${Math.abs(mean).toFixed(1)}`;
+  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${bookLine(Math.abs(mean))}`;
 }
 
 function playerTiles(player: FeedPlayerSim): string {
@@ -602,7 +603,7 @@ function simMarkup(game: FeedGame, sim: FeedGameSim): string {
     <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${escapeHtml(statText('points', sim.away_points.mean))} <span class="feed-proj-dash">–</span> ${escapeHtml(statText('points', sim.home_points.mean))} ${home}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${chance(awayWin)}, ${home} ${chance(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${chance(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${chance(sim.home_win)}</span></p>
-    <p class="feed-proj-range">Total ${escapeHtml(sim.combined.mean.toFixed(1))} points</p>
+    <p class="feed-proj-range">Total ${escapeHtml(bookLine(sim.combined.mean))} points</p>
     ${sim.plan ? '' : `<details class="nfl-players"><summary>Player projections</summary>${team('away')}${team('home')}</details>`}
   </div>`;
 }

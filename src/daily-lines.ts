@@ -1,3 +1,4 @@
+import { whole } from './format.ts';
 import { bestSpreadOffer } from './daily-spread.ts';
 import { compareOffers, currentDailyPrice, nflUpcomingToday, type DailyOffer } from './daily-price.ts';
 import { withinDailyPropOdds } from './daily-prop.ts';
@@ -251,7 +252,7 @@ export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null 
       }
       offers.push({
         eventId: game.eventId, title: `${player.name} ${side === 'over' ? 'Over' : 'Under'} ${quote.line} ${word}`,
-        projectionLabel: `Model projection ${mean.toFixed(1)} ${word}`,
+        projectionLabel: `Model projection ${whole(mean)} ${word}`,
         matchup: `${game.away.abbreviation} at ${game.home.abbreviation}`, tip: game.start, pricedAt: quote.captured_at, book: quote.book,
         odds, modelProbability: probability, breakEven: need, expectedReturn: ev, grade, evidence, rank: probability - market,
         settle: { kind: 'nhl_prop', athlete_id: player.id, market: quote.market, side, line: quote.line },

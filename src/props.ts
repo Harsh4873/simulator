@@ -365,7 +365,7 @@ export function decideVerdict(
   // not an advantage, however large it is.
   if (context.measured && context.measured.edge < 0) {
     return pass(
-      `Leans of this side and strength have settled ${(Math.abs(context.measured.edge) * 100).toFixed(1)} points short of the posted price across ${context.measured.graded.toLocaleString('en-US')} graded leans, so this gap has not been an advantage.`,
+      `Leans of this side and strength have settled ${Math.round(Math.abs(context.measured.edge) * 100)} points short of the posted price across ${context.measured.graded.toLocaleString('en-US')} graded leans, so this gap has not been an advantage.`,
     );
   }
   const strong =

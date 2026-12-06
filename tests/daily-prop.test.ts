@@ -97,7 +97,7 @@ test('a prop pick reads as a book lists it, with yes/no wording for double- and 
     pricedAt: at, tip: game.start_time, projection: 26.34, modelProbability: 0.58, breakEven: 0.5238, expectedReturn: 0.1, grade: 'LEAN', evidence: 'Record.', rank: 0.04,
   };
   const points = dailyPropOffer(pick);
-  assert.deepEqual([points.title, points.projectionLabel], ['Guard Name Over 24.5 points', 'Model projection 26.3 points']);
+  assert.deepEqual([points.title, points.projectionLabel], ['Guard Name Over 24.5 points', 'Model projection 26 points']);
   assert.equal(dailyPropOffer({ ...pick, side: 'under', market: 'pra', line: 35.5 }).title, 'Guard Name Under 35.5 points + rebounds + assists');
   const double = dailyPropOffer({ ...pick, market: 'dd', line: 0.5, projection: 0.4167 });
   assert.deepEqual([double.title, double.projectionLabel], ['Guard Name to record a double-double', 'Simulated double-double in 42% of games played']);

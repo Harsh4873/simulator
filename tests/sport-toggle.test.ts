@@ -320,7 +320,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(page.session.get('simulator.sport'), 'nhl');
     const nhlText = document.querySelector('#slate')?.textContent ?? '';
     assert.match(nhlText, /Toronto Maple Leafs/);
-    assert.match(nhlText, /BOS 2\.9/);
+    assert.match(nhlText, /BOS 3/);
     assert.match(nhlText, /After 60 minutes/);
     assert.match(nhlText, /Auston Example/);
     assert.match(nhlText, /Keeper Example/);
@@ -337,7 +337,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(tab(document, 'nba'), '-1');
     assert.match(document.querySelector('#slate')?.textContent ?? '', /GamerLegion/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /volt/);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /18\.2/);
+    assert.equal(/\d\.\d/.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /not fitted/);
     assert.equal(/55\.0%|tier-1|Not calibrated/.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(/not live yet/i.test(document.querySelector('#slate')?.textContent ?? ''), false);

@@ -1,3 +1,4 @@
+import { bookLine } from '../src/format.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
@@ -44,7 +45,7 @@ test('current sampler expected columns, bands, progress and displayed score anno
   }
  }
  const html=renderBoxScore(slate.games[0],card.games[0],sim,new Date());
- assert.ok(html.includes(`mean ${sim.distributions!.total.mean.toFixed(1)}`));
+ assert.ok(html.includes(`projection ${bookLine(sim.distributions!.total.mean)}`));
  assert.equal(html.includes('Mid-CDF'),false);
  const p=card.games[0].players[0];
  const panel=renderPlayerPanel(slate.games[0],card.games[0],sim,p.athlete_id,'forecast');

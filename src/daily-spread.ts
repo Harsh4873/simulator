@@ -84,7 +84,7 @@ export function bestSpreadOffer(game: SpreadGame, margins: readonly number[], qu
         evidence = `No edge at this price: ${reason}. It was the closest spread to an edge when posted, not a qualified pick.`;
       }
       const spread = side === 'home' ? q.home_spread : -q.home_spread;
-      const projected = Number((side === 'home' ? -mean : mean).toFixed(1));
+      const projected = Math.round((side === 'home' ? -mean : mean) * 2) / 2;
       offers.push({
         eventId: game.eventId, title: `${game[side].name} ${signed(spread)}`,
         projectionLabel: `Model spread ${game[side].abbreviation} ${signed(projected)}`,

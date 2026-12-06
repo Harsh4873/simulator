@@ -48,7 +48,7 @@ test('an NFL spread is priced from the replayed margins, posted only before kick
   const pick = dailyNflSpreadForGame(nflGame(), [quote], morning, draw)!;
   assert.equal(pick.title, 'Pittsburgh Steelers +4.5');
   assert.equal(pick.matchup, 'DEN at PIT');
-  assert.equal(pick.projectionLabel, 'Model spread PIT +5.3');
+  assert.equal(pick.projectionLabel, 'Model spread PIT +5.5');
   assert.equal(pick.tip, '2026-11-27T20:00:00Z', 'kickoff in the same form as a tip');
   assert.equal(pick.modelProbability, 0.5425);
   assert.equal(pick.grade, 'THIN');

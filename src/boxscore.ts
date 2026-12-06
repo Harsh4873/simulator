@@ -1,4 +1,5 @@
 import { formatTip } from './date.ts';
+import { bookLine, pct, signedLine, signedPoints, signedWhole, whole } from './format.ts';
 import { paletteStyle, playerHeadshotUrl } from './display.ts';
 import { avatarMarkup, escapeHtml, placeLine, playerSideLine, statusLabel, teamLogoMarkup, viewToggles } from './slate.ts';
 import { histogramSvg } from './charts.ts';
@@ -159,8 +160,8 @@ function teamName(game: SlateGame, teamId: string): string | null {
 }
 
 function countPercent(count: number, total: number): string {
-  if (!(total > 0)) return '0.0';
-  return ((count / total) * 100).toFixed(1);
+  if (!(total > 0)) return '0';
+  return pct(count / total).replace('%', '');
 }
 
 function heldLabel(player: Pick<SimulatedPlayer, 'minutes_weight' | 'injury_status'>): string | null {
@@ -205,7 +206,7 @@ function expectedCell(player: SimulatedPlayer, key: ColumnKey): string {
             : expectedValue(player, key)
     : expectedValue(player, key);
   if (value === null) return `<td ${colAttrs(key)}>—</td>`;
-  const shown = value.toFixed(1);
+  const shown = whole(value);
   return `<td ${colAttrs(key)}><span class="stat">${shown}</span></td>`;
 }
 
@@ -320,7 +321,7 @@ function scoreboard(game: SlateGame, score: Simulation, forecast?: MarginForecas
   const homeScore = useMeans ? Math.round(forecast.homeMean) : score.home.pts;
   const caption = useMeans ? 'Expected points from 10,000 games' : 'Nearest the median combined score';
   const margin = useMeans
-    ? `<p class="margin-caption">Mean margin ${forecast.marginMean >= 0 ? '+' : ''}${forecast.marginMean.toFixed(1)} home. Median margin ${forecast.marginMedian >= 0 ? '+' : ''}${forecast.marginMedian.toFixed(1)}. Home by 10+ ${(forecast.homeBy10 * 100).toFixed(1)}%. Home by 20+ ${(forecast.homeBy20 * 100).toFixed(1)}%. Away by 10+ ${(forecast.awayBy10 * 100).toFixed(1)}%. Away by 20+ ${(forecast.awayBy20 * 100).toFixed(1)}%.</p>`
+    ? `<p class="margin-caption">Home margin ${signedLine(forecast.marginMean, '-')}. Median margin ${signedWhole(forecast.marginMedian, '-')}. Home by 10+ ${pct(forecast.homeBy10)}. Home by 20+ ${pct(forecast.homeBy20)}. Away by 10+ ${pct(forecast.awayBy10)}. Away by 20+ ${pct(forecast.awayBy20)}.</p>`
     : '';
   return `<div class="scoreboard">
     <div class="team-head away">${teamLogoMarkup(game.away)}<div class="head-id"><span class="side-role">Away</span><p class="abbr away">${escapeHtml(teamAbbr(game.away))}</p></div></div>
@@ -351,7 +352,7 @@ function scoreboard(game: SlateGame, score: Simulation, forecast?: MarginForecas
 function distributionPanel(score:Simulation):string{
   if(!score.distributions)return '';
   return `<section class="dist-panel" data-block="box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${(['total','margin'] as const).map(kind=>{
-    const d=score.distributions![kind];return `<p>${kind==='total'?'Total':'Home margin'}: mean ${d.mean.toFixed(1)}; median ${d.median.toFixed(1)}; 10–90% ${d.p10.toFixed(1)} to ${d.p90.toFixed(1)}; 5–95% ${d.p05.toFixed(1)} to ${d.p95.toFixed(1)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
+    const d=score.distributions![kind];return `<p>${kind==='total'?'Total':'Home margin'}: projection ${kind==='total'?bookLine(d.mean):signedLine(d.mean,'-')}; median ${whole(d.median)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
   }).join('')}</section>`;
 }
 
@@ -372,7 +373,7 @@ function boxTable(side: 'away' | 'home', slateSide: TeamSide, team: SimulatedTea
 }
 
 function signed(value: number): string {
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+  return signedWhole(value);
 }
 
 export interface LineupNote {
@@ -407,10 +408,10 @@ function keyTiles(game: SlateGame, score: Simulation): string {
   const top = scorers[0];
   const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${label}</p><p class="tile-value">${value}</p><p class="tile-sub">${sub}</p></div>`;
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('Win chance', `${escapeHtml(teamAbbr(favorite))} ${(share * 100).toFixed(0)}%`, 'share of 10,000 games')}
-    ${tile('Projected margin', `${escapeHtml(teamAbbr(leader))} by ${Math.abs(margin).toFixed(1)}`, `median home margin ${signed(forecast.marginMedian)}`)}
-    ${tile('Projected total', expectedTotal.toFixed(1), 'mean of 10,000 games')}
-    ${top ? tile('Top scorer', `${top.expectation!.ptsMean.toFixed(1)}`, escapeHtml(top.name)) : ''}
+    ${tile('Win chance', `${escapeHtml(teamAbbr(favorite))} ${pct(share)}`, 'share of 10,000 games')}
+    ${tile('Projected margin', `${escapeHtml(teamAbbr(leader))} by ${bookLine(Math.abs(margin))}`, `median home margin ${signed(forecast.marginMedian)}`)}
+    ${tile('Projected total', bookLine(expectedTotal), 'mean of 10,000 games')}
+    ${top ? tile('Top scorer', whole(top.expectation!.ptsMean), escapeHtml(top.name)) : ''}
   </div>`;
 }
 
@@ -535,7 +536,7 @@ function whyNotes(row: CardRow | null): WhyNote[] {
     push(`Prior season (2026): ${games2026} games. This season (2027): ${games2027} games.`, 'sample', 'Seasons');
   }
   const conditional=readNumber(row,'minutes_mean');
-  if(conditional!==undefined)push(`Minutes: ${conditional.toFixed(1)}.`, 'minutes', 'Minutes');
+  if(conditional!==undefined)push(`Minutes: ${whole(conditional)}.`, 'minutes', 'Minutes');
   const restriction=readNumber(row,'minutes_restriction');
   if(restriction!==undefined)push(`Minute cap: ${restriction}.`, 'minutes', 'Minute cap');
   const games = readNumber(row, 'games');
@@ -561,7 +562,7 @@ function whyNotes(row: CardRow | null): WhyNote[] {
   }
   if (weight === 1 && questionable === false) push('No injury tag.', 'availability', 'Availability');
   const participation=readNumber(row,'play_probability');
-  if(participation!==undefined)push(`Chance of playing: ${(participation*100).toFixed(1)}%.`, 'availability', 'Playing');
+  if(participation!==undefined)push(`Chance of playing: ${pct(participation)}.`, 'availability', 'Playing');
   if (status === undefined) push('Injury status is not in the data.', 'availability', 'Injury status');
   return notes;
 }
@@ -579,13 +580,13 @@ function rateItem(label: string, value: string): string {
 
 function samplingList(row: CardRow | null): string {
   const minutes = readNumber(row, 'minutes_mean');
-  const minutesLabel = minutes === undefined ? 'not in the data' : minutes.toFixed(1);
+  const minutesLabel = minutes === undefined ? 'not in the data' : whole(minutes);
   const items = [
     `<li class="rate-row">${escapeHtml(`Projected minutes: ${minutesLabel}`)}</li>`,
   ];
   for (const line of RATE_LINES) {
     const value = readNumber(row, line.key);
-    items.push(rateItem(line.label, value === undefined ? 'not in the data' : value.toFixed(3)));
+    items.push(rateItem(line.label, value === undefined ? 'not in the data' : String(line.key).endsWith('_per_min') ? `${whole(value * 36)} per 36 minutes` : pct(value)));
   }
   return `<ul class="rates">${items.join('')}</ul>`;
 }
@@ -596,13 +597,13 @@ function statCell(label: string, value: string, tone: '' | 'hero' | 'lead', name
 }
 
 function meanText(value: number | undefined): string {
-  return value === undefined ? '—' : value.toFixed(1);
+  return value === undefined ? '—' : whole(value);
 }
 
 function expectedLine(line: SimulatedPlayer): string {
   const e=line.expectation!;
   const shown=e.played??e;
-  const share=(e.playRate*100).toFixed(1);
+  const share=pct(e.playRate).replace('%','').replace(/[<>]/g,'');
   const hero=[
     statCell('PTS', meanText(shown.ptsMean), 'hero', 'Points when playing'),
     statCell('MIN', meanText(shown.minMean), 'lead', 'Minutes'),
@@ -710,9 +711,7 @@ export const DEFAULT_PROP_FORM: PropFormState = {
 export type PanelTab = 'forecast' | 'props';
 
 export function percent(value: number): string {
-  const tenths = Math.round(value * 1000) / 10;
-  const text = Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1);
-  return `${text}%`;
+  return pct(value);
 }
 
 const MARKET_LABEL: Record<PropMarket, string> = {
@@ -724,10 +723,6 @@ const MARKET_LABEL: Record<PropMarket, string> = {
   tpm: 'threes', stl: 'steals', blk: 'blocks', tov: 'turnovers',
 };
 
-function signedPoints(value: number): string {
-  const points = value * 100;
-  return `${points >= 0 ? '+' : ''}${points.toFixed(1)} pp`;
-}
 
 export function renderPropResults(
   score: Simulation,
@@ -786,7 +781,7 @@ export function renderPropResults(
     </div>
     <details class="prop-advanced">
       <summary>Grade and fair price</summary>
-      <p>Expected return per $1 risked ${(quote.expectedReturn * 100).toFixed(1)}%</p>
+      <p>Expected return per $1 risked ${pct(quote.expectedReturn)}</p>
       <p>Read as ${escapeHtml(price.label)}</p>
       <p>Model fair price ${escapeHtml(fair)}</p>
       <p>${quote.grade.wins} wins, ${quote.grade.losses} losses, ${quote.grade.pushes} pushes, ${quote.grade.voids} did not play, out of ${sample.min.length}.</p>

@@ -1,3 +1,4 @@
+import { pct, signedPoints, whole } from '../format.ts';
 import { propBarsSvg } from '../charts.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
 import { formatFairPrice, parseBookPrice } from '../props.ts';
@@ -114,8 +115,7 @@ export function defaultCbbForm(box: CbbBoxResult, found: CbbPanelPlayer, market:
 }
 
 function percent(share: number): string {
-  const tenths = Math.round(share * 1000) / 10;
-  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)}%`;
+  return pct(share);
 }
 
 export interface CbbChances {
@@ -174,7 +174,7 @@ function who(card: CbbCard, found: CbbPanelPlayer, share: number): string {
 
 function tile(market: CbbMarket, values: readonly number[], tone: '' | 'hero' | 'lead'): string {
   const cls = tone ? `stat-tile stat-${tone}` : 'stat-tile';
-  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(meanOf(values).toFixed(1)) : '—'}</dd><span class="stat-name">${escapeHtml(MARKETS[market].label)}</span></div>`;
+  return `<div class="${cls}"><dt>${escapeHtml(MARKETS[market].short)}</dt><dd>${values.length ? escapeHtml(whole(meanOf(values))) : '—'}</dd><span class="stat-name">${escapeHtml(MARKETS[market].label)}</span></div>`;
 }
 
 function forecast(box: CbbBoxResult, found: CbbPanelPlayer, share: number): string {
@@ -202,9 +202,9 @@ function forecast(box: CbbBoxResult, found: CbbPanelPlayer, share: number): stri
 
 function roleList(found: CbbPanelPlayer): string {
   const player = found.player;
-  const per40 = (rate: number) => (rate * 40).toFixed(1);
+  const per40 = (rate: number) => whole(rate * 40);
   const rows: [string, string][] = [
-    ['Minutes when he plays', `${player.min.toFixed(1)} (± ${player.min_sd.toFixed(1)})`],
+    ['Minutes when he plays', `${whole(player.min)} (± ${whole(player.min_sd)})`],
     ['Chance he plays', percent(player.play)],
     ['Points per 40 minutes', per40(player.rates.pts)],
     ['Rebounds per 40 minutes', per40(player.rates.reb)],
@@ -275,7 +275,7 @@ function priceCompare(form: CbbPropForm, chances: CbbChances): string {
     <dl class="verdict-stats">
       <div><dt>Model chance</dt><dd>${escapeHtml(percent(model))}</dd></div>
       <div><dt>Break-even</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
-      <div><dt>Gap</dt><dd class="${tone}">${edge >= 0 ? '+' : '−'}${Math.abs(edge * 100).toFixed(1)} pp</dd></div>
+      <div><dt>Gap</dt><dd class="${tone}">${signedPoints(edge)}</dd></div>
     </dl>
     <p class="prop-note">Fair price ${escapeHtml(fair)}.</p>`;
 }

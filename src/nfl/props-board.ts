@@ -1,3 +1,4 @@
+import { bookLine, pct } from '../format.ts';
 import { historyBarsSvg, sparkBarsSvg, type HistoryBarPoint } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
@@ -172,8 +173,7 @@ export function nflBoardRows(view: NflProjectionView): NflBoardRow[] {
 }
 
 function percent(share: number): string {
-  const tenths = Math.round(share * 1000) / 10;
-  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)}%`;
+  return pct(share);
 }
 
 function projectionText(market: NflMarket, value: number): string {
@@ -181,7 +181,7 @@ function projectionText(market: NflMarket, value: number): string {
 }
 
 function lineText(line: number): string {
-  return Number.isInteger(line) ? line.toFixed(1) : String(line);
+  return bookLine(line);
 }
 
 function sideOf(game: FeedGame, player: FeedPlayerSim): { team: FeedSide; opponent: FeedSide; home: boolean } {
