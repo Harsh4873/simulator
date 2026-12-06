@@ -106,7 +106,7 @@ export interface CbbBoxLine {
 
 const lineMemo = new WeakMap<CbbBoxResult, Map<string, CbbBoxLine>>();
 
-/** A player's expected line for one stat, with the card's mean scale. Each is summarized once per box score. */
+/** A player's expected line for one stat. Each is summarized once per box score. */
 export function cbbBoxLine(box: CbbBoxResult, id: string, stat: PlayerStat): CbbBoxLine {
   let memo = lineMemo.get(box);
   if (!memo) lineMemo.set(box, (memo = new Map()));
@@ -116,12 +116,11 @@ export function cbbBoxLine(box: CbbBoxResult, id: string, stat: PlayerStat): Cbb
   const series = box.result.raw.players.get(id)?.[PLAYER_STATS.indexOf(stat)];
   let line: CbbBoxLine = { mean: 0, play: 0 };
   if (series?.length) {
-    const scale = box.calibration.bias[stat] ?? 1;
     let sum = 0;
     let played = 0;
     for (const value of series) {
       if (Number.isNaN(value)) continue;
-      sum += value * scale;
+      sum += value;
       played += 1;
     }
     line = { mean: sum / series.length, play: played / series.length };

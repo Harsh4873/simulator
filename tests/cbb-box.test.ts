@@ -120,10 +120,10 @@ test('the page replays the published college basketball plan with the build\'s s
   assert.equal(cbbGameLineValues(box, 'margin')[0], box.result.raw.homePoints[0]! - box.result.raw.awayPoints[0]!);
   // A team's rows add up the way a box score does: 200 minutes, and its points.
   const home = card.sim.plan.home.players.filter((player) => card.sim!.players.some((row) => row.id === player.id));
-  const minutes = home.reduce((sum, player) => sum + cbbBoxLine(box, player.id, 'min').mean, 0) / (CALIBRATION.bias.min ?? 1);
+  const minutes = home.reduce((sum, player) => sum + cbbBoxLine(box, player.id, 'min').mean, 0);
   assert.ok(Math.abs(minutes - 200) < 4, `minutes ${minutes}`);
-  const points = home.reduce((sum, player) => sum + cbbBoxLine(box, player.id, 'pts').mean, 0) / (CALIBRATION.bias.pts ?? 1);
-  assert.ok(Math.abs(points - projection.home_points.mean) < 0.5, `points ${points} vs ${projection.home_points.mean}`);
+  const points = card.sim.plan.home.players.reduce((sum, player) => sum + cbbBoxLine(box, player.id, 'pts').mean, 0);
+  assert.ok(Math.abs(points - projection.home_points.mean) < 1e-9, `points ${points} vs ${projection.home_points.mean}`);
   assert.equal(playCbbGame({ ...card, sim: { ...card.sim, plan: null } }), null);
 });
 
@@ -169,16 +169,15 @@ test('the college basketball player sheet reads a line against the draws he play
   const points = cbbMarketValues(box, found, 'pts');
   assert.ok(points.length > 9000, 'a starter plays nearly every draw');
   assert.ok(points.every((value) => Number.isInteger(value) && value >= 0));
-  // A scaled count stays whole and keeps the scaled mean; the range scale does not squeeze it toward the median.
+  // The card's threes scale acts on the team's threes inside the draws, so the sheet reads the draws as they are.
   const raw = box.result.raw.players.get(player.id)![4]!.filter((value) => !Number.isNaN(value));
   const threes = cbbMarketValues(box, found, 'tpm');
-  assert.equal(threes.length, raw.length);
-  assert.ok(threes.every((value) => Number.isInteger(value) && value >= 0));
+  assert.deepEqual(threes, Array.from(raw));
   const mean = (values: ArrayLike<number>) => Array.from(values).reduce((sum, value) => sum + value, 0) / values.length;
-  assert.ok(Math.abs(mean(threes) - 1.22 * mean(raw)) < 0.03, `threes ${mean(threes)} vs ${1.22 * mean(raw)}`);
-  assert.ok(new Set(threes).size >= new Set(raw).size, 'the spread of threes is kept');
-  assert.deepEqual(cbbMarketValues(box, found, 'tpm'), threes, 'the same draws every time');
-  assert.deepEqual(cbbMarketValues(box, found, 'reb'), Array.from(box.result.raw.players.get(player.id)![2]!).filter((value) => !Number.isNaN(value)), 'an unscaled stat reads the draws as they are');
+  const plain = playCbbGame(plannedCard(now, 'scheduled', { ...CALIBRATION, bias: {} }))!;
+  const plainThrees = cbbMarketValues(plain, findCbbPlayer(card, player.id)!, 'tpm');
+  assert.ok(mean(threes) > 1.1 * mean(plainThrees), `threes ${mean(threes)} vs ${mean(plainThrees)} unscaled`);
+  assert.deepEqual(cbbMarketValues(box, found, 'reb'), Array.from(box.result.raw.players.get(player.id)![2]!).filter((value) => !Number.isNaN(value)), 'a stat reads the draws as they are');
   const chances = cbbChances(points, 14.5);
   assert.ok(chances.over !== null && chances.under !== null && Math.abs(chances.over + chances.under - 1) < 1e-9);
   const form = defaultCbbForm(box, found);

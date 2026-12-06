@@ -451,7 +451,7 @@ export interface Calibration {
   side_sd: number;
   /** Win chances are softened (above 1) or sharpened (below 1) on the logit scale. */
   temperature: number;
-  /** Multiplies each player stat's mean, fitted on earlier days. */
+  /** Multiplies the team's rebounds, assists and threes before they are split, fitted on earlier days. Other keys are ignored. */
   bias: Partial<Record<PlayerStat, number>>;
   /** Widens (above 1) or narrows each published 10th to 90th range around the median. */
   spread: Partial<Record<PlayerStat | 'margin' | 'combined' | 'points', number>>;
@@ -497,6 +497,10 @@ const PLAYER_SHAPE: Readonly<Record<RateStat, number>> = { pts: 6, reb: 20, ast:
 /** In a lopsided game the regulars sit late: a 30-point margin takes up to this share of a starter's minutes to the bench. */
 const BLOWOUT_SHARE = 0.25;
 const TEAM_SHAPE = 40;
+/** Share of a team's points that come from free throws in a typical college game. */
+const FREE_THROW_SHARE = 0.18;
+/** The fitted mean scales act on the team's own totals before they are split, so the box still adds up. */
+const TEAM_BIAS = ['reb', 'ast', 'tpm'] as const;
 
 function quantile(sorted: ArrayLike<number>, q: number): number {
   if (!sorted.length) return 0;
@@ -577,35 +581,56 @@ function playSide(draw: SideDraw, margin: number, overtime: number, rng: Rng, ou
       minutes[k] = Math.min(cap, minutes[k]! + (freed * (1 - regular) * (minutes[k]! + 2)) / bench);
     }
   }
-  const share = (stat: RateStat) => {
-    const weights = new Float64Array(players.length);
-    let sum = 0;
-    for (let k = 0; k < players.length; k += 1) {
-      if (minutes[k]! <= 0) continue;
-      weights[k] = minutes[k]! * players[k]!.rates[stat] * gammaMean1(PLAYER_SHAPE[stat], rng);
-      sum += weights[k]!;
-    }
-    return { weights, sum };
+  // Every player's points, threes, rebounds and assists are split from the side's own totals in this draw, so a box
+  // score always adds up to the team's score. One usage draw per player moves his whole scoring share together.
+  const usage = new Float64Array(players.length);
+  for (let k = 0; k < players.length; k += 1) if (minutes[k]! > 0) usage[k] = gammaMean1(PLAYER_SHAPE.pts, rng);
+  const weights = (rate: (k: number) => number, noise: number) => {
+    const out = new Float64Array(players.length);
+    for (let k = 0; k < players.length; k += 1) if (minutes[k]! > 0) out[k] = minutes[k]! * Math.max(1e-4, rate(k)) * (noise ? gammaMean1(noise, rng) : usage[k]!);
+    return out;
   };
-  const points = share('pts');
-  const others = Object.fromEntries((['reb', 'ast', 'tpm'] as const).map((stat) => [stat, share(stat)])) as Record<'reb' | 'ast' | 'tpm', { weights: Float64Array; sum: number }>;
+  const threes = allocate(Math.min(Math.floor(draw.points / 3), poisson(draw.stats.tpm, rng)), weights((k) => players[k]!.rates.tpm, PLAYER_SHAPE.tpm), rng);
+  const made3 = threes.reduce((sum, value) => sum + value, 0);
+  // The rest of the score is twos and free throws, shared by each player's points that are not threes.
+  const rest = draw.points - 3 * made3;
+  let free = Math.min(rest, poisson(FREE_THROW_SHARE * draw.points, rng));
+  if ((rest - free) % 2) free += free < rest ? 1 : -1;
+  const inside = weights((k) => Math.max(0.02, players[k]!.rates.pts - 3 * players[k]!.rates.tpm), 0);
+  const twos = allocate((rest - free) / 2, inside, rng);
+  const ones = allocate(free, inside, rng);
+  const rebounds = allocate(poisson(draw.stats.reb, rng), weights((k) => players[k]!.rates.reb, PLAYER_SHAPE.reb), rng);
+  // An assist needs a made basket.
+  const assists = allocate(Math.min(made3 + (rest - free) / 2, poisson(draw.stats.ast, rng)), weights((k) => players[k]!.rates.ast, PLAYER_SHAPE.ast), rng);
   for (let k = 0; k < players.length; k += 1) {
     const row = out[k]!;
     if (minutes[k]! <= 0) {
       for (const series of row) series[index] = Number.NaN;
       continue;
     }
-    const pts = points.sum > 0 ? poisson((draw.points * points.weights[k]!) / points.sum, rng) : 0;
-    const reb = others.reb.sum > 0 ? poisson((draw.stats.reb * others.reb.weights[k]!) / others.reb.sum, rng) : 0;
-    const ast = others.ast.sum > 0 ? poisson((draw.stats.ast * others.ast.weights[k]!) / others.ast.sum, rng) : 0;
-    const tpm = others.tpm.sum > 0 ? Math.min(Math.floor(pts / 3), poisson((draw.stats.tpm * others.tpm.weights[k]!) / others.tpm.sum, rng)) : 0;
+    const pts = 3 * threes[k]! + 2 * twos[k]! + ones[k]!;
     row[0]![index] = Math.round(minutes[k]!);
     row[1]![index] = pts;
-    row[2]![index] = reb;
-    row[3]![index] = ast;
-    row[4]![index] = tpm;
-    row[5]![index] = pts + reb + ast;
+    row[2]![index] = rebounds[k]!;
+    row[3]![index] = assists[k]!;
+    row[4]![index] = threes[k]!;
+    row[5]![index] = pts + rebounds[k]! + assists[k]!;
   }
+}
+
+/** Splits `count` events among players in proportion to their weights, one event at a time. */
+function allocate(count: number, weights: Float64Array, rng: Rng): Int32Array {
+  const out = new Int32Array(weights.length);
+  let sum = 0;
+  for (const weight of weights) sum += weight;
+  if (sum <= 0) return out;
+  for (let event = 0; event < count; event += 1) {
+    let pick = rng() * sum;
+    let k = 0;
+    while (k < weights.length - 1 && (pick -= weights[k]!) >= 0) k += 1;
+    out[k]! += 1;
+  }
+  return out;
 }
 
 export interface SimulatedGame {
@@ -623,8 +648,12 @@ export function simulateGame(input: GameInput, draws: number, seed: number, cali
   const homeRows = series(home);
   const awayRows = series(away);
   const expectedStats = (team: TeamPlan, opp: TeamPlan) => Object.fromEntries(TEAM_STATS.map((stat) => [stat, expectedTeamStat(team, opp, league, stat)])) as Record<TeamStat, number>;
-  const homeStats = expectedStats(home, away);
-  const awayStats = expectedStats(away, home);
+  const scaled = (stats: Record<TeamStat, number>) => {
+    for (const stat of TEAM_BIAS) stats[stat] *= calibration.bias[stat] ?? 1;
+    return stats;
+  };
+  const homeStats = scaled(expectedStats(home, away));
+  const awayStats = scaled(expectedStats(away, home));
   let homeWins = 0;
   let overtime = 0;
   for (let draw = 0; draw < draws; draw += 1) {
@@ -664,7 +693,7 @@ export function simulateGame(input: GameInput, draws: number, seed: number, cali
       const stats = Object.fromEntries(
         PLAYER_STATS.map((stat, s) => {
           const values = row[s]!.filter((value) => !Number.isNaN(value));
-          return [stat, adjust(band(values), calibration.bias[stat] ?? 1, calibration.spread[stat] ?? 1)];
+          return [stat, adjust(band(values), 1, calibration.spread[stat] ?? 1)];
         }),
       ) as Record<PlayerStat, Band>;
       players.push({ id: player.id, name: player.name, position: player.position, side, play: played / draws, stats });
@@ -900,7 +929,8 @@ export function walkForward(
   for (const stat of PLAYER_STATS) {
     const rows = playerRows[stat];
     if (!rows.length) continue;
-    const scale = fitBias(rows);
+    // Points, minutes and their sum are fixed by the team's score and the clock; only the split stats take a scale.
+    const scale = (TEAM_BIAS as readonly PlayerStat[]).includes(stat) ? fitBias(rows) : 1;
     if (scale !== 1) bias[stat] = scale;
     const scaled = rows.map((row) => ({ band: adjust(row.band, scale, 1), actual: row.actual }));
     spread[stat] = fitSpread(scaled);

@@ -2,7 +2,6 @@ import { pct, signedPoints, whole } from '../format.ts';
 import { propBarsSvg } from '../charts.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
 import { formatFairPrice, parseBookPrice } from '../props.ts';
-import { fnv1a, mulberry32 } from '../rng.ts';
 import { escapeHtml, viewToggles } from '../slate.ts';
 import type { CbbBoxResult } from './box.ts';
 import { PLAYER_STATS, type PlanPlayer, type PlayerStat } from './model.ts';
@@ -64,26 +63,13 @@ function quantile(sorted: ArrayLike<number>, q: number): number {
 }
 
 /**
- * His values in the draws he plays, with the card's mean scale. A scaled count is rounded up or down at random in
- * proportion, from a seed of his own, so the values stay whole and keep the scaled mean. The card's range scales are
- * fitted on whole-number stats against 10th-to-90th bands and are left out here.
+ * His values in the draws he plays. The card's mean scales already act inside the draws, on the team totals he shares
+ * in, and its range scales are fitted on whole-number stats against 10th-to-90th bands, so both are left out here.
  */
 export function cbbMarketValues(box: CbbBoxResult, found: CbbPanelPlayer, market: CbbMarket): number[] {
   const series = box.result.raw.players.get(found.player.id)?.[PLAYER_STATS.indexOf(market)];
-  if (!series) return [];
-  const scale = box.calibration.bias[market] ?? 1;
   const out: number[] = [];
-  if (scale === 1) {
-    for (const value of series) if (!Number.isNaN(value)) out.push(value);
-    return out;
-  }
-  const rng = mulberry32(fnv1a(`cbb-scale:${found.player.id}:${market}`));
-  for (const value of series) {
-    if (Number.isNaN(value)) continue;
-    const scaled = value * scale;
-    const whole = Math.floor(scaled);
-    out.push(whole + (rng() < scaled - whole ? 1 : 0));
-  }
+  for (const value of series ?? []) if (!Number.isNaN(value)) out.push(value);
   return out;
 }
 
