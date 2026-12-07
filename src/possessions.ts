@@ -178,6 +178,7 @@ export function drawPossessions(
       // Replace only the excess role probability relative to the observed time-only baseline.
       const increase=share>base,probability=increase?(share-base)/(1-base):(base-share)/base;
       for(let slot=0;slot<chosen.length;slot++)if(isStarter[chosen[slot]]!==increase&&rng()<probability){
+        if (teamRates[chosen[slot]].manual_status === 'in' && act[chosen[slot]] === 0) continue;
         const replacements:number[]=[];
         for(let k=0;k<eligible.length;k++){
           const i=eligible[k];

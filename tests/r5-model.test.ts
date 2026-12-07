@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ParticipationTracker,participationRows,participationFeatures,participationProbability,fitParticipation,calibrateHealthy,applyHealthyCalibration,MIN_CALIBRATION_ROWS} from '../src/participation-model.ts';
-import {fitCurrentRoles,eligibleEvents,eventPossessions,newcomerMinutes,NEWCOMER_MINUTES_PRIOR} from '../src/team-model.ts';
+import {participationHistory,fitCurrentRoles,eligibleEvents,eventPossessions,newcomerMinutes,NEWCOMER_MINUTES_PRIOR} from '../src/team-model.ts';
 import {fitTeamEffects} from '../src/team-effects.ts';
 import {personnelFactor} from '../src/personnel.ts';
 import {sameInstant,archivedForecast} from '../src/forecast-archive.ts';
@@ -37,6 +37,24 @@ test('the tracker counts explicit-box absences, follows trades, and ignores lega
  fresh.observe(game(0,[...regulars('T'),...regulars('U')]));
  fresh.observe(game(1,[...regulars('T'),...regulars('U')]));
  assert.equal(fresh.history('U','T0',2027)!.map(s=>s.played?'P':'A').join(''),'PP');
+});
+
+test('an unknown minute line contributes no absence, zero minutes or participation training label', () => {
+ const initial = game(0, [...regulars('T'), ...regulars('U')], [{id: 'deep', team: 'T'}]);
+ const next = game(1, [...regulars('T').slice(1), ...regulars('U')]);
+ next.unknown_minutes = ['T0', 'deep', 'never'];
+ const tracker = new ParticipationTracker();
+ tracker.observe(initial);
+ const athletes = ['T0', 'deep', 'never'];
+ const before = athletes.map(id => tracker.history('T', id, 2027));
+ const labels: number[] = [];
+ tracker.observe(next, row => labels.push(row.y));
+ assert.deepEqual(athletes.map(id => tracker.history('T', id, 2027)), before);
+ assert.deepEqual(labels, Array(15).fill(1));
+ const base: RatePlayer = JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/rate-card.json', 'utf8')).games[0].players[0];
+ const player = {...base, athlete_id: 'T0', team_id: 'T'};
+ fitCurrentRoles([player], [initial, next], 2027, [], '2026-11-10T00:00:00Z');
+ assert.equal(player.typical_minutes, 32);
 });
 
 test('rows exclude the first missed game after playing, but keep DNPs and continuing absences',()=>{
@@ -124,4 +142,19 @@ test('archived tips pair with box tips written in a different timestamp format',
  const archive={slate,card,source_lineage:{input_hash:card.input_hash,model_hash:card.model_hash,maximum_event_start:'2026-10-28T00:00:00Z',training_event_ids:[] as string[]}};
  const shortForm=new Date(Date.parse(g.start_time)).toISOString().replace(/:00\.000Z$/,'Z');
  assert.ok(archivedForecast([archive],g.event_id,shortForm,card.model_version));
+});
+
+test('adding later NBA games leaves each earlier healthy calibration input unchanged', () => {
+  const events = Array.from({length: 65}, (_,i) => game(i,[...regulars('T'),...regulars('U')], [{id:'bench',team:'T'}]));
+  const observed = events.flatMap(e => ['T0','bench'].map(athlete_id => ({
+    event_id:e.event_id,team_id:'T',athlete_id,report_at:new Date(Date.parse(e.start_time)-3600000).toISOString(),
+    tip:e.start_time, settled_at:new Date(Date.parse(e.start_time)+10800000).toISOString(),
+    designation:'healthy', played:athlete_id==='T0', minutes:athlete_id==='T0'?32:0, roster_known:true,
+  })));
+  const short = events.slice(0,45);
+  const first = participationHistory(short,2027,observed).calibrationRows;
+  const extended = participationHistory(events,2027,observed).calibrationRows;
+  assert.ok(first.length > 10);
+  assert.ok(extended.length > first.length);
+  assert.deepEqual(first,extended.filter(row => row.tip <= short.at(-1)!.start_time));
 });

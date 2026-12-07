@@ -8,41 +8,12 @@ import { dailyRecord, serializeDailyDay, settleDailyPick, stamp, type DailyCateg
 import { parseCompletedSummary } from '../src/parse-summary.ts';
 import { serializeLedger, settle, type GradingEvent } from '../src/pick-ledger.ts';
 import { buildRecord, type PicksFile } from '../src/picks.ts';
-import { parsePublishedPropCalibration } from '../src/prop-calibration.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary';
 
-function object(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** ESPN sometimes publishes an all-zero box line with '--' minutes despite flagging the player active.
- * Ignore that undetermined participant during team reconciliation, then withhold his individual grades.
- * Every other played row, both final scores and the regulation/overtime minutes must still reconcile.
- * This copy is only used by the grader and is never written to the simulation's event cache. */
 export function gradingBox(raw: unknown, id: string): GradingEvent {
-  const summary = structuredClone(raw);
-  const teams = object(summary) && object(summary.boxscore) ? summary.boxscore.players : null;
-  const unknownMinutes = new Set<string>();
-  for (const team of Array.isArray(teams) ? teams : []) {
-    if (!object(team) || !Array.isArray(team.statistics)) continue;
-    for (const group of team.statistics) {
-      if (!object(group) || !Array.isArray(group.keys) || !Array.isArray(group.athletes)) continue;
-      const keys = group.keys;
-      const minutes = keys.indexOf('minutes');
-      if (minutes < 0) continue;
-      group.athletes = group.athletes.filter((row: unknown) => {
-        if (!object(row) || !object(row.athlete) || !row.athlete.id || row.didNotPlay === true || !Array.isArray(row.stats)) return true;
-        if (row.stats.length !== keys.length || row.stats[minutes] !== '--') return true;
-        if (!row.stats.every((stat, i) => i === minutes || stat === '0' || stat === '0-0')) return true;
-        unknownMinutes.add(String(row.athlete.id));
-        return false;
-      });
-    }
-  }
-  const event = parseCompletedSummary(summary, id);
-  return unknownMinutes.size ? { ...event, unknownMinutes } : event;
+  return parseCompletedSummary(raw, id);
 }
 
 async function fetchBox(id: string): Promise<GradingEvent> {
@@ -129,10 +100,7 @@ export async function gradePosted(root: string, now: Date = new Date()): Promise
   const picksPath = join(root, 'public/data/picks.json');
   if (existsSync(picksPath)) {
     const picks = JSON.parse(readFileSync(picksPath, 'utf8')) as PicksFile;
-    const calibrationPath = join(root, 'public/data/prop-calibration.json');
-    const calibration = existsSync(calibrationPath) ? parsePublishedPropCalibration(readFileSync(calibrationPath, 'utf8')) : undefined;
-    if (calibration === null) throw new Error('Invalid published prop calibration');
-    const record = buildRecord([...comparisons.values()], calibration?.table);
+    const record = buildRecord([...comparisons.values()]);
     if (JSON.stringify(record) !== JSON.stringify(picks.record)) {
       write(picksPath, serializePicks({ ...picks, built_at: stamp(now), record }));
     }

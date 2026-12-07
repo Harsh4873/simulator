@@ -1,5 +1,5 @@
 import { calibrationIssue, propCalibrationIssue, type PlayerEvidence, type CalibrationArtifact } from './model-evidence.ts';
-import { blendWithMarket, type PropCalibrationArtifact, type PropQuoteCalibration } from './prop-calibration.ts';
+import { quoteChance, type PropCalibrationArtifact, type PropQuoteCalibration } from './prop-calibration.ts';
 export type PropMarket = 'pts' | 'reb' | 'ast' | 'pra' | 'tpm' | 'stl' | 'blk' | 'tov' | 'pa' | 'pr' | 'ra' | 'dd' | 'td';
 export type PropSide = 'over' | 'under';
 
@@ -429,9 +429,9 @@ export function quoteProp(
   let calibrated: PropQuote['calibrated'];
   if (calibration && modelProbability !== null && decided > 0 && vig !== null) {
     const raw = grade.wins / decided;
-    const mapped = calibration.apply(raw);
-    modelProbability = blendWithMarket(mapped, vig, calibration.w);
-    calibrated = { raw, mapped, w: calibration.w };
+    const quote = quoteChance(raw, vig, calibration);
+    modelProbability = quote.probability;
+    calibrated = quote.calibrated;
     expectedReturn = profit === null || total === 0 ? null : (decided * (modelProbability * profit - (1 - modelProbability))) / total;
     standardError = Math.sqrt((modelProbability * (1 - modelProbability)) / decided) + CALIBRATION_SE;
   }

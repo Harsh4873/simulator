@@ -60,6 +60,28 @@ function slateWith(game: NhlFeedGame, now: Date): NhlFeedSlate {
   };
 }
 
+test('a published playoff plan replays sudden death with every goal, shot and save credited', () => {
+  const now = new Date('2026-12-05T18:00:00Z');
+  const game = plannedGame(now);
+  game.sim!.plan!.postseason = true;
+  const parsed = parseNhlSlate(JSON.stringify(slateWith(game, now)))!.games[0]!;
+  assert.equal(parsed.sim!.plan!.postseason, true);
+  const result = playNhlGame(parsed)!.result;
+  assert.ok(result.projection.regulation.tie > 0);
+  const plan = parsed.sim!.plan!;
+  for (let draw = 0; draw < result.projection.draws; draw += 1) {
+    assert.notEqual(result.raw.homeScore[draw], result.raw.awayScore[draw]);
+    for (const [own, opp, score, shots] of [[plan.home, plan.away, result.raw.homeScore, result.raw.homeShots], [plan.away, plan.home, result.raw.awayScore, result.raw.awayShots]] as const) {
+      const sum = (key: 'goals' | 'shots') => own.skaters.reduce((total, skater) => total + result.raw.tally.get(skater.id)![key][draw]!, 0);
+      assert.equal(sum('goals'), score[draw]);
+      assert.equal(sum('shots'), shots[draw]);
+      const keeper = opp.goalies.map((g) => result.raw.tally.get(g.id)!).find((row) => row.active[draw])!;
+      assert.ok(keeper.goals_against[draw]! <= score[draw]!);
+      assert.equal(keeper.saves[draw], shots[draw]! - score[draw]!);
+    }
+  }
+});
+
 test('the page replays the published NHL plan with the build\'s seed, so the box score matches the card', () => {
   const now = new Date('2026-12-05T18:00:00Z');
   const game = parseNhlSlate(JSON.stringify(slateWith(plannedGame(now), now)))!.games[0]!;

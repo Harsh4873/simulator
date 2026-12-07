@@ -128,3 +128,63 @@ test('SIM-068: every refresh authors and commits as Harsh4873 and retains token 
  assert.match(workflow,/group: simulator-rate-card/);
  assert.match(workflow,/node scripts\/deploy-and-wait.mjs/);
 });
+
+test('replay refits fall back to the latest pregame archive whose inputs match the actual event', async () => {
+  const {replayArchiveGroups} = await import('../src/forecast-archive.ts');
+  const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+  const slate = read('tests/fixtures/generation-2026-11-02/slate.json');
+  const card = read('tests/fixtures/generation-2026-11-02/rate-card.json');
+  const game = {...slate.games[0], status_state: 'pre', completed: false};
+  const at = '2026-11-02T22:00:00Z';
+  const data = {
+    slate: {...slate, generated_at: at, games: [game]},
+    card: {...card, generated_at: at, source_cutoff: at, games: [card.games.find((g: {event_id: string}) => g.event_id === game.event_id)]},
+    source_lineage: {input_hash: card.input_hash, model_hash: card.model_hash, maximum_event_start: '', training_event_ids: [] as string[], roster: [], injuries: [] as {athlete_id:string; status:string; reported_at:string}[]},
+  };
+  const cache = read('data/shooting-cache.json') as ShootingCache;
+  const box = {...cache.events![0], event_id: game.event_id, start_time: game.start_time, season: game.season, home_team_id: game.home.team_id, away_team_id: game.away.team_id};
+  const boxes = new Map([[box.event_id, box]]);
+  const baseline = structuredClone(data);
+  baseline.card.source_cutoff = baseline.card.generated_at = baseline.slate.generated_at = new Date(Date.parse(at) - 1000).toISOString();
+  const files = (candidate: typeof data) => [...replayArchiveGroups([
+    {file: 'earlier', data: baseline}, {file: 'later', data: candidate},
+  ], boxes).keys()];
+  assert.deepEqual(files(data), ['later']);
+  assert.equal(replayArchiveGroups([{file: 'same date', data}], boxes, game.date).size, 0);
+  const edited = (fn: (candidate: typeof data) => void) => {
+    const changed = structuredClone(data);
+    fn(changed);
+    assert.deepEqual(files(changed), ['earlier']);
+  };
+  edited(a => a.slate.games[0].status_state = 'post');
+  edited(a => a.slate.games[0].completed = true);
+  edited(a => a.card.games[0].rebuilt = true);
+  edited(a => a.card.games[0].frozen_at = a.card.generated_at);
+  edited(a => a.card.generated_at = a.slate.generated_at = game.start_time);
+  edited(a => a.slate.games[0].start_time = '2026-12-09T00:00:00Z');
+  edited(a => a.slate.games[0].home.team_id = game.away.team_id);
+  edited(a => a.card.games[0].away_team_id = game.home.team_id);
+  edited(a => a.source_lineage.training_event_ids.push(game.event_id));
+  edited(a => a.source_lineage.training_event_ids.push('missing-training-box'));
+  edited(a => a.source_lineage.model_hash = 'different source');
+  edited(a => a.source_lineage.maximum_event_start = a.card.generated_at);
+  edited(a => a.card.source_cutoff = game.start_time);
+  edited(a => a.source_lineage.injuries.push({athlete_id: 'late', status: 'out', reported_at: game.start_time}));
+  const olderFamily = structuredClone(data);
+  olderFamily.card.model_version = 'older-family';
+  olderFamily.slate.games[0].start_time = new Date(game.start_time).toISOString();
+  assert.deepEqual(files(olderFamily), ['later']);
+});
+
+test('replay participation scores documented minutes and explicit DNPs, omitting unobserved athletes', async () => {
+  const {replayPlayerOutcome} = await import('../src/forecast-archive.ts');
+  const cache = JSON.parse(readFileSync('data/shooting-cache.json', 'utf8')) as ShootingCache;
+  const event = {...cache.events![0], unknown_minutes: ['unresolved'], participation: [
+    {athlete_id: 'dnp', team_id: 't', played: false, starter: false},
+    {athlete_id: 'unresolved', team_id: 't', played: false, starter: false},
+  ]};
+  const player = event.players[0];
+  assert.deepEqual(replayPlayerOutcome(event, player.athlete_id, player.team_id), {minutes: player.minutes, pts: player.pts});
+  assert.deepEqual(replayPlayerOutcome(event, 'dnp', 't'), {minutes: 0, pts: 0});
+  for (const id of ['unresolved', 'missing', player.athlete_id]) assert.equal(replayPlayerOutcome(event, id, 't'), null);
+});

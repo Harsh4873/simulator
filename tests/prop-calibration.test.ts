@@ -25,7 +25,6 @@ import {
   meanBiasCorrection,
   backfillRows,
   packBackfill,
-  previousFamilyRows,
   previousHeldOutBest,
   recordHeldOutBest,
   rowsFromLedger,
@@ -36,12 +35,11 @@ import {
   splitTipDates,
   walkForwardFolds,
   type PropCalibrationArtifact,
-  type PropCalibrationCard,
   type PropCalibrationMetrics,
   type PropCalibrationParams,
   type PropCalibrationRow,
 } from '../src/prop-calibration.ts';
-import { executeCalibration, refuseNonLive } from '../scripts/fit-prop-calibration.ts';
+import { executeCalibration, inputHash, refuseNonLive } from '../scripts/fit-prop-calibration.ts';
 import { loadCalibration } from '../scripts/build-picks.ts';
 import { renderPropResults } from '../src/boxscore.ts';
 import { calibrationStatusHtml } from '../src/projections.ts';
@@ -233,53 +231,23 @@ test('Nov 15 through Nov 17 keep their settled counts, and Nov 18 stays a live f
   assert.equal(splitTipDates(['2026-11-15']), null);
 });
 
-test('a map fitted after the tip grades raw, and a map fitted before the tip moves the probability', () => {
-  const ledgerRow: LedgerRow = {
-    e: 'e1',
-    a: 'p1',
-    m: 'pts',
-    name: 'Player',
-    team: 't',
-    tip: '2026-11-16T18:00:00Z',
-    book: 'DraftKings',
-    model_hash: 'hash-1',
-    open: { at: '2026-11-16T16:00:00Z', priced_at: '2026-11-16T15:00:00Z', line: 10.5, over: -110, under: -110, p: 0.8, play: 0.95, min: 30, v: 'fam-1' },
+test('settlement uses the frozen probability and records a missing historical policy as a raw reconstruction', () => {
+  const row: LedgerRow = {
+    e: 'e', a: '1', m: 'pts', name: 'Player', team: '1', tip: '2026-11-16T18:00:00Z', book: 'DraftKings',
+    open: { at: '2026-11-16T16:00:00Z', priced_at: '2026-11-16T15:00:00Z', line: 10.5, over: -110, under: -110, p: 0.8, play: 0.95, min: 30 },
     result: { actual: 20, min: 30 },
   };
-  const file: LedgerFile = { schema_version: 1, date: '2026-11-16', source: 'live', rows: [ledgerRow] };
-  const card = (fittedThrough: string, family = 'fam-1'): PropCalibrationCard => ({
-    group: 'points',
-    method: 'temperature',
-    status: 'fitted',
-    model_version: family,
-    fitted_through: fittedThrough,
-    params: { method: 'temperature', temperature: 4 },
-    w: 1,
-  });
-  const late = new Map([['points' as const, card('2026-11-17')]]);
-  const early = new Map([['points' as const, card('2026-11-15')]]);
-  const raw = gradeRow(ledgerRow, file.date, true)!;
-  const after = gradeRow(ledgerRow, file.date, true, late)!;
-  const before = gradeRow(ledgerRow, file.date, true, early)!;
-  assert.equal(ledgerRow.open.p, 0.8);
-  assert.equal(after.calibrated, false);
-  assert.equal(after.claimed, raw.claimed);
-  assert.equal(before.calibrated, true);
-  assert.notEqual(before.claimed, raw.claimed);
-  const uncalibrated = buildRecord([file], late);
-  assert.equal(uncalibrated.settled, 1);
-  assert.equal(uncalibrated.gradedUncalibrated, 1);
-  assert.equal(buildRecord([file], early).gradedUncalibrated, 0);
-  // The map grades only snapshots its own family made. The card hash plays no part.
-  const otherFamily = { ...ledgerRow, open: { ...ledgerRow.open, v: 'fam-2' } };
-  assert.equal(gradeRow(otherFamily, file.date, true, early)!.calibrated, false);
-  const otherHash = { ...ledgerRow, model_hash: 'hash-2' };
-  assert.equal(gradeRow(otherHash, file.date, true, early)!.calibrated, true);
-  // A snapshot from before the family was stamped belongs to possessions-v9.
-  const legacy = { ...ledgerRow, open: { ...ledgerRow.open } };
-  delete legacy.open.v;
-  assert.equal(gradeRow(legacy, file.date, true, early)!.calibrated, false);
-  assert.equal(gradeRow(legacy, file.date, true, new Map([['points' as const, card('2026-11-15', LEGACY_LEDGER_FAMILY)]]))!.calibrated, true);
+  const file: LedgerFile = { schema_version: 1, date: '2026-11-16', source: 'live', rows: [row] };
+  const legacy = buildRecord([file]);
+  assert.equal(legacy.legacyRaw, 1);
+  assert.equal(legacy.live.over.n, 0);
+  assert.equal(legacy.replayed.over.n, 1);
+  row.open.issued = { at: row.open.at, pOver: 0.41, side: 'under', mapId: 'a'.repeat(64), book: row.book };
+  const issued = gradeRow(row, file.date, true)!;
+  assert.equal(issued.side, 'under');
+  assert.equal(issued.win, false);
+  assert.equal(issued.calibrated, true);
+  assert.equal(buildRecord([file]).live.under.n, 1);
 });
 
 test('a player-game stays on one side of a date split, and clusters count keys', () => {
@@ -521,19 +489,19 @@ test('a fit on an overconfident ledger ships maps that pull the chance toward ev
   for (const path of result.artifacts) {
     const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
     assert.equal(artifact.status, 'fitted', `${artifact.group}: ${artifact.reason}`);
-    // 120 rows a day: days 1-3 are the first 300 earlier rows, so days 4-6 are scored, and the shipped map is fitted
+    // Days 4-5 supply method and blend selection. The frozen policy is independently scored on day 6, fitted
     // through day 5 and scored on day 6.
-    assert.equal(artifact.validated_from, '2026-03-04');
+    assert.equal(artifact.validated_from, '2026-03-06');
     assert.equal(artifact.fitted_through, '2026-03-05');
     assert.equal(artifact.validated_through, '2026-03-06');
     assert.equal(artifact.rows_fit, 600);
-    assert.equal(artifact.rows_validated, 360);
+    assert.equal(artifact.rows_validated, 120);
     assert.ok(artifact.metrics_validated.logLoss < artifact.metrics_raw!.logLoss);
     const high = applyCalibration(artifact.params, 0.8);
     assert.ok(high > 0.5 && high < 0.75, `${artifact.group} 0.8 -> ${high}`);
     assert.ok(artifact.w >= 0 && artifact.w <= 0.25);
     assert.equal(artifact.held_out_best?.length, 1);
-    assert.equal(artifact.held_out_best?.[0].validated_through, '2026-03-06');
+    assert.equal(artifact.held_out_best?.[0].validated_through, '2026-03-05');
   }
   assert.match(readFileSync(result.reportPath, 'utf8'), /map applied/);
   assert.equal(loadCalibration(root, 'fam-1', '2026-03-07').size, 3);
@@ -608,17 +576,7 @@ test('a red map still moves the chance, but none of its leans are listed', () =>
   assert.equal(listed(lean, passing), true);
   assert.equal(listed({ ...lean, drift: 'amber' }, passing), true);
   assert.equal(listed({ ...lean, drift: 'red' }, passing), false);
-  const card = (drift: 'green' | 'red'): PropCalibrationCard => ({
-    group: 'points', method: 'temperature', status: 'fitted', model_version: LEGACY_LEDGER_FAMILY, fitted_through: '2026-11-10',
-    params: { method: 'temperature', temperature: 2 }, w: 0.2, drift,
-  });
-  const ledgerRow: LedgerRow = {
-    e: 'e1', a: 'p1', m: 'pts', name: 'Player', team: 't', tip: '2026-11-16T18:00:00Z', book: 'DraftKings',
-    open: { at: '2026-11-16T16:00:00Z', priced_at: '2026-11-16T15:00:00Z', line: 10.5, over: -110, under: -110, p: 0.8, play: 0.95, min: 30 },
-    result: { actual: 20, min: 30 },
-  };
-  const graded = gradeRow(ledgerRow, '2026-11-16', true, new Map([['points' as const, card('red')]]))!;
-  assert.equal(graded.calibrated, true);
+
 });
 
 test('sampling noise alone puts 10-bin ECE above 0.03 on a few hundred lines near even', () => {
@@ -714,7 +672,7 @@ test('the prop panel says when a chance is calibrated, and the leans panel says 
   const form = { market: 'pts' as const, side: 'over' as const, line: '17.5', style: 'american' as const, odds: '-110', opposite: '-110' };
   const panel = { table: new Map([['points' as const, artifact('points', 'fitted')]]), modelVersion: LEGACY_LEDGER_FAMILY, tipDate: '2026-11-20', artifacts: [artifact('points', 'fitted')], cutoff: '2026-11-20' };
   const html = renderPropResults(score, 'p', form, { minutes_weight: 1, shooting_games: 20, thin_sample: false }, null, panel);
-  assert.match(html, /Model chance/);
+  assert.match(html, /Calibrated chance/);
   assert.match(html, /Book break-even/);
   assert.doesNotMatch(html, /no-vig/);
   assert.doesNotMatch(html, /log loss/);
@@ -760,56 +718,16 @@ function familyLedger(days: number, perDay: number, seed: number, from: number, 
   });
 }
 
-test('a new family fits on the previous family until it has rows of its own, and is scored only on its own games', () => {
-  const files = familyLedger(6, 120, 41, 4, 'fam-1', 'fam-2');
-  const warm = previousFamilyRows(files, 'fam-2');
-  assert.equal(warm.family, 'fam-1');
-  assert.ok(warm.rows.length && warm.rows.every((item) => item.date < '2026-03-04'));
-  assert.deepEqual(previousFamilyRows(files, 'fam-3'), { family: null, rows: [] });
-  const own = rowsFromLedger(files, 'fam-2').filter((item) => item.group === 'points');
-  const borrowed = warm.rows.filter((item) => item.group === 'points');
-  // 120 rows a day. With 300 needed, every fold leans on fam-1: fam-2 has 0, 120, then 240 earlier rows of its own.
-  const folds = walkForwardFolds(own, 300, borrowed);
-  assert.deepEqual(folds.map((fold) => [fold.day, fold.fit.length]), [['2026-03-04', 360], ['2026-03-05', 480], ['2026-03-06', 600]]);
-  for (const fold of folds) {
-    assert.ok(fold.validation.length && fold.validation.every((item) => item.date === fold.day && own.includes(item)));
-    assert.ok(fold.fit.every((item) => item.date < fold.day));
-  }
-  // With 200 needed, fam-2's own 240 rows carry day 6 alone.
-  const leaner = walkForwardFolds(own, 200, borrowed);
-  assert.deepEqual(leaner.map((fold) => [fold.day, fold.fit.length]), [['2026-03-04', 360], ['2026-03-05', 480], ['2026-03-06', 240]]);
-  assert.ok(leaner[2].fit.every((item) => own.includes(item)));
-  // Rows of the previous family from the new family's own days are never fitted, and no warm rows means no first-day fold.
-  assert.equal(walkForwardFolds(own, 300, [...borrowed, ...own]).length, 3);
-  assert.deepEqual(walkForwardFolds(own, 300).map((fold) => fold.day), []);
-});
-
-test('the fit after a family change ships a map scored on the new family\'s first settled day', () => {
+test('older-family live outcomes cannot supply a new map after the first settled slate', () => {
   const files = familyLedger(6, 120, 41, 6, 'fam-1', 'fam-2');
-  const outDir = mkdtempSync(join(tmpdir(), 'prop-fit-'));
-  const result = executeCalibration(files, { outDir, modelVersion: 'fam-2', now: new Date('2026-03-07T18:00:00Z') });
-  assert.equal(result.action, 'written');
-  assert.equal(result.artifacts.length, 3);
-  for (const path of result.artifacts) {
-    const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
-    assert.equal(artifact.status, 'fitted', `${artifact.group}: ${artifact.reason}`);
-    assert.equal(artifact.model_version, 'fam-2');
-    assert.equal(artifact.validated_from, '2026-03-06');
-    assert.equal(artifact.validated_through, '2026-03-06');
-    assert.equal(artifact.fitted_through, '2026-03-05');
-    assert.equal(artifact.rows_fit, 600);
-    assert.equal(artifact.rows_validated, 120);
-    assert.match(artifact.notes?.[0] ?? '', /^Fitted on 600 fam-1 rows: fam-2 has fewer than 300 rows of its own before 2026-03-06\./);
-    assert.ok(artifact.metrics_validated.logLoss < artifact.metrics_raw!.logLoss);
-  }
-  assert.match(readFileSync(result.reportPath, 'utf8'), /Previous family fam-1: 1,800 qualifying rows/);
-  // Without the earlier family a single settled day is still refused.
-  const alone = executeCalibration(files.slice(-1), { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2' });
-  assert.equal(alone.action, 'refused');
-  assert.match(readFileSync(alone.reportPath, 'utf8'), /Fewer than two settled tip dates/);
+  const result = executeCalibration(files, { outDir: mkdtempSync(join(tmpdir(), 'prop-fit-')), modelVersion: 'fam-2' });
+  assert.equal(result.action, 'refused');
+  assert.deepEqual(result.artifacts, []);
+  assert.equal(result.qualifying, rowsFromLedger(files.slice(-1), 'fam-2').length);
+  assert.match(readFileSync(result.reportPath, 'utf8'), /Fewer than two settled tip dates/);
 });
 
-test('rebuilt days are scored with the live ones, and a map that loses on 100 live player-games is withheld', () => {
+test('rebuilt days train and select the policy, and only later live player-games validate it', () => {
   const files = syntheticLedger(6, 120, 41, 'fam-2');
   const replayed = files.slice(0, 5).map((file) => ({ ...file, source: 'replay' as const }));
   const rows = rowsFromLedger(replayed, 'fam-2', ['replay']);
@@ -828,8 +746,8 @@ test('rebuilt days are scored with the live ones, and a map that loses on 100 li
   for (const path of result.artifacts) {
     const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
     assert.equal(artifact.status, 'fitted', `${artifact.group}: ${artifact.reason}`);
-    assert.deepEqual([artifact.validated_from, artifact.fitted_through, artifact.validated_through, artifact.rows_validated], ['2026-03-04', '2026-03-05', '2026-03-06', 360]);
-    assert.equal(artifact.notes?.[0], 'Scored on 240 rebuilt and 120 live rows; 120 live player-games.');
+    assert.deepEqual([artifact.validated_from, artifact.fitted_through, artifact.validated_through, artifact.rows_validated], ['2026-03-06', '2026-03-05', '2026-03-06', 120]);
+    assert.equal(artifact.notes?.[0], 'Rebuilt rows were used only before validation. Scored on 120 live rows from fam-2.');
   }
   assert.match(readFileSync(result.reportPath, 'utf8'), /archived pre-tip cards: 1,800 qualifying rows, 2026-03-01 through 2026-03-05/);
   // A live day whose raw chances are already right: the map still wins on the rebuilt days but loses on the live games.
@@ -848,6 +766,34 @@ test('rebuilt days are scored with the live ones, and a map that loses on 100 li
   for (const path of guarded.artifacts) {
     const artifact = JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact;
     assert.equal(artifact.status, 'rejected');
-    assert.match(artifact.reason ?? '', /On this family's 200 live player-games the map does not beat the raw simulation's log loss\./);
+    assert.match(artifact.reason ?? '', /Held-out log loss/);
   }
+});
+
+test('flipping only outer results cannot change the map or blend and changes the calibration input fingerprint', () => {
+  const files = syntheticLedger(6, 110, 41, 'fam-1');
+  const fit = (ledger: LedgerFile[]) => {
+    const run = executeCalibration(ledger, { outDir: mkdtempSync(join(tmpdir(), 'outer-fit-')), modelVersion: 'fam-1' });
+    return run.artifacts.map(path => JSON.parse(readFileSync(path,'utf8')) as PropCalibrationArtifact);
+  };
+  const original = fit(files);
+  const changed = structuredClone(files);
+  for (const row of changed.at(-1)!.rows) {
+    if (row.result && 'actual' in row.result) row.result.actual = row.result.actual > row.open.line ? 9 : 12;
+  }
+  const flipped = fit(changed);
+  assert.equal(original.length, 3);
+  assert.equal(flipped.length, original.length);
+  for (const [i, a] of original.entries()) {
+    const b = flipped[i];
+    assert.deepEqual([a.method,a.params,a.w,a.w_open], [b.method,b.params,b.w,b.w_open]);
+    assert.notEqual(a.metrics_blended!.logLoss, b.metrics_blended!.logLoss);
+    assert.notEqual(a.input_hash, b.input_hash);
+  }
+  const r = rowsFromLedger(files, 'fam-1')[0];
+  const fingerprint = inputHash([r], 'fam-1');
+  for (const change of [{p:r.p+0.001},{noVig:r.noVig+0.001},{lineMoved:!r.lineMoved},{replayed:true}]) {
+    assert.notEqual(fingerprint, inputHash([{...r,...change}], 'fam-1'));
+  }
+  assert.notEqual(fingerprint, inputHash([r], 'fam-2'));
 });

@@ -1,9 +1,5 @@
-// Fits a prop-probability map per stat group from settled rows of the card's simulation family: its live ledger rows,
-// and the archived pre-tip cards from before its first live day rebuilt with its source (data/prop-backfill). Every
-// settled tip date is scored by a map fitted only on earlier days, and the last ten scored days decide; a map ships
-// only while it beats the raw simulation on them, and, once the family has 100 live player-games among them, on those
-// live games alone. Replay days in the pick ledger are never fitted. A new family with no backfill fits on the previous
-// family's live rows until it has 300 of its own, but it is scored, and ships or not, only on its own later games.
+// Select the method and pooled market weight on earlier dates, freeze the policy, then score it on later
+// live forecasts from the issuing model family. Earlier rebuilds from the same family can supply training data.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -26,12 +22,10 @@ import {
   expectedCalibrationError,
   fitBlendWeight,
   backfillRows,
-  previousHeldOutBest,
-  previousFamilyRows,
-  recordHeldOutBest,
   reliabilityBins,
   rowsFromLedger,
   selectWalkForward,
+  scoreFrozenMethod,
   shippingCheck,
   walkForwardFolds,
   type PropBackfillFile,
@@ -97,9 +91,10 @@ function median(values: readonly number[]): number | null {
   return finite.length % 2 ? finite[mid] : (finite[mid - 1] + finite[mid]) / 2;
 }
 
-function inputHash(rows: readonly PropCalibrationRow[], modelVersion: string): string {
-  const identities = rows.map((row) => `${row.date}:${row.key}:${row.market}`).sort();
-  return createHash('sha256').update(`${identities.join('\n')}\n${modelVersion}`).digest('hex');
+export function inputHash(rows: readonly PropCalibrationRow[], modelVersion: string): string {
+  const records = rows.map(row => JSON.stringify([row.date, row.key, row.group, row.market, row.p, row.y,
+    row.noVig, Number.isFinite(row.lineAgeMinutes) ? row.lineAgeMinutes : null, row.lineMoved, !!row.replayed])).sort();
+  return createHash('sha256').update(JSON.stringify([modelVersion, records])).digest('hex');
 }
 
 function fmt(value: number): string {
@@ -124,8 +119,6 @@ interface RunContext {
   family: string;
   directory: readonly LedgerFile[];
   qualifying: readonly PropCalibrationRow[];
-  /** The previous family's live rows, fitted only while this family is short of its own. */
-  warm: { family: string | null; rows: readonly PropCalibrationRow[] };
   settledNonPush: number;
   metrics: PropCalibrationMetrics | null;
   noteLine: string;
@@ -159,7 +152,7 @@ export function executeCalibration(
   if (!options.modelVersion) {
     const qualifying = rowsFromLedger(files);
     const metrics = qualifying.length ? calibrationMetrics(qualifying, (row) => row.p) : null;
-    const context: RunContext = { outDir: options.outDir, reportPath, today, family: 'none', directory, qualifying, warm: { family: null, rows: [] }, settledNonPush, metrics, noteLine };
+    const context: RunContext = { outDir: options.outDir, reportPath, today, family: 'none', directory, qualifying, settledNonPush, metrics, noteLine };
     return refuse(context, 'The rate card has no model_version, so a map cannot be keyed to a simulation family.');
   }
   const live = rowsFromLedger(files, options.modelVersion);
@@ -167,8 +160,7 @@ export function executeCalibration(
   const rebuilt = backfillRows(options.backfill, options.modelVersion, live[0]?.date ?? null);
   const qualifying = [...rebuilt, ...live].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.market.localeCompare(b.market));
   const metrics = qualifying.length ? calibrationMetrics(qualifying, (row) => row.p) : null;
-  const warm = rebuilt.length ? { family: null, rows: [] } : previousFamilyRows(files, options.modelVersion);
-  return fitGroups({ outDir: options.outDir, reportPath, today, family: options.modelVersion, directory, qualifying, warm, settledNonPush, metrics, noteLine });
+  return fitGroups({ outDir: options.outDir, reportPath, today, family: options.modelVersion, directory, qualifying, settledNonPush, metrics, noteLine });
 }
 
 function censusMarkdown(context: RunContext): string[] {
@@ -183,9 +175,6 @@ function censusMarkdown(context: RunContext): string[] {
       ? ['', `Rebuilt with this family's source from archived pre-tip cards: ${qualifying.filter((row) => row.replayed).length.toLocaleString('en-US')} qualifying rows, ${qualifying.find((row) => row.replayed)!.date} through ${qualifying.filter((row) => row.replayed).at(-1)!.date}. The model changes were chosen on some of these games, so they are not fully out of sample.`]
       : []),
     '',
-    ...(context.warm.family
-      ? [`Previous family ${context.warm.family}: ${context.warm.rows.length.toLocaleString('en-US')} qualifying rows, fitted only while a group has fewer than ${MIN_GROUP_FIT_ROWS} of its own and never scored.`, '']
-      : []),
     context.noteLine,
     '',
     '## Census',
@@ -239,61 +228,73 @@ function scoresRow(label: string, metrics: PropCalibrationMetrics): string {
 }
 
 function fitGroups(context: RunContext): CalibrationRun {
-  const { qualifying, family, outDir, warm } = context;
-  const warmRows = new Set(warm.rows);
+  const { qualifying, family, outDir } = context;
   const settledDays = new Set(qualifying.map((row) => row.date)).size;
   if (!settledDays) return refuse(context, 'No settled tip date of this family yet: there is nothing to score a map on.');
-  if (settledDays < 2 && !warm.rows.length) {
+  if (settledDays < 2) {
     return refuse(context, 'Fewer than two settled tip dates: one day cannot be both the fit and the later check.');
   }
   const prepared: {
     group: PropCalibrationGroup;
     validatedThrough: string;
-    previous: PropCalibrationArtifact | null;
     selected: WalkForwardSelection;
+    tuning: WalkForwardSelection | null;
   }[] = [];
   const skipped: string[] = [];
+  const groups = new Map<PropCalibrationGroup, WalkForwardFold[]>();
   for (const group of GROUPS) {
-    const rows = qualifying.filter((row) => row.group === group);
-    let folds: WalkForwardFold[];
     try {
-      folds = walkForwardFolds(rows, MIN_GROUP_FIT_ROWS, warm.rows.filter((row) => row.group === group));
-    } catch (error) {
-      skipped.push(`- ${GROUP_LABEL[group]}: ${error instanceof Error ? error.message : String(error)}. Stays raw.`);
-      continue;
-    }
-    const clusters = new Set(folds.flatMap((fold) => fold.validation.map((row) => row.key))).size;
-    if (!folds.length || clusters < MIN_VALIDATION_CLUSTERS) {
-      const earliest = rows.length ? rows.reduce((first, row) => (row.date < first ? row.date : first), rows[0].date) : null;
-      skipped.push(
-        `- ${GROUP_LABEL[group]}: ${rows.length} settled rows${earliest ? ` since ${earliest}` : ''}. A day is scored once ${MIN_GROUP_FIT_ROWS} earlier rows exist, and the scored days need ${MIN_VALIDATION_CLUSTERS} player-games; they hold ${clusters}. Stays raw.`,
-      );
-      continue;
-    }
-    const stored = readArtifact(join(outDir, `${group}.json`));
-    const previous = stored && stored.model_version === family ? stored : null;
-    const validatedThrough = folds[folds.length - 1].day;
-    try {
-      const selected = selectWalkForward(folds, previousHeldOutBest(previous?.held_out_best, validatedThrough));
-      prepared.push({ group, validatedThrough, previous, selected });
+      groups.set(group, walkForwardFolds(qualifying.filter(row => row.group === group), MIN_GROUP_FIT_ROWS));
     } catch (error) {
       skipped.push(`- ${GROUP_LABEL[group]}: ${error instanceof Error ? error.message : String(error)}. Stays raw.`);
     }
   }
-  if (!prepared.length) {
-    return refuse(context, `No group has enough rows yet.\n\n${skipped.join('\n')}`);
+  // Use the same outer boundary for every stat because the blend weight is pooled across groups.
+  const days = [...new Set([...groups.values()].flatMap(folds => folds.filter(f => f.validation.some(r => !r.replayed)).map(f => f.day)))].sort();
+  const outerFrom = days[days.length - Math.ceil(days.length / 3)];
+  const predictions = new Map<PropCalibrationRow, number>();
+  let mature = false;
+  for (const [group, folds] of groups) {
+    try {
+      const earlier = folds.filter(f => f.day < outerFrom);
+      // An isotonic switch needs wins on two disjoint tuning blocks. Derive both from the input so reruns are identical.
+      const split = Math.floor(earlier.length / 2);
+      const firstWinner = split ? selectWalkForward(earlier.slice(0, split)).heldOutBest : null;
+      const tuning = earlier.length ? selectWalkForward(earlier.slice(split), firstWinner) : null;
+      // The pooled weight must not depend on which groups eventually supplied enough outer outcomes.
+      if (tuning) {
+        for (const [row, p] of tuning.predicted) predictions.set(row, p);
+        if (tuning.fit.length >= CONFIRMED_WEIGHT_ROWS) mature = true;
+      }
+      const outer = folds.filter(f => f.day >= outerFrom && f.validation.some(r => !r.replayed));
+      const clusters = new Set(outer.flatMap(f => f.validation.filter(r => !r.replayed).map(r => r.key))).size;
+      if (!outer.length || clusters < MIN_VALIDATION_CLUSTERS) {
+        skipped.push(`- ${GROUP_LABEL[group]}: ${clusters} live player-games in the outer block; ${MIN_VALIDATION_CLUSTERS} required. Stays raw.`);
+        continue;
+      }
+      const frozenFit = outer[0].fit.filter(row => row.date < outerFrom);
+      if (frozenFit.length < MIN_GROUP_FIT_ROWS) {
+        skipped.push(`- ${GROUP_LABEL[group]}: fewer than ${MIN_GROUP_FIT_ROWS} fit rows before the shared outer block. Stays raw.`);
+        continue;
+      }
+      // A new family can use the predefined temperature policy and blend prior with no selection history.
+      const selected = scoreFrozenMethod(frozenFit, outer, tuning?.method ?? 'temperature');
+      prepared.push({ group, validatedThrough: selected.days.at(-1)!, selected, tuning });
+    } catch (error) {
+      skipped.push(`- ${GROUP_LABEL[group]}: ${error instanceof Error ? error.message : String(error)}. Stays raw.`);
+    }
   }
-  const pooled = prepared.flatMap((item) => item.selected.heldOut);
-  const owner = new Map<PropCalibrationRow, WalkForwardSelection>();
-  for (const item of prepared) for (const row of item.selected.heldOut) owner.set(row, item.selected);
-  const forecastOf = (row: PropCalibrationRow) => owner.get(row)!.predicted.get(row)!;
+  if (!prepared.length) return refuse(context, `No group has enough rows yet.\n\n${skipped.join('\n')}`);
+  const pooled = [...predictions.keys()];
+  const forecastOf = (row: PropCalibrationRow) => predictions.get(row)!;
   const open = fitBlendWeight(pooled, forecastOf);
-  // A weight past the cap needs a mature fit and an earlier held-out block that chose the same weight.
-  const mature = prepared.some((item) => item.selected.fit.length >= CONFIRMED_WEIGHT_ROWS);
-  const repeated = prepared.every(
-    (item) => item.previous?.w_open !== undefined && Math.abs(item.previous.w_open - open) < WEIGHT_MATCH && item.previous.validated_through < item.validatedThrough,
-  );
-  const weight = mature && repeated ? open : fitBlendWeight(pooled, forecastOf, UNCONFIRMED_WEIGHT_CAP);
+  // A weight past the cap needs a mature fit and the same optimum on two distinct earlier tuning blocks.
+  const tuningDates = [...new Set(pooled.map(row => row.date))].sort();
+  const midpoint = tuningDates[Math.floor(tuningDates.length / 2)];
+  const blocks = [pooled.filter(row => row.date < midpoint), pooled.filter(row => row.date >= midpoint)];
+  const repeated = mature && blocks.every(block => block.length > 0 && Math.abs(fitBlendWeight(block, forecastOf) - open) < WEIGHT_MATCH);
+  const weight = repeated ? open : fitBlendWeight(pooled, forecastOf, UNCONFIRMED_WEIGHT_CAP);
+  const hash = inputHash(qualifying, family);
   const written: string[] = [];
   const sections: string[] = [];
   for (const item of prepared) {
@@ -304,30 +305,16 @@ function fitGroups(context: RunContext): CalibrationRun {
     const blended = calibrationMetrics(heldOut, (row) => blendWithMarket(forecast(row), row.noVig, weight));
     const noise = eceNoise(heldOut.map(forecast));
     const check = shippingCheck({ raw, calibrated: selected.metrics, blended, noise, validationRows: heldOut.length });
-    // Rebuilt days can flatter the raw simulation (its changes were chosen on them), so once enough of this family's
-    // live games are scored, the map also has to beat the raw simulation on those alone.
-    const liveHeldOut = heldOut.filter((row) => !row.replayed);
-    const liveGames = new Set(liveHeldOut.map((row) => row.key)).size;
-    const liveRaw = liveHeldOut.length ? calibrationMetrics(liveHeldOut, (row) => row.p) : null;
-    const liveCalibrated = liveHeldOut.length ? calibrationMetrics(liveHeldOut, forecast) : null;
-    const replayedHeldOut = heldOut.length - liveHeldOut.length;
-    if (replayedHeldOut && liveRaw && liveCalibrated && liveGames >= MIN_VALIDATION_CLUSTERS && !(liveCalibrated.logLoss < liveRaw.logLoss)) {
-      check.issues.push(`On this family's ${liveGames} live player-games the map does not beat the raw simulation's log loss.`);
-    }
-    const replayNote = replayedHeldOut
-      ? [`Scored on ${replayedHeldOut} rebuilt and ${liveHeldOut.length} live rows; ${liveGames} live player-games${liveGames < MIN_VALIDATION_CLUSTERS ? `, under the ${MIN_VALIDATION_CLUSTERS} needed to check them alone` : ''}.`]
+    const replayNote = selected.fit.some(row => row.replayed)
+      ? [`Rebuilt rows were used only before validation. Scored on ${heldOut.length} live rows from ${family}.`]
       : [];
-    const borrowed = selected.fit.filter((row) => warmRows.has(row)).length;
-    const warmNote = borrowed && warm.family
-      ? [`Fitted on ${borrowed} ${warm.family} rows: ${family} has fewer than ${MIN_GROUP_FIT_ROWS} rows of its own before ${item.validatedThrough}. Scored only on ${family} games.`]
-      : [];
-    const notes = [...replayNote, ...warmNote, ...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
+    const notes = [...replayNote, ...(selected.reason ? [selected.reason] : []), ...check.notes, MEAN_BIAS_NOTE];
     const artifact: PropCalibrationArtifact = {
       schema_version: 1,
       group: item.group,
       method: selected.method,
       model_version: family,
-      input_hash: inputHash(selected.fit, family),
+      input_hash: hash,
       fitted_through: lastDate(selected.fit),
       validated_through: item.validatedThrough,
       validated_from: selected.days[0],
@@ -341,10 +328,11 @@ function fitGroups(context: RunContext): CalibrationRun {
       status: check.issues.length ? 'rejected' : 'fitted',
       reason: check.issues.length ? check.issues.join(' ') : null,
       metrics_raw: raw,
+      metrics_blended: blended,
       notes,
       drift: check.drift,
       w_open: open,
-      held_out_best: recordHeldOutBest(item.previous?.held_out_best, item.validatedThrough, selected.heldOutBest),
+      held_out_best: item.tuning ? [{ validated_through: item.tuning.days.at(-1)!, method: item.tuning.heldOutBest }] : [],
     };
     const path = join(outDir, `${item.group}.json`);
     writeFileSync(path, `${JSON.stringify(artifact, null, 2)}\n`);
@@ -360,7 +348,6 @@ function fitGroups(context: RunContext): CalibrationRun {
         '|---|---:|---:|---:|---:|',
         scoresRow('Raw simulation', raw),
         scoresRow('Calibrated', item.selected.metrics),
-        ...(replayedHeldOut && liveRaw && liveCalibrated ? [scoresRow('Raw simulation, live rows only', liveRaw), scoresRow('Calibrated, live rows only', liveCalibrated)] : []),
         scoresRow(`Blended, w ${weight}`, blended),
         `| No-vig price | ${fmt(blended.logLossNovig)} | ${fmt(blended.brierNovig)} | | |`,
         '',
@@ -379,9 +366,9 @@ function fitGroups(context: RunContext): CalibrationRun {
     [
       `# Prop calibration ${context.today}`,
       '',
-      'Every settled tip date is scored by a map fitted only on the days before it, and the scores are pooled over the last ten such days. A group is shown calibrated only while that pooled score beats the raw simulation. The shipped map is the one fitted on every day before the last, so it too was scored on a day it never saw.',
+      'The last third of eligible live tip dates is reserved for evaluation. All groups select their methods and the shared market weight on dates before that block. Each map is fitted once and held fixed throughout the outer block. When no tuning dates exist, the policy starts with temperature scaling and the blend prior.',
       '',
-      `Blend weight ${weight}${flat ? ' (the curve is flat up to the cap, so the 0.2 prior stands)' : ''}: the page shows ${weight} of the calibrated chance plus ${Number((1 - weight).toFixed(2))} of the no-vig price. Over all weights the lowest log loss is at ${open}. A weight above ${UNCONFIRMED_WEIGHT_CAP} needs ${CONFIRMED_WEIGHT_ROWS} fit rows in a group and an earlier held-out block that chose the same weight.`,
+      `Blend weight ${weight}${flat ? ' (blend prior)' : ''}: the page shows ${weight} of the calibrated chance plus ${Number((1 - weight).toFixed(2))} of the no-vig price. Earlier tuning rows give an uncapped weight of ${open}. A weight above ${UNCONFIRMED_WEIGHT_CAP} needs ${CONFIRMED_WEIGHT_ROWS} fit rows in a group and the same optimum on two distinct earlier tuning blocks.`,
       '',
       ...sections,
       ...(skipped.length ? ['## Not fitted yet', '', ...skipped, ''] : []),

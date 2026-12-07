@@ -96,7 +96,11 @@ export function refreshLast(file: LedgerFile, rows: readonly LedgerRow[]): numbe
     const at = Date.parse(fresh.open.at);
     const current = row.last ?? row.open;
     // Later means a later card, or the same card against a later price.
-    const later = at > Date.parse(current.at) || (at === Date.parse(current.at) && Date.parse(fresh.open.priced_at) > Date.parse(current.priced_at));
+    const issue = fresh.open.issued;
+    if (issue && (!(Date.parse(issue.at) < Date.parse(row.tip)) || Date.parse(issue.at) < Math.max(at, Date.parse(fresh.open.priced_at)))) continue;
+    if (current.issued && (!issue || Date.parse(issue.at) <= Date.parse(current.issued.at))) continue;
+    const policyChanged = issue && (!current.issued || issue.book !== current.issued.book || issue.mapId !== current.issued.mapId || issue.pOver !== current.issued.pOver || fresh.open.over !== current.over || fresh.open.under !== current.under || fresh.open.line !== current.line);
+    const later = (at === Date.parse(current.at) && policyChanged) || at > Date.parse(current.at) || (at === Date.parse(current.at) && Date.parse(fresh.open.priced_at) > Date.parse(current.priced_at));
     if (!later || !(at < Date.parse(row.tip))) continue;
     row.last = fresh.open;
     changed += 1;
@@ -161,7 +165,7 @@ export function settle(file: LedgerFile, events: ReadonlyMap<string, GradingEven
   for (const row of file.rows) {
     if (row.result) continue;
     const event = events.get(row.e);
-    if (!event || event.unknownMinutes?.has(row.a)) continue;
+    if (!event || event.unknown_minutes?.includes(row.a) || event.unknownMinutes?.has(row.a)) continue;
     const box = event.players.find((player) => player.athlete_id === row.a);
     if (!box || !(box.minutes > 0)) {
       row.result = { void: 'dnp' };
@@ -197,6 +201,13 @@ export function parseLedger(text: string): LedgerFile {
     for (const snap of row.last ? [open, row.last] : [open]) {
       if (!stamp(snap.at) || !stamp(snap.priced_at) || !finite(snap.line) || !finite(snap.over) || !finite(snap.under) || !finite(snap.p) || snap.p < 0 || snap.p > 1) throw new Error('Invalid pick ledger opening');
       if (snap.v !== undefined && (typeof snap.v !== 'string' || !snap.v)) throw new Error('Invalid pick ledger model family');
+      if (snap.issued) {
+        const issue = snap.issued;
+        if (!stamp(issue.at) || Date.parse(issue.at) < Math.max(Date.parse(snap.at), Date.parse(snap.priced_at)) ||
+            Date.parse(issue.at) >= Date.parse(row.tip) || !finite(issue.pOver) || issue.pOver < 0 || issue.pOver > 1 ||
+            !['over', 'under'].includes(issue.side) || typeof issue.book !== 'string' || !issue.book ||
+            !(issue.mapId === null || typeof issue.mapId === 'string' && /^[0-9a-f]{64}$/.test(issue.mapId))) throw new Error('Invalid issued comparison');
+      }
       // A row is evidence only if the model's number was fixed before the game started.
       if (!(Date.parse(snap.at) < Date.parse(row.tip)) || !(Date.parse(snap.priced_at) < Date.parse(row.tip))) throw new Error('Pick ledger row opened after the tip');
     }

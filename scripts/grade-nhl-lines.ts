@@ -1,5 +1,6 @@
 // Grades the NHL model against the books from data/nhl-lines and the finals in data/nhl-cache.json, at each game's last
 // snapshot before puck drop. Read only: prints a summary and changes nothing.
+import { matchesNhlFinal, nhlForwardScores, type PregameNhlRecord } from '../src/nhl/forecast-record.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { americanBreakEven, profitPerStake } from '../src/props.ts';
 import { parseNhlCache, unpackGame, type NhlBoxGame, type NhlLine } from '../src/nhl/boxscore.ts';
@@ -52,14 +53,19 @@ function add(row: Tally, model: number, market: number, yes: boolean, yesOdds: n
 }
 
 const rows: Record<string, Tally> = {};
+let unpricedTotals = 0;
+let unpricedSquaredError = 0;
+let settled = 0;
 const of = (key: string) => (rows[key] ??= tally());
 for (const game of games) {
   const final = finals.get(game.event_id);
-  if (!final) continue;
+  if (!final || !matchesNhlFinal(final, game.event_id, game.start, game.home, game.away)) continue;
   const snap = game.last;
+  if (!(Date.parse(snap.at) < Date.parse(game.start))) continue;
+  settled++;
   const margin = final.home.score - final.away.score;
   const total = final.home.score + final.away.score;
-  const market = snap.markets.find((row) => row.book === 'DraftKings') ?? snap.markets[0];
+  const market = snap.markets.find((row) => row.book.replace(/\s/g, '').toLowerCase() === 'draftkings') ?? snap.markets[0];
   if (market) {
     const ml = fair(market.home_ml, market.away_ml);
     if (ml !== null) add(of('moneyline'), snap.model.home_win, ml, margin > 0, market.home_ml!, market.away_ml!);
@@ -67,8 +73,15 @@ for (const game of games) {
     const covers = market.home_spread === null ? null : chanceAbove(snap.model.margins, -market.home_spread);
     if (pl !== null && covers !== null && margin + market.home_spread! !== 0) add(of('puck line'), covers, pl, margin + market.home_spread! > 0, market.home_spread_odds!, market.away_spread_odds!);
     const over = market.total === null ? null : chanceAbove(snap.model.totals, market.total);
-    // Totals carry no prices on the scoreboard: graded at a standard -110 both ways.
-    if (over !== null && total !== market.total) add(of('total'), over, 0.5, total > market.total!, -110, -110);
+    if (over !== null && market.total !== null && total !== market.total) {
+      const above = total > market.total;
+      const fairOver = fair(market.total_over_odds ?? null, market.total_under_odds ?? null);
+      if (fairOver !== null) add(of('priced total'), over, fairOver, above, market.total_over_odds!, market.total_under_odds!);
+      else {
+        unpricedTotals++;
+        unpricedSquaredError += (over - Number(above)) ** 2;
+      }
+    }
   }
   const lines = new Map([...final.home.players, ...final.away.players].map((line) => [line.id, line]));
   for (const [athlete, kind, line, overOdds, underOdds, chance] of snap.props) {
@@ -81,7 +94,6 @@ for (const game of games) {
   }
 }
 
-const settled = new Set(games.filter((game) => finals.has(game.event_id)).map((game) => game.event_id)).size;
 console.log(`NHL against the books: ${games.length} games archived, ${settled} final.`);
 for (const [key, row] of Object.entries(rows)) {
   if (!row.n) continue;
@@ -89,4 +101,19 @@ for (const [key, row] of Object.entries(rows)) {
     `${key}: ${row.n} graded, Brier model ${(row.model / row.n).toFixed(4)} vs market ${(row.market / row.n).toFixed(4)}; ` +
       `model leans of 3+ points ${row.won}-${row.plays - row.won}, ${row.units >= 0 ? '+' : ''}${row.units.toFixed(2)} units`,
   );
+}
+
+if (unpricedTotals) {
+  console.log(`Unpriced totals: ${unpricedTotals} graded, model Brier ${(unpricedSquaredError / unpricedTotals).toFixed(4)}, 50% reference 0.2500. Market Brier and units unavailable.`);
+}
+
+const forwardDir = 'data/nhl-forecasts';
+const records: PregameNhlRecord[] = existsSync(forwardDir)
+  ? readdirSync(forwardDir).filter(name => name.endsWith('.json')).flatMap(name => JSON.parse(readFileSync(`${forwardDir}/${name}`, 'utf8')))
+  : [];
+for (const [version, s] of nhlForwardScores(records, finals)) {
+  console.log(`Pregame ${version}: ${s.settled} settled of ${s.saved} saved with matching schedule and teams.`);
+  if (!s.settled) continue;
+  const rate = (sum: number) => (sum / s.settled).toFixed(4);
+  console.log(`Winner Brier ${rate(s.brier)} vs home prior ${rate(s.priorBrier)}. Average goals ${rate(s.observedGoals + s.bias)} projected and ${rate(s.observedGoals)} observed. Total goals MAE ${rate(s.totalError)}, bias ${rate(s.bias)}, interval coverage ${rate(s.covered)}. Prior total MAE ${s.priorGames ? (s.priorError / s.priorGames).toFixed(4) : 'unavailable'} on ${s.priorGames}.`);
 }

@@ -12,6 +12,7 @@ export function availabilityHistory(archives:ForecastArchive[],events:CompletedE
   for(const roster of archive.source_lineage!.roster!){
    if(![event.home_team_id,event.away_team_id].includes(roster.team_id))continue;
    if(archive.source_lineage!.roster!.filter(p=>p.athlete_id===roster.athlete_id).length!==1)continue;
+   if(event.unknown_minutes?.includes(roster.athlete_id))continue;
    const injury=archive.source_lineage!.injuries!.find(i=>i.athlete_id===roster.athlete_id);
    if(injury?.reported_at&&Date.parse(injury.reported_at)>Date.parse(archive.card.generated_at!))continue;
    const actual=event.players.find(p=>p.athlete_id===roster.athlete_id&&p.team_id===roster.team_id);

@@ -1,3 +1,4 @@
+import type { RateGame, SlateGame } from './types.ts';
 import { chicagoDate } from './date.ts';
 import type { LedgerFile } from './picks.ts';
 import { LOGISTIC_PENALTIES, applyIsotonic, fitLogistic, isotonicKnots } from './participation-model.ts';
@@ -129,6 +130,8 @@ export interface PropCalibrationArtifact {
   reason: string | null;
   /** Raw-model scores on the same held-out rows, so the gain can be read off the artifact. */
   metrics_raw?: PropCalibrationMetrics;
+  /** Score of the frozen map and market weight on later live rows. Absent on legacy artifacts. */
+  metrics_blended?: PropCalibrationMetrics;
   /** Release checks this map does not meet yet. They gate a BET verdict, not the map. */
   notes?: string[];
   /** Noise-aware drift on the held-out block. Red suspends listing for the group. */
@@ -141,6 +144,7 @@ export interface PropCalibrationArtifact {
 
 /** The fields a lean or a quote needs in order to apply a map. An artifact satisfies this. */
 export interface PropCalibrationCard {
+  validated_through?: string;
   group: PropCalibrationGroup;
   method: PropCalibrationMethod;
   status: 'fitted' | 'rejected';
@@ -162,12 +166,34 @@ export interface PropQuoteCalibration {
   noVig: number | null;
 }
 
+/** Probability for the requested side among played, decided draws. A fitted map needs a two-sided price. */
+export function quoteChance(raw: number, noVig: number | null, map?: PropQuoteCalibration) {
+  if (!map || noVig === null) return { probability: raw, calibrated: undefined };
+  const mapped = map.apply(raw);
+  return { probability: blendWithMarket(mapped, noVig, map.w), calibrated: { raw, mapped, w: map.w } };
+}
+
 export interface PropPanelCalibration {
   table: PropCalibrationTable;
   modelVersion: string | null;
   tipDate: string;
   artifacts?: readonly PropCalibrationArtifact[];
   cutoff?: string;
+  rawReplay?: true;
+}
+
+/** An archived rate card does not identify the quote map published with that game. */
+export function gamePanelCalibration(
+  game: Pick<SlateGame, 'date' | 'start_time' | 'status_state' | 'completed'>,
+  rate: Pick<RateGame, 'frozen_at' | 'rebuilt'>,
+  modelVersion: string | null,
+  published: { table: PropCalibrationTable; artifacts: readonly PropCalibrationArtifact[] } | null,
+  now: Date,
+): PropPanelCalibration | null {
+  if (rate.frozen_at || rate.rebuilt || game.completed || game.status_state !== 'pre' || !(Date.parse(game.start_time) > now.getTime())) {
+    return { table: new Map(), modelVersion: null, tipDate: game.date, rawReplay: true };
+  }
+  return published ? { ...published, modelVersion, tipDate: game.date, cutoff: game.date } : null;
 }
 
 /**
@@ -286,30 +312,6 @@ export function rowsFromLedger(files: readonly LedgerFile[], family?: string | n
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.market.localeCompare(b.market));
   return rows;
-}
-
-/**
- * The live rows of the family that ran just before `family`, from tip dates before that family's first settled row.
- * A new family fits on them only while it is short of rows of its own (see `walkForwardFolds`) and is never scored on
- * them, so its first maps can ship after one settled slate instead of several.
- */
-export function previousFamilyRows(files: readonly LedgerFile[], family: string): { family: string | null; rows: PropCalibrationRow[] } {
-  const own = rowsFromLedger(files, family);
-  if (!own.length) return { family: null, rows: [] };
-  const first = own[0].date;
-  let previous: string | null = null;
-  let latest = '';
-  for (const file of files) {
-    if (file.source !== 'live') continue;
-    for (const row of file.rows) {
-      const name = snapshotFamily(row.last ?? row.open);
-      const date = tipDate(row.tip, file.date);
-      if (name === family || date >= first || date <= latest) continue;
-      latest = date;
-      previous = name;
-    }
-  }
-  return previous ? { family: previous, rows: rowsFromLedger(files, previous).filter((row) => row.date < first) } : { family: null, rows: [] };
 }
 
 export function splitChronological(
@@ -854,7 +856,7 @@ export function previousHeldOutBest(
 export interface WalkForwardFold {
   /** The settled tip date this fold scores. */
   day: string;
-  /** Every qualifying row of this family that tipped before `day`, led by the previous family's while those are too few. */
+  /** Every qualifying row of this family that tipped before `day`. */
   fit: PropCalibrationRow[];
   validation: PropCalibrationRow[];
 }
@@ -866,25 +868,14 @@ export const MAX_WALK_FORWARD_FOLDS = 10;
  * Each settled day is scored by maps fitted on every earlier day, once those earlier days hold `minFitRows` rows.
  * No row is scored by a map that saw it, and a player-game never sits on both sides. Only the last
  * `MAX_WALK_FORWARD_FOLDS` days are kept.
- *
- * `warm` rows, from the family before this one, join a fold's fit block only while this family's own earlier rows are
- * fewer than `minFitRows`, so a new family is scored from its first settled day. They are never scored, and a fold with
- * enough rows of its own leaves them out.
  */
-export function walkForwardFolds(rows: readonly PropCalibrationRow[], minFitRows: number, warm: readonly PropCalibrationRow[] = []): WalkForwardFold[] {
+export function walkForwardFolds(rows: readonly PropCalibrationRow[], minFitRows: number): WalkForwardFold[] {
   const sorted = ordered(rows);
   const dates = [...new Set(sorted.map((row) => row.date))];
-  const base = dates.length ? ordered(warm.filter((row) => row.date < dates[0])) : [];
-  const baseKeys = new Set(base.map((row) => row.key));
   const folds: WalkForwardFold[] = [];
-  for (let index = base.length ? 0 : 1; index < dates.length; index += 1) {
-    const { fit, validation } = index
-      ? splitChronological(sorted.filter((row) => row.date <= dates[index]), dates[index - 1])
-      : { fit: [], validation: sorted.filter((row) => row.date === dates[0]) };
-    const block = fit.length >= minFitRows ? fit : [...base, ...fit];
-    if (block.length < minFitRows) continue;
-    if (block !== fit && validation.some((row) => baseKeys.has(row.key))) throw new Error(`A player-game of ${dates[index]} is also in the previous family's rows`);
-    folds.push({ day: dates[index], fit: block, validation });
+  for (let index = 1; index < dates.length; index += 1) {
+    const { fit, validation } = splitChronological(sorted.filter(row => row.date <= dates[index]), dates[index - 1]);
+    if (fit.length >= minFitRows) folds.push({ day: dates[index], fit, validation });
   }
   return folds.slice(-MAX_WALK_FORWARD_FOLDS);
 }
@@ -948,6 +939,22 @@ export function selectWalkForward(folds: readonly WalkForwardFold[], previousBes
     reason: final.notes.length ? final.notes.join(' ') : null,
     heldOutBest: isotonicWins ? 'isotonic' : tied[0].method,
     days: folds.map((fold) => fold.day),
+  };
+}
+
+/** Freeze coefficients before the first outer date, then evaluate only the family's logged live predictions. */
+export function scoreFrozenMethod(fit: PropCalibrationRow[], folds: readonly WalkForwardFold[], method: PropCalibrationMethod): WalkForwardSelection {
+  const candidates = fitCandidates(fit);
+  const candidate = candidates.candidates.find(item => item.method === method);
+  if (!candidate) throw new Error(`Selected ${method} map cannot be fitted on its pre-validation rows`);
+  const heldOut = folds.flatMap(fold => fold.validation.filter(row => !row.replayed));
+  const predicted = new Map(heldOut.map(row => [row, applyCalibration(candidate.params, row.p)]));
+  return {
+    method, params: candidate.params, fit, heldOut, predicted,
+    metrics: calibrationMetrics(heldOut, row => predicted.get(row)!),
+    reason: candidates.notes.join(' ') || null,
+    days: [...new Set(heldOut.map(row => row.date))],
+    heldOutBest: method,
   };
 }
 
@@ -1133,7 +1140,7 @@ function dayNumber(date: string): number {
 export function mapIsCurrent(card: Pick<PropCalibrationArtifact, 'status' | 'model_version' | 'validated_through'>, family: string | null | undefined, today: string): boolean {
   if (card.status !== 'fitted' || !family || card.model_version !== family) return false;
   const age = dayNumber(today) - dayNumber(card.validated_through);
-  return Number.isFinite(age) && age <= MAP_MAX_AGE_DAYS;
+  return Number.isFinite(age) && age >= 0 && age <= MAP_MAX_AGE_DAYS;
 }
 
 export function censusIsMaterial(settledNonPush: number, metrics: PropCalibrationMetrics | null): boolean {
@@ -1212,6 +1219,7 @@ export function quoteCalibrationFor(
   if (!group) return undefined;
   const card = panel.table.get(group);
   if (!card || card.status !== 'fitted' || card.model_version !== panel.modelVersion || !(card.fitted_through < panel.tipDate)) return undefined;
+  if (card.validated_through && (card.validated_through >= panel.tipDate || !mapIsCurrent({ ...card, validated_through: card.validated_through }, panel.modelVersion, panel.tipDate))) return undefined;
   return {
     apply: (probability: number) => {
       const over = side === 'over' ? probability : 1 - probability;

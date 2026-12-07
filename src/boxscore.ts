@@ -749,7 +749,7 @@ export function renderPropResults(
   if (!quote || quote.breakEven === null || quote.expectedReturn === null) {
     return propPrompt(priceError(form.odds, form.style));
   }
-  const tier = quote.edge === null ? null : liveTierFor(record, form.side, quote.edge);
+  const tier = calibration?.rawReplay || quote.edge === null ? null : liveTierFor(record, form.side, quote.edge);
   const measured = tier && tier.pooled >= MIN_TIER_LEANS ? { measured: { edge: tier.edge, graded: tier.pooled } } : {};
   const policy = propPolicyFromArtifacts(calibration?.artifacts, calibration?.modelVersion, calibration?.cutoff ?? calibration?.tipDate);
   const verdict = decideVerdict(quote, { ...propContextFromPlayer(player), ...measured, ...(quoteCalibration ? { propCalibration: quoteCalibration } : {}) }, form.market, policy);
@@ -761,7 +761,7 @@ export function renderPropResults(
     quote.modelProbability === null || quote.edge === null
       ? ''
       : `<dl class="verdict-stats">
-          <div><dt>Model chance</dt><dd>${percent(quote.modelProbability)}</dd></div>
+          <div><dt>${quote.calibrated ? 'Calibrated chance' : 'Raw simulation chance'}</dt><dd>${percent(quote.modelProbability)}</dd></div>
           <div><dt>Book break-even</dt><dd>${bookPct}</dd></div>
           <div><dt>Estimated edge</dt><dd${edgeAttr}>${signedPoints(quote.edge)}</dd></div>
         </dl>`;
@@ -772,6 +772,7 @@ export function renderPropResults(
   const bookWidth = Math.max(0, Math.min(100, quote.breakEven * 100));
   return `<div class="prop-results" data-verdict="${verdict.verdict.toLowerCase()}">
     <p class="prop-caption">${escapeHtml(caption)}</p>
+    ${calibration?.rawReplay ? '<p class="prop-note">Raw simulation replay. The game card did not archive its issued probability map.</p>' : ''}
     <p class="verdict-mark ${verdict.verdict.toLowerCase()}">${verdict.verdict}</p>
     ${stats}
     <p class="stat-group-label">Model against the book</p>

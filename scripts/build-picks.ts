@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Compares the published card with posted sportsbook lines, logs each comparison before its game tips, grades
 // earlier ones from final box scores, and writes what the page shows. Prices are read after the draws exist and
 // never enter fitting or sampling. A failure here leaves the rate card untouched.
@@ -7,9 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { bookKey, parseBookLines, postedLines, type BookLine } from '../src/book-lines.ts';
 import { emptyLedger, ledgerKey, mergeOpen, openRows, parseLedger, refreshLast, serializeLedger, settle, updateClose } from '../src/pick-ledger.ts';
-import { buildRecord, gameLeans, LEAN_BUCKETS, MIN_PLAY_SHARE, type Lean, type LedgerFile, type PicksFile } from '../src/picks.ts';
+import { buildRecord, gameLeans, LEAN_BUCKETS, MIN_PLAY_SHARE, type Lean, type LedgerFile, type LedgerRow, type PicksFile } from '../src/picks.ts';
 import { chicagoDate } from '../src/date.ts';
-import { mapIsCurrent, MAP_MAX_AGE_DAYS, type PropCalibrationArtifact, type PropCalibrationGroup } from '../src/prop-calibration.ts';
+import { groupOf, mapIsCurrent, MAP_MAX_AGE_DAYS, type PropCalibrationArtifact, type PropCalibrationGroup } from '../src/prop-calibration.ts';
 import { gameSeed } from '../src/rng.ts';
 import { ITERATIONS, simulate } from '../src/simulate.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
@@ -75,6 +76,7 @@ export interface PicksInput {
   events: ReadonlyMap<string, CompletedEvent>;
   previous: PicksFile | null;
   now: Date;
+  clock?: () => Date;
   draws: Draws;
   calibration?: ReadonlyMap<PropCalibrationGroup, PropCalibrationArtifact>;
 }
@@ -129,7 +131,9 @@ export function buildPicks(input: PicksInput): { picks: PicksFile; simulated: nu
   // A refitted or withdrawn map changes every comparison, even on the same card.
   const sameMaps = JSON.stringify(previous?.calibration ?? null) === JSON.stringify(summary ?? null);
   const sameCard = previous !== null && previous.generated_at === cardAt && previous.model_hash === (card.model_hash ?? null) && sameMaps;
-  const leans: Lean[] = [];
+  const readClock = input.clock ?? (() => now);
+  const candidates: Lean[] = [];
+  const pending: { date: string; tip: number; rows: LedgerRow[] }[] = [];
   let simulated = 0;
   let opened = 0;
   let refreshed = 0;
@@ -139,9 +143,9 @@ export function buildPicks(input: PicksInput): { picks: PicksFile; simulated: nu
     const tip = Date.parse(game.start_time);
     if (!posted || !rate || rate.simulation_error || !cardAt) continue;
     // Only a game that has not started can be compared: afterwards the card already knows who played.
-    if (game.status_state !== 'pre' || !(now.getTime() < tip) || !(Date.parse(cardAt) < tip)) continue;
+    if (game.status_state !== 'pre' || game.completed || rate.frozen_at || rate.rebuilt || !(now.getTime() < tip) || !(Date.parse(cardAt) <= now.getTime())) continue;
     const ledger = ledgers.get(game.date) ?? emptyLedger(game.date);
-    const known = new Set(ledger.rows.map(ledgerKey));
+    const known = new Set(ledger.rows.filter(row => (row.last ?? row.open).issued).map(ledgerKey));
     const roster = new Map(rate.players.map((player) => [player.athlete_id, player]));
     // A posted price for a player who is out or off the card is never logged, so it must not force another draw.
     const logged = [...posted.values()].every((line) => {
@@ -149,28 +153,47 @@ export function buildPicks(input: PicksInput): { picks: PicksFile; simulated: nu
       const player = roster.get(line.athlete_id);
       return !player || player.replacement_level || player.minutes_weight === 0;
     });
-    if (sameCard && logged && sameLines(previous!.lines[game.event_id], lines[game.event_id])) {
-      // Same card and same prices: the earlier comparison still stands, with the newer price stamp.
-      for (const lean of previous!.leans) {
-        if (lean.event_id !== game.event_id) continue;
-        const line = posted.get(`${lean.event_id}:${lean.athlete_id}:${lean.market}`);
-        leans.push(line ? { ...lean, priced_at: line.priced_at } : lean);
-      }
+    if (sameCard && logged && previous.book === [...posted.values()][0]?.book && sameLines(previous!.lines[game.event_id], lines[game.event_id])) {
+      // Keep the quote timestamp of the issued comparison, even when an unchanged price is observed again.
+      candidates.push(...previous.leans.filter(lean => lean.event_id === game.event_id));
       continue;
     }
     const draws = input.draws(game, rate);
     simulated += 1;
+    if (!(readClock().getTime() < tip)) continue;
+    const comparisons = gameLeans(game, rate, draws, posted, input.calibration, card.model_version);
     // A replayed day is history rebuilt after the fact. Nothing logged live is ever added to it.
     if (ledger.source === 'live') {
       const rows = openRows(game, rate, draws, posted, cardAt, card.model_hash, card.model_version);
-      opened += mergeOpen(ledger, rows);
-      // A line logged on an earlier card keeps that opening and takes this card's comparison as its latest.
-      refreshed += refreshLast(ledger, rows);
-      if (ledger.rows.length) ledgers.set(game.date, ledger);
+      const decisions = new Map(comparisons.map(lean => [bookKey(lean), lean]));
+      for (const row of rows) {
+        const lean = decisions.get(ledgerKey(row))!;
+        const group = groupOf(lean.market);
+        const mapId = lean.calibrationMethod && group ? summary?.[group]?.id : null;
+        if (lean.calibrationMethod && !mapId) throw new Error('Issued map has no identity');
+        row.open.issued = {
+          at: now.toISOString(), book: lean.book, side: lean.side,
+          pOver: lean.side === 'over' ? lean.model : 1 - lean.model, mapId: mapId ?? null,
+        };
+        row.open.play = lean.play;
+      }
+      pending.push({ date: game.date, tip, rows });
     }
-    for (const lean of gameLeans(game, rate, draws, posted, input.calibration, card.model_version)) {
-      if (lean.claimed >= LEAN_BUCKETS[1] && lean.play >= MIN_PLAY_SHARE) leans.push(trimLean(lean));
+    for (const lean of comparisons) {
+      if (lean.claimed >= LEAN_BUCKETS[1] && lean.play >= MIN_PLAY_SHARE) candidates.push(trimLean(lean));
     }
+  }
+
+  // A later game's draws can cross an earlier tip. Commit all decisions against one clock after the entire slate is ready.
+  const issuedAt = readClock();
+  const leans = candidates.filter(lean => Date.parse(lean.tip) > issuedAt.getTime());
+  for (const batch of pending) {
+    if (!(issuedAt.getTime() < batch.tip)) continue;
+    const ledger = ledgers.get(batch.date) ?? emptyLedger(batch.date);
+    for (const row of batch.rows) row.open.issued!.at = issuedAt.toISOString();
+    opened += mergeOpen(ledger, batch.rows);
+    refreshed += refreshLast(ledger, batch.rows);
+    if (ledger.rows.length) ledgers.set(batch.date, ledger);
   }
 
   let settled = 0;
@@ -185,11 +208,11 @@ export function buildPicks(input: PicksInput): { picks: PicksFile; simulated: nu
     generated_at: cardAt,
     input_hash: card.input_hash ?? null,
     model_hash: card.model_hash ?? null,
-    built_at: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    built_at: issuedAt.toISOString().replace(/\.\d{3}Z$/, 'Z'),
     book: [...latest.values()][0]?.book ?? previous?.book ?? null,
     lines,
     leans,
-    record: buildRecord([...ledgers.values()].sort((a, b) => a.date.localeCompare(b.date)), input.calibration),
+    record: buildRecord([...ledgers.values()].sort((a, b) => a.date.localeCompare(b.date))),
   };
   if (summary) picks.calibration = summary;
   const offers = currentBookOffers(input);
@@ -210,6 +233,7 @@ function calibrationSummary(map: ReadonlyMap<PropCalibrationGroup, PropCalibrati
   const summary: NonNullable<PicksFile['calibration']> = {};
   for (const [group, artifact] of map) {
     summary[group] = {
+      id: createHash('sha256').update(JSON.stringify(artifact)).digest('hex'),
       method: artifact.method,
       fitted_through: artifact.fitted_through,
       validated_through: artifact.validated_through,
@@ -286,6 +310,7 @@ async function main(): Promise<void> {
     events,
     previous,
     now,
+    clock: () => new Date(),
     calibration,
     draws: (_game, rate) => simulate(rate, gameSeed(rate, card.generated_at), ITERATIONS).playerDraws,
   });

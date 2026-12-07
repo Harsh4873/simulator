@@ -26,7 +26,7 @@ import { healthyCheck } from './generation.ts';
 import { gameSeed } from './rng.ts';
 import type { BookLine } from './book-lines.ts';
 import { gameLeans, LEAN_BUCKETS, linesByKey, MIN_PLAY_SHARE, parsePicksFile, type Lean, type PicksFile } from './picks.ts';
-import { parsePublishedPropCalibration, type PropCalibrationArtifact, type PropCalibrationCard, type PropCalibrationGroup, type PropPanelCalibration } from './prop-calibration.ts';
+import { gamePanelCalibration, parsePublishedPropCalibration, type PropCalibrationArtifact, type PropCalibrationCard, type PropCalibrationGroup, type PropPanelCalibration } from './prop-calibration.ts';
 import {
   bookLineFor,
   defaultMarketLine,
@@ -508,7 +508,7 @@ function projectionView(): ProjectionView | null {
     ...slateLeans(),
     record: picks?.record ?? null,
     book: picks?.book ?? null,
-    calibrationForDate: panelCalibration,
+    calibrationForGame: panelCalibration,
     scope: projectionScope === 'game' && projectionEvent ? 'game' : 'all',
     simulations: cachedSimulations(),
     boardLimit: projectionBoardExpanded ? null : BOARD_LIMIT,
@@ -527,10 +527,9 @@ function paintBoardCards(): void {
   if (viewModel) board.innerHTML = boardInnerHtml(viewModel);
 }
 
-function panelCalibration(tipDate: string | null | undefined): PropPanelCalibration | null {
-  if (!propCalibration || !tipDate) return null;
-  // Maps are keyed to the simulation family, so a page-only release does not retire them.
-  return { table: propCalibration.table, modelVersion: card?.model_version ?? null, tipDate, artifacts: propCalibration.artifacts, cutoff: tipDate };
+function panelCalibration(game: SlateGame | null, rate: RateGame | null): PropPanelCalibration | null {
+  if (!game || !rate) return null;
+  return gamePanelCalibration(game, rate, card?.model_version ?? null, propCalibration, new Date());
 }
 
 function postedLine(eventId: string | null, athleteId: string | null, market: PropFormState['market']): BookLine | null {
@@ -549,13 +548,14 @@ function slateLeans(): { leans: Lean[]; leansWaiting: number } {
   for (const eventId of openLeanEvents(slate, bookLines, new Date())) {
     const game = slate.games.find((item) => item.event_id === eventId);
     const base = rateGame(eventId);
-    if (!game || !base || base.simulation_error) continue;
+    if (!game || game.completed || !base || base.simulation_error || base.frozen_at || base.rebuilt) continue;
     const overrides = editsFor(eventId);
     const simulation = cachedSimulation(eventId);
     if (simulation) {
       let mine = localLeans.get(simulation);
       if (!mine) {
-        mine = gameLeans(game, applyLineupOverrides(base, overrides), simulation.playerDraws, bookLines, propCalibration?.table, card.model_version).filter(
+        const panel = panelCalibration(game, base);
+        mine = gameLeans(game, applyLineupOverrides(base, overrides), simulation.playerDraws, bookLines, panel?.table, panel?.modelVersion).filter(
           (lean) => lean.claimed >= LEAN_BUCKETS[1] && lean.play >= MIN_PLAY_SHARE,
         );
         localLeans.set(simulation, mine);
@@ -667,13 +667,13 @@ function paintProjectionFigures(): void {
   const postedEl = projectionsRoot.querySelector<HTMLElement>('[data-posted]');
   if (postedEl) postedEl.innerHTML = postedLineHtml(postedLine(projectionEvent, projectionAthlete, form.market), form);
   const measuredEl = projectionsRoot.querySelector<HTMLElement>('[data-measured]');
-  if (measuredEl) measuredEl.innerHTML = measuredNoteHtml(sample, form, picks?.record ?? null, panelCalibration(game?.date));
+  if (measuredEl) measuredEl.innerHTML = measuredNoteHtml(sample, form, picks?.record ?? null, panelCalibration(game, rate));
   const player = projectionAthlete ? rate?.players.find((item) => item.athlete_id === projectionAthlete) ?? null : null;
   const results = projectionsRoot.querySelector<HTMLElement>('[data-prop-results]');
   if (results && simulation && projectionAthlete) {
     const open = results.querySelector('details.prop-advanced');
     const keepOpen = open instanceof HTMLDetailsElement && open.open;
-    results.innerHTML = renderPropResults(simulation, projectionAthlete, form, player, picks?.record ?? null, panelCalibration(game?.date));
+    results.innerHTML = renderPropResults(simulation, projectionAthlete, form, player, picks?.record ?? null, panelCalibration(game, rate));
     const details = results.querySelector('details.prop-advanced');
     if (keepOpen && details instanceof HTMLDetailsElement) details.open = true;
   }
@@ -901,7 +901,7 @@ function syncPanel(): void {
     panelTab,
     propForm,
     picks?.record ?? null,
-    panelCalibration(view.game.date),
+    panelCalibration(view.game, view.rates),
   );
   applyHiddenSections(panelBody);
 }
@@ -1667,7 +1667,7 @@ function paintPropResults(): void {
   const open = results.querySelector('details.prop-advanced');
   const keepOpen = open instanceof HTMLDetailsElement && open.open;
   const player = view.rates.players.find((item) => item.athlete_id === panelAthlete) ?? null;
-  results.innerHTML = renderPropResults(view.result, panelAthlete, propForm, player, picks?.record ?? null, panelCalibration(view.game.date));
+  results.innerHTML = renderPropResults(view.result, panelAthlete, propForm, player, picks?.record ?? null, panelCalibration(view.game, view.rates));
   const details = results.querySelector('details.prop-advanced');
   if (keepOpen && details instanceof HTMLDetailsElement) details.open = true;
 }

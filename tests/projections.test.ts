@@ -25,8 +25,8 @@ import {
 } from '../src/projection-context.ts';
 import { gradeProp, quoteProp, type PlayerSample } from '../src/props.ts';
 import type { BookLine } from '../src/book-lines.ts';
-import type { PropCalibrationCard, PropCalibrationGroup, PropPanelCalibration } from '../src/prop-calibration.ts';
-import { buildRecord, gameLeans, type LedgerFile, type LedgerRow } from '../src/picks.ts';
+import { gamePanelCalibration, type PropCalibrationCard, type PropCalibrationGroup, type PropPanelCalibration } from '../src/prop-calibration.ts';
+import { buildRecord, gameLeans, leanSide, type LedgerFile, type LedgerRow } from '../src/picks.ts';
 import {
   defaultMarketLine,
   gradedPropLine,
@@ -41,7 +41,6 @@ import {
   renderProjections,
   anchoredChance,
   defenseModeHtml,
-  MARKET_ANCHOR_WEIGHT,
   searchHitsHtml,
   slateBoardHtml,
   viewerLine,
@@ -116,7 +115,7 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
     overrides: {},
   });
   const priced = renderPropResults(simulation, player.athlete_id, form, player);
-  const chance = /Model chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
+  const chance = /Raw simulation chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
   const edge = /Estimated edge<\/dt><dd[^>]*>([^<]+)<\/dd>/.exec(priced)?.[1];
   assert.ok(chance);
   assert.ok(edge);
@@ -925,7 +924,7 @@ function recordFile(date: string, source: LedgerFile['source'], rows: { p: numbe
         team: '1',
         tip: `${date}T23:00:00Z`,
         book: 'DraftKings',
-        open: { at: `${date}T20:00:00Z`, priced_at: `${date}T19:00:00Z`, line: spec.line, over: spec.over, under: spec.under, p: spec.p, play: 0.98, min: 30 },
+        open: { at: `${date}T20:00:00Z`, priced_at: `${date}T19:00:00Z`, line: spec.line, over: spec.over, under: spec.under, p: spec.p, play: 0.98, min: 30, issued: { at: `${date}T20:00:00Z`, pOver: spec.p, side: leanSide(spec.p, {over_odds: spec.over, under_odds: spec.under}).side, mapId: null, book: 'DraftKings' } },
         result: { actual: spec.actual, min: 30 },
       });
     }
@@ -1326,31 +1325,20 @@ test('a defense filter keeps soft or tough matchups, a card shows its opponent a
   assert.match(defenseModeHtml({ ...view, card }), /Defense numbers are not on this card yet/);
 });
 
-test('a card at a posted line shows the chance anchored on its price and lights a side only when it clears the vig', () => {
+test('a posted line uses the raw chance until its stat has an eligible fitted map', () => {
   const book = { over_odds: -125, under_odds: 105 };
-  const over = 125 / 225;
-  const under = 100 / 205;
-  const noVig = over / (over + under);
-  // The simulation says 75% over: a fifth of its gap to the price is kept, and the over still clears -125.
   const strong = anchoredChance(0.75, book, 'pts', null)!;
-  assert.equal(MARKET_ANCHOR_WEIGHT, 0.2);
-  assert.ok(Math.abs(strong.over - (0.2 * 0.75 + 0.8 * noVig)) < 1e-12);
+  assert.equal(strong.over, 0.75);
   assert.equal(strong.side, 'over');
-  assert.ok(strong.edge > 0 && strong.edge < 0.03, `edge ${strong.edge}`);
-  // A milder 60% over keeps too little of its gap to pay the vig on either side.
-  const mild = anchoredChance(0.6, book, 'pts', null)!;
-  assert.ok(mild.edge <= 0);
-  // A finite number of draws can all land on one side. The raw share is still reported alongside the anchored chance.
-  for (const raw of [0, 1]) {
-    const extreme = anchoredChance(raw, book, 'pts', null)!;
-    assert.equal(extreme.raw, raw);
-    assert.ok(Math.abs(extreme.over - (0.2 * raw + 0.8 * noVig)) < 1e-12);
-  }
+  const bridges = anchoredChance(0.5734, { over_odds: 115, under_odds: -145 }, 'tpm', null)!;
+  assert.equal(bridges.over, 0.5734);
+  assert.ok(bridges.edge > 0);
+  for (const raw of [0, 1]) assert.equal(anchoredChance(raw, book, 'pts', null)!.over, raw);
   // A fitted map for the stat uses its own weight.
   const table = new Map<PropCalibrationGroup, PropCalibrationCard>([['points', { group: 'points', method: 'temperature', status: 'fitted', model_version: 'v', fitted_through: '2026-11-01', w: 0.5, params: { method: 'temperature', temperature: 1 } }]]);
   const calibrationForDate = (tipDate: string): PropPanelCalibration => ({ table, modelVersion: 'v', tipDate });
   const mapped = anchoredChance(0.75, book, 'pts', calibrationForDate('2026-11-02'))!;
-  assert.ok(mapped.over > strong.over, 'a heavier fitted weight keeps more of the simulation');
+  assert.ok(Math.abs(mapped.over - (0.5 * strong.raw + 0.5 * strong.market)) < 1e-12);
 
   const sim = simulate(game, seed, draws);
   const role = game.players.find((player) => {
@@ -1369,7 +1357,7 @@ test('a card at a posted line shows the chance anchored on its price and lights 
   assert.doesNotMatch(far, /pick-anchor|no-vig over/);
   assert.doesNotMatch(far, /hit-chip/);
   // A line at his projection with a heavy price on each side: no side clears, nothing lights and no edge shows.
-  const even = cardOf(line(Math.floor(mean) + 0.5, -130, -130));
+  const even = cardOf(line(Math.floor(mean) + 0.5, -500, -500));
   assert.doesNotMatch(even, /data-lean=/);
   assert.doesNotMatch(even, /pick-edge/);
 
@@ -1388,7 +1376,7 @@ test('a card at a posted line shows the chance anchored on its price and lights 
   const view: ProjectionView = {
     slate: { ...slate, games: [yesterday, today] }, card: { ...card, games: [{ ...game, event_id: 'earlier' }, game] },
     now: new Date('2026-11-02T12:00:00Z'), query: '', eventId: null, athleteId: null, form, simulation: null,
-    drawing: false, overrides: {}, scope: 'all', simulations: new Map([['earlier', sim], [today.event_id, sim]]), lines, calibrationForDate,
+    drawing: false, overrides: {}, scope: 'all', simulations: new Map([['earlier', sim], [today.event_id, sim]]), lines, calibrationForGame: (entry) => calibrationForDate(entry.date),
   };
   const chance = (html: string, eventId: string) => parseHTML(html).document.querySelector(`[data-projection-event="${eventId}"][data-projection-player="${role.athlete_id}"] [data-side="over"] .pick-pct`)?.textContent;
   const fallback = chance(far, today.event_id);
@@ -1399,4 +1387,31 @@ test('a card at a posted line shows the chance anchored on its price and lights 
     assert.equal(chance(all, today.event_id), calibrated);
     assert.equal(chance(all, yesterday.event_id), fallback);
   }
+  // A later publication can still have an earlier validation cutoff. Historical displays
+  // have no archived map ID, including legacy schema cards that only carried a fit date.
+  const historical = { ...today, start_time: '2026-11-02T23:00:00Z' };
+  const frozen = { ...game, frozen_at: '2026-11-02T21:30:00Z' };
+  const historicalRate = { ...game, frozen_at: undefined, rebuilt: undefined };
+  const later = new Date('2026-11-02T23:30:00Z');
+  const before = new Date('2026-11-02T21:00:00Z');
+  const issuedMap = table.get('points')!;
+  for (const changedMap of [issuedMap, { ...issuedMap, w: 0.99, validated_through: '2026-11-01' }]) {
+    const published = { table: new Map<PropCalibrationGroup, PropCalibrationCard>([['points', changedMap]]), artifacts: [] };
+    for (const replay of [
+      gamePanelCalibration(historical, frozen, 'v', published, before),
+      gamePanelCalibration(historical, historicalRate, 'v', published, later),
+      gamePanelCalibration(historical, { ...historicalRate, rebuilt: true }, 'v', published, before),
+    ]) {
+      assert.ok(replay?.rawReplay);
+      const result = renderPropResults(sim, role.athlete_id, selectedForm, role, null, replay);
+      assert.match(result, /Raw simulation replay/);
+      assert.doesNotMatch(result, /Calibrated chance/);
+      const board = projectionBoardHtml(frozen, sim, form, game.event_id, null, undefined, 'projection', lines, replay);
+      assert.equal(chance(board, today.event_id), fallback);
+      assert.match(board, /Raw replay/);
+    }
+    const open = gamePanelCalibration(historical, historicalRate, 'v', published, before);
+    assert.equal(anchoredChance(0.75, book, 'pts', open)?.calibrated, true);
+  }
+
 });

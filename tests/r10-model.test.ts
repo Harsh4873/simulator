@@ -108,7 +108,7 @@ test('the sampler moves expected minutes by a fitted allocation, and a card with
   const wild = structuredClone(shifted);
   wild.context!.minutes_allocation = fitted(-0.5, 9);
   assert.throws(() => validateGame(wild), /Invalid minutes allocation/);
-  assert.equal(MODEL_VERSION, 'possessions-v10');
+  assert.equal(MODEL_VERSION, 'possessions-v11');
 });
 
 test('turnovers and steals follow the team rate per possession when offensive rebounds extend possessions', () => {

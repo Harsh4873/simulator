@@ -15,7 +15,7 @@ import {availabilityHistory} from '../src/availability-history.ts';
 import {fillThinRoster,rosterIssue} from '../src/roster-capacity.ts';
 import {noVigProbability} from '../src/props.ts';
 import {eventOutcomes} from './build-rate-card.ts';
-import type {ForecastArchive} from '../src/forecast-archive.ts';
+import {replayArchiveGroups,replayPlayerOutcome,sameInstant,type ForecastArchive} from '../src/forecast-archive.ts';
 import type {MarketObservation} from '../src/market-evaluation.ts';
 import type {CompletedEvent} from '../src/parse-summary.ts';
 import type {ShootingCache} from '../src/types.ts';
@@ -29,19 +29,12 @@ const byId=new Map(events.map(e=>[e.event_id,e]));
 const read=(dir:string)=>existsSync(dir)?readdirSync(dir,{recursive:true}).map(String).filter(f=>f.endsWith('.json')&&!f.split('/').at(-1)!.startsWith('inputs-')).sort().map(f=>({file:f,data:JSON.parse(readFileSync(join(dir,f),'utf8'))})):[];
 const archives=read('data/forecast-archive') as {file:string;data:ForecastArchive}[];
 const quotes=read('data/market-archive').flatMap(x=>x.data as MarketObservation[]);
-const latest=new Map<string,{file:string;archive:ForecastArchive;game:ForecastArchive['slate']['games'][number]}>();
-for(const {file,data} of archives)for(const game of data.slate.games){
- if(!(Date.parse(data.card.generated_at!)<Date.parse(game.start_time))||!data.source_lineage?.roster||!data.source_lineage?.injuries||!byId.has(game.event_id))continue;
- const previous=latest.get(game.event_id);
- if(!previous||Date.parse(data.card.generated_at!)>Date.parse(previous.archive.card.generated_at!))latest.set(game.event_id,{file,archive:data,game});
-}
-const groups=new Map<string,{archive:ForecastArchive;games:ForecastArchive['slate']['games']}>();
-for(const {file,archive,game} of latest.values()){const g=groups.get(file)??{archive,games:[]};g.games.push(game);groups.set(file,g);}
+const groups=replayArchiveGroups(archives,byId);
 const mean=(xs:ArrayLike<number>)=>{let s=0;for(let i=0;i<xs.length;i++)s+=xs[i];return xs.length?s/xs.length:NaN;};
 const games:{margin:number;total:number;predMargin:number;predTotal:number;p:number;marketMargin:number|null;marketTotal:number|null;marketP:number|null}[]=[];
 const players:{p:number;played:number;predMin:number;actMin:number;predPts:number;actPts:number}[]=[];
 for(const [,{archive,games:slateGames}] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
- const cutoff=archive.card.generated_at!,lineage=archive.source_lineage!;
+ const issued=archive.card.generated_at!,cutoff=archive.card.source_cutoff??issued,lineage=archive.source_lineage!;
  const ids=new Set(lineage.training_event_ids);
  const training=eligibleEvents(events.filter(e=>ids.has(e.event_id)),cutoff);
  const season=slateGames[0].season;
@@ -53,16 +46,17 @@ for(const [,{archive,games:slateGames}] of [...groups].sort(([a],[b])=>a.localeC
   const actual=byId.get(game.event_id) as CompletedEvent;
   const rate=fillThinRoster({event_id:game.event_id,away_team_id:game.away.team_id,home_team_id:game.home.team_id,players:fitted.players.filter(p=>p.team_id===game.away.team_id||p.team_id===game.home.team_id),context:fitMatchup(training,game,cutoff)});
   if(rosterIssue(rate))continue;
-  const sim=simulate(rate,fnv1a(`${game.event_id}:${cutoff}`),draws);
-  const quote=quotes.filter(q=>q.event_id===game.event_id&&Date.parse(q.captured_at)<Date.parse(game.start_time)&&q.home_spread!==null&&q.total!==null).sort((a,b)=>Date.parse(b.captured_at)-Date.parse(a.captured_at))[0]??null;
+  const sim=simulate(rate,fnv1a(`${game.event_id}:${issued}`),draws);
+  const quote=quotes.filter(q=>q.event_id===game.event_id&&sameInstant(q.tip,game.start_time)&&Date.parse(q.captured_at)<Date.parse(game.start_time)&&q.home_spread!==null&&q.total!==null).sort((a,b)=>Date.parse(b.captured_at)-Date.parse(a.captured_at))[0]??null;
   games.push({margin:actual.home_pts-actual.away_pts,total:actual.home_pts+actual.away_pts,predMargin:mean(sim.homeTotals)-mean(sim.awayTotals),predTotal:mean(sim.combinedTotals),p:sim.wins.home/draws,
    marketMargin:quote?-quote.home_spread!:null,marketTotal:quote?quote.total:null,marketP:quote&&quote.home_moneyline!==null&&quote.away_moneyline!==null?noVigProbability(quote.home_moneyline,quote.away_moneyline):null});
   for(const p of rate.players){
    if(p.replacement_level||p.minutes_weight===0)continue;
    const d=sim.playerDraws.get(p.athlete_id);if(!d)continue;
-   const box=actual.players.find(x=>x.athlete_id===p.athlete_id);
+   const outcome=replayPlayerOutcome(actual,p.athlete_id,p.team_id);
+   if(!outcome)continue;
    const min=Array.from(d.min);
-   players.push({p:min.filter(m=>m>0).length/draws,played:Number(!!box&&box.minutes>0),predMin:mean(min),actMin:box?.minutes??0,predPts:mean(Array.from(d.pts)),actPts:box?.pts??0});
+   players.push({p:min.filter(m=>m>0).length/draws,played:Number(outcome.minutes>0),predMin:mean(min),actMin:outcome.minutes,predPts:mean(Array.from(d.pts)),actPts:outcome.pts});
   }
  }
 }

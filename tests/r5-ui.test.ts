@@ -49,6 +49,18 @@ test('a player ruled out never plays, and a player ruled in plays every simulati
  assert.ok(Array.from(base.playerDraws.get(outId)!.min).some(m=>m>0));
 });
 
+test('forcing a low-minute reserve in preserves an appearance through allocation and possession rotations', () => {
+ const reserve = {...benched, minutes_mean: 0.01, minutes_restriction: 1};
+ const roster = {...game, players: game.players.map(p => p === benched ? reserve : p)};
+ const edited = applyLineupOverrides(roster, {[reserve.athlete_id]: 'in'});
+ for (const scenario of [edited, {...edited, context: undefined}]) {
+   const sim = simulate(scenario, 71, 80);
+   assert.ok(Array.from(sim.playerDraws.get(reserve.athlete_id)!.min).every(minutes => minutes === 1));
+ }
+ const zero = {...roster, players: roster.players.map(p => p === reserve ? {...p, minutes_restriction: 0} : p)};
+ assert.match(lineupIssue(zero, {[reserve.athlete_id]: 'in'}) ?? '', /cap below one minute/);
+});
+
 test('ruling out a whole rotation still simulates with labelled replacement minutes',()=>{
  const everyone=Object.fromEntries(game.players.filter(p=>p.team_id===game.away_team_id).map(p=>[p.athlete_id,'out' as const]));
  const edited=applyLineupOverrides(game,everyone);

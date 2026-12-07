@@ -160,6 +160,8 @@ export interface CompletedEvent {
   home_pts: number;
   away_pts: number;
   players: ParsedPlayerGame[];
+  /** Listed with indeterminate minutes and an otherwise all-zero stat line. */
+  unknown_minutes?: string[];
   participation?: {athlete_id:string;team_id:string;played:boolean;starter:boolean|null}[];
 }
 
@@ -188,6 +190,7 @@ export function parseCompletedSummary(summary: unknown, expectedId: string): Com
   if (teams.length !== 2) throw new Error('Incomplete summary teams');
   const players = parseSummary(summary);
   const seen = new Set<string>();
+  const unknown = new Set<string>();
   for (const team of teams) {
     if (!isRecord(team)) throw new Error('Invalid summary team');
     const category = categoryWithKeys(team);
@@ -198,11 +201,19 @@ export function parseCompletedSummary(summary: unknown, expectedId: string): Com
       const mins = String(stats[category.keys.indexOf('minutes')] ?? '');
       if (mins === '0' || mins === '0:00') continue;
       const athlete = isRecord(item.athlete) ? item.athlete : {};
-      if (!players.some(p => p.athlete_id === String(athlete.id))) throw new Error('Invalid played athlete row');
+      const id = String(athlete.id ?? '').trim();
+      const minutesIndex = category.keys.indexOf('minutes');
+      if (id && mins === '--' && stats.length === category.keys.length &&
+          stats.every((stat, i) => i === minutesIndex || stat === '0' || stat === '0-0')) {
+        if (unknown.has(id)) throw new Error('Duplicate athlete with unknown minutes');
+        unknown.add(id);
+        continue;
+      }
+      if (!players.some(p => p.athlete_id === id)) throw new Error('Invalid played athlete row');
     }
   }
   for (const p of players) {
-    if (seen.has(p.athlete_id) || ![String(home.id), String(away.id)].includes(p.team_id)) throw new Error('Duplicate or foreign athlete');
+    if (seen.has(p.athlete_id) || unknown.has(p.athlete_id) || ![String(home.id), String(away.id)].includes(p.team_id)) throw new Error('Duplicate or foreign athlete');
     seen.add(p.athlete_id);
   }
   for (const c of [home, away]) {
@@ -224,7 +235,7 @@ export function parseCompletedSummary(summary: unknown, expectedId: string): Com
       if(id&&(played||row.didNotPlay===true))participation.push({athlete_id:id,team_id:teamId,played,starter:typeof row.starter==='boolean'?row.starter:null});
     }
   }
-  const event:CompletedEvent={ participation, event_id: expectedId, start_time: start, season: Number(season.year), season_type: Number(season.type), neutral: comp.neutralSite === true, periods, home_team_id: String(home.id), away_team_id: String(away.id), home_pts: Number(home.score), away_pts: Number(away.score), players };
+  const event:CompletedEvent={ ...(unknown.size ? {unknown_minutes:[...unknown].sort()} : {}), participation, event_id: expectedId, start_time: start, season: Number(season.year), season_type: Number(season.type), neutral: comp.neutralSite === true, periods, home_team_id: String(home.id), away_team_id: String(away.id), home_pts: Number(home.score), away_pts: Number(away.score), players };
   event.play_history=parsePlayHistory(summary,event);
   return event;
 }

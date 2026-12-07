@@ -8,7 +8,7 @@ import {fitFreeThrows} from './free-throw-model.ts';
 import {fitLeadEffect,runningMargins,type LeadEffectModel} from './lead-effect.ts';
 import {fitUsageConcentration,type UsageConcentration} from './usage-concentration.ts';
 import {fitReboundCredit,type ReboundCredit} from './rebound-credit.ts';
-import {fitParticipation,participationProbability,participationFeatures,ParticipationTracker,calibrateHealthy,applyHealthyCalibration,publishedCalibration} from './participation-model.ts';
+import {type ParticipationRow,fitParticipationRows,participationProbability,participationFeatures,ParticipationTracker,calibrateHealthy,applyHealthyCalibration,publishedCalibration} from './participation-model.ts';
 import {fitAvailability,type AvailabilityObservation} from './model-evidence.ts';
 import { selectRolePrior, fitMinutesSpread, fitMinutesAllocation, type MinutesAllocation, type MinutesSpread } from './role-model.ts';
 import { fitTeamEffects, restDays } from './team-effects.ts';
@@ -16,7 +16,7 @@ import { chicagoDate } from './date.ts';
 import type { CompletedEvent } from './parse-summary.ts';
 import type { MatchupContext, RatePlayer, SlateGame, TeamProfile } from './types.ts';
 
-export const MODEL_VERSION = 'possessions-v10';
+export const MODEL_VERSION = 'possessions-v11';
 // Shrinkage strengths are modeling priors, not fitted calibration coefficients.
 const TEAM_PRIOR_GAMES = 12;
 // Pace settles faster than efficiency; a six-game prior beat twelve on walk-forward total error.
@@ -108,11 +108,7 @@ export const NEWCOMER_MINUTES_PRIOR = 10;
 const OUT_DESIGNATIONS=new Set(['out','injured reserve','suspension','suspended','inactive','out for season']);
 const K_ORB_REBOUNDS=25;
 
-export function fitCurrentRoles(players: RatePlayer[], events: CompletedEvent[], season: number, availability:AvailabilityObservation[]=[], cutoff:string=new Date().toISOString()): void {
-  events=eligibleEvents(events,cutoff);
-  const selection=selectRolePrior(events,season);
-  const ROLE_PRIOR_GAMES=selection.prior_games;
-  const participationFit=fitParticipation(events);
+export function participationHistory(events: CompletedEvent[], season: number, availability: AvailabilityObservation[]) {
   const tracker=new ParticipationTracker();
   // Score each archived healthy pre-tip row with the tracker state, career role minutes, DNP/absence split and missing team minutes just before that game.
   const archived=new Map<string,AvailabilityObservation[]>();
@@ -124,34 +120,66 @@ export function fitCurrentRoles(players: RatePlayer[], events: CompletedEvent[],
   }
   const careerMinutes=new Map<string,{sum:number;w:number}>();
   const calibrationRows:import('./participation-model.ts').HealthyCalibrationRow[]=[];
-  for(const e of [...events].sort((a,b)=>a.start_time.localeCompare(b.start_time)||a.event_id.localeCompare(b.event_id))){
-    for(const row of archived.get(e.event_id)??[]){
-      const history=tracker.history(row.team_id!,row.athlete_id,e.season);
-      const p=history?participationProbability(participationFit,participationFeatures(history)):null;
-      if(p!==null){
-        const cm=careerMinutes.get(row.athlete_id);
-        const last5=history!.slice(-5);
-        calibrationRows.push({
-          tip:e.start_time,
-          p,
-          y:Number(row.played&&row.minutes>0),
-          career_minutes:cm?cm.sum/cm.w:0,
-          coach_dnp_last5:last5.length?last5.filter(s=>!s.played&&!s.absent).length/last5.length:0,
-          inactive_last5:last5.length?last5.filter(s=>s.absent).length/last5.length:0,
-          missing_minutes:outByEventTeam.get(`${e.event_id}:${row.team_id}`)??0,
-        });
+  // Freeze coefficients for each calendar week. Both the fit and player features exclude the entire target game day.
+  const observed: ParticipationRow[] = [];
+  const byDate = new Map<string, CompletedEvent[]>();
+  for (const event of [...events].sort((a,b)=>a.start_time.localeCompare(b.start_time)||a.event_id.localeCompare(b.event_id))) {
+    const day = chicagoDate(new Date(event.start_time));
+    const group = byDate.get(day) ?? [];
+    group.push(event);
+    byDate.set(day, group);
+  }
+  const weekOf = (day: string) => Math.floor((Date.parse(day) / 86400000 + 3) / 7);
+  const archivedWeeks = new Set([...byDate].filter(([, games]) => games.some(e => archived.has(e.event_id))).map(([day]) => weekOf(day)));
+  let historicalFit = fitParticipationRows([]);
+  let fitWeek = -1;
+  for (const [day, games] of byDate) {
+    const week = weekOf(day);
+    if (week !== fitWeek) {
+      // Capture the prefix before Monday's games even when the first archived row is later in the week.
+      fitWeek = week;
+      if (archivedWeeks.has(week)) historicalFit = fitParticipationRows(observed);
+    }
+    for (const e of games) {
+      for(const row of archived.get(e.event_id)??[]){
+        const history=tracker.history(row.team_id!,row.athlete_id,e.season);
+        const p=history?participationProbability(historicalFit,participationFeatures(history)):null;
+        if(p!==null){
+          const cm=careerMinutes.get(row.athlete_id);
+          const last5=history!.slice(-5);
+          calibrationRows.push({
+            tip:e.start_time,
+            p,
+            y:Number(row.played&&row.minutes>0),
+            career_minutes:cm?cm.sum/cm.w:0,
+            coach_dnp_last5:last5.length?last5.filter(s=>!s.played&&!s.absent).length/last5.length:0,
+            inactive_last5:last5.length?last5.filter(s=>s.absent).length/last5.length:0,
+            missing_minutes:outByEventTeam.get(`${e.event_id}:${row.team_id}`)??0,
+          });
+        }
       }
     }
-    tracker.observe(e);
-    for(const gp of e.players){
-      if(gp.minutes>0){
-        const w=e.season===season?1:0.3;
-        const cur=careerMinutes.get(gp.athlete_id)??{sum:0,w:0};
-        cur.sum+=w*gp.minutes;cur.w+=w;
-        careerMinutes.set(gp.athlete_id,cur);
+    for (const e of games) {
+      tracker.observe(e, row => observed.push(row));
+      for(const gp of e.players){
+        if(gp.minutes>0){
+          const w=e.season===season?1:0.3;
+          const cur=careerMinutes.get(gp.athlete_id)??{sum:0,w:0};
+          cur.sum+=w*gp.minutes;cur.w+=w;
+          careerMinutes.set(gp.athlete_id,cur);
+        }
       }
     }
   }
+  return { tracker, careerMinutes, calibrationRows, participationFit: fitParticipationRows(observed) };
+}
+
+export function fitCurrentRoles(players: RatePlayer[], events: CompletedEvent[], season: number, availability:AvailabilityObservation[]=[], cutoff:string=new Date().toISOString()): void {
+  events=eligibleEvents(events,cutoff);
+  const selection=selectRolePrior(events,season);
+  const ROLE_PRIOR_GAMES=selection.prior_games;
+
+  const { tracker, careerMinutes, calibrationRows, participationFit } = participationHistory(events, season, availability);
   const healthyCalibration=calibrateHealthy(calibrationRows);
   const cardCalibration=publishedCalibration(healthyCalibration);
   const newcomer=newcomerMinutes(events,season);
@@ -185,8 +213,10 @@ export function fitCurrentRoles(players: RatePlayer[], events: CompletedEvent[],
     return xs;
   };
   for(const p of players){
-    const te=getTeamEvents(p.team_id);
-    p.typical_minutes=te.length?sum(te.map(e=>e.players.find(r=>r.athlete_id===p.athlete_id&&r.team_id===p.team_id)?.minutes??0))/te.length:null;
+    const knownMinutes = getTeamEvents(p.team_id).filter(e => !e.unknown_minutes?.includes(p.athlete_id));
+    p.typical_minutes = knownMinutes.length ? sum(knownMinutes.map(e =>
+      e.players.find(r => r.athlete_id === p.athlete_id && r.team_id === p.team_id)?.minutes ?? 0
+    )) / knownMinutes.length : null;
   }
   const missingByTeam=new Map<string,number>();
   for(const p of players){

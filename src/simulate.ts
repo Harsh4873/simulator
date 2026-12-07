@@ -602,10 +602,25 @@ function allocate(players: RatePlayer[], caps: number[], budget: number, rng: Rn
   // The allocation moves expected minutes; the drawn noise is still rescaled in proportion, which keeps each player's
   // drawn minutes centred on his expected ones.
   const raw = rawMinutes(players, budget, rng, spread, allocation);
-  return cappedMinutes(
+  const minutes = cappedMinutes(
     players.map((player, index) => ({ athlete_id: player.athlete_id, raw: raw[index] ?? 0, cap: caps[index] ?? 0 })),
     budget,
   );
+  if (budget !== REGULATION_MINUTES) return minutes;
+  for (let i = 0; i < players.length; i++) {
+    if (players[i].manual_status !== 'in' || minutes[i] > 0) continue;
+    if (caps[i] < 1) throw new Error(`Cannot rule ${players[i].name} in with a cap below one minute`);
+    // Give a required appearance one minute from the largest allocation with a minute to spare.
+    let donor = -1;
+    for (let j = 0; j < players.length; j++) {
+      const floor = players[j].manual_status === 'in' ? 1 : 0;
+      if (minutes[j] > floor && (donor < 0 || minutes[j] > minutes[donor])) donor = j;
+    }
+    if (donor < 0) throw new Error('Too many guaranteed appearances for the team minute budget');
+    minutes[donor]--;
+    minutes[i] = 1;
+  }
+  return minutes;
 }
 
 /**

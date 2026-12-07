@@ -49,6 +49,9 @@ test('the NHL build reads the season once, caches its box scores and publishes t
   const summaries = new Map(games.map((game) => [game.id, summaryOf(game)]));
   const calls: string[] = [];
   const original = globalThis.fetch;
+  const actualNow = Date.now;
+  let slowProps = false;
+  let elapsed = 0;
   const cwd = process.cwd();
   const dir = mkdtempSync(join(tmpdir(), 'nhl-build-'));
   globalThis.fetch = (async (input: string | URL) => {
@@ -60,6 +63,10 @@ test('the NHL build reads the season once, caches its box scores and publishes t
       const day = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
       const played = (byDay.get(day) ?? []).map((game) => event(game.id, game.start_time, game.home.abbr, game.away.abbr, 'post', [game.home.score, game.away.score], game.periods === 5 ? 'Final/SO' : 'Final'));
       return json({ leagues: [{ season: { year: 2027, startDate: '2026-10-07T07:00Z' } }], events: day === today ? tonight : played });
+    }
+    if (url.includes('/events/900001/') && url.includes('/propBets') && slowProps) {
+      elapsed += 6 * 3_600_000 + 1;
+      return json({ items: [] });
     }
     const summaryId = /summary\?event=(\d+)$/.exec(url)?.[1];
     if (summaryId) {
@@ -84,6 +91,12 @@ test('the NHL build reads the season once, caches its box scores and publishes t
     assert.equal(cache.through, lastDay);
     const slate = parseNhlSlate(readFileSync('public/data/nhl.json', 'utf8'));
     assert.ok(slate, 'published slate parses');
+    const saved = JSON.parse(readFileSync('data/nhl-forecasts/2027.json', 'utf8')) as {id: string; tip: string; last: {at: string; home_win: number}}[];
+    const issued = saved.find(row => row.id === '900001')!;
+    assert.ok(Date.parse(issued.last.at) < Date.parse(issued.tip));
+    assert.equal(issued.last.home_win, slate.games.find(g => g.id === issued.id)!.sim!.home_win);
+    assert.ok(!saved.some(row => games.some(g => g.id === row.id)), 'already played games are never archived as pregame');
+
     assert.equal(slate.games.length, 2 + (byDay.get(lastDay)?.length ?? 0));
     assert.ok(slate.model.validation && slate.model.validation.games > 100);
     // Whether or not this random season passes the check, every card carries a forecast (a baseline one when it misses).
@@ -96,10 +109,24 @@ test('the NHL build reads the season once, caches its box scores and publishes t
     assert.ok(final.sim!.players.every((player) => player.actual !== undefined));
     // A second run reads only today's window: no season scoreboards and no box scores again.
     calls.length = 0;
+    // The second run's prop response arrives after the first puck drop.
+    const beforeLines = JSON.parse(readFileSync(`data/nhl-lines/${today}.json`, 'utf8'));
+    const firstLine = beforeLines.games.find((row: {event_id: string}) => row.event_id === '900001');
+    assert.ok(firstLine);
+    slowProps = true;
+    Date.now = () => actualNow() + elapsed;
     await buildNhlSlate(new Date(now.getTime() + 600_000));
+    const afterLines = JSON.parse(readFileSync(`data/nhl-lines/${today}.json`, 'utf8'));
+    assert.deepEqual(afterLines.games.find((row: {event_id: string}) => row.event_id === '900001'), firstLine);
+    const afterScores = JSON.parse(readFileSync('data/nhl-forecasts/2027.json', 'utf8'));
+    assert.deepEqual(afterScores.find((row: {id: string}) => row.id === '900001'), issued);
+    const afterSlate = parseNhlSlate(readFileSync('public/data/nhl.json', 'utf8'))!;
+    assert.equal(afterSlate.games.find((g) => g.id === '900001')!.frozen_at, slate.generated_at);
+    assert.ok(Date.parse(afterSlate.generated_at) >= Date.parse(issued.tip));
     assert.equal(calls.filter((url) => url.includes('summary?event=4')).length, 0);
     assert.ok(calls.filter((url) => url.includes('scoreboard?dates=')).length <= 3);
   } finally {
+    Date.now = actualNow;
     process.chdir(cwd);
     globalThis.fetch = original;
     rmSync(dir, { recursive: true, force: true });

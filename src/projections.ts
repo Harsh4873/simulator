@@ -1,3 +1,4 @@
+import { quoteChance } from './prop-calibration.ts';
 import { historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from './charts.ts';
 import { chicagoDate, formatTip } from './date.ts';
 import { playerHeadshotUrl, teamLogoUrl } from './display.ts';
@@ -103,7 +104,7 @@ export interface ProjectionView {
   leansWaiting?: number;
   record?: PickRecord | null;
   book?: string | null;
-  calibrationForDate?: (tipDate: string) => PropPanelCalibration | null;
+  calibrationForGame?: (game: SlateGame, rate: RateGame) => PropPanelCalibration | null;
   /** Every game or the selected one. Defaults to the game when one is selected. */
   scope?: BoardScope;
   /** Simulations already in this browser, by event, for the every-game board. */
@@ -316,8 +317,8 @@ export function modelChanceHtml(sample: PlayerSample | null, market: PropMarket,
   const over = pair.over === null ? '—' : percent(pair.over);
   const under = pair.under === null ? '—' : percent(pair.under);
   return `<dl class="line line-pair projection-chances">
-      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd><span class="stat-name">Model chance</span></div>
-      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd><span class="stat-name">Model chance</span></div>
+      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd><span class="stat-name">Raw simulation chance</span></div>
+      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd><span class="stat-name">Raw simulation chance</span></div>
     </dl>
     <p class="prop-note">${pair.pushes} pushes. ${pair.sitOuts} sit-outs. Sit-outs stay out of the chance.</p>`;
 }
@@ -373,6 +374,7 @@ interface BoardRow {
   dvp: RankedStat | null;
   /** At a posted line: the chance anchored on the price, with the simulation and the price alone. */
   anchor?: AnchoredChance | null;
+  rawReplay?: boolean;
 }
 
 function byRate(key: 'overRate' | 'underRate') {
@@ -416,16 +418,10 @@ function lineText(line: number): string {
   return bookLine(line);
 }
 
-/**
- * How much of the simulation's disagreement with the price shows up in results: the prop calibration's fitted weight
- * where a stat has a map, and otherwise the share measured on every graded line (about a fifth, 3,370 live lines from
- * 2026-11-15 to 2026-11-20). The rest of the chance is the price with its vig taken out.
- */
-export const MARKET_ANCHOR_WEIGHT = 0.2;
-
 export interface AnchoredChance {
-  /** The chance shown: the simulation, mapped where a map exists, weighed against the no-vig price. */
+  /** Raw when no fitted map applies. Otherwise calibrated and blended with the no-vig price. */
   over: number;
+  calibrated: boolean;
   /** The simulation alone, and the price alone with its vig taken out. */
   raw: number;
   market: number;
@@ -442,12 +438,10 @@ export function anchoredChance(rawOver: number, book: Pick<BookLine, 'over_odds'
   const noVig = noVigFromBreakEven(overNeed, underNeed);
   if (noVig === null) return null;
   const map = quoteCalibrationFor(calibration, market, 'over');
-  const mapped = map ? map.apply(rawOver) : rawOver;
-  const weight = map ? map.w : MARKET_ANCHOR_WEIGHT;
-  const over = weight * mapped + (1 - weight) * noVig;
+  const over = quoteChance(rawOver, noVig, map).probability;
   const overEdge = over - overNeed;
   const underEdge = 1 - over - underNeed;
-  return overEdge >= underEdge ? { over, raw: rawOver, market: noVig, side: 'over', edge: overEdge } : { over, raw: rawOver, market: noVig, side: 'under', edge: underEdge };
+  return overEdge >= underEdge ? { over, calibrated: !!map, raw: rawOver, market: noVig, side: 'over', edge: overEdge } : { over, calibrated: !!map, raw: rawOver, market: noVig, side: 'under', edge: underEdge };
 }
 
 function boardRows(
@@ -487,8 +481,7 @@ function boardRows(
       const pair = chancePair(sample, form.market, rowLine);
       overRate = pair?.over ?? null;
       underRate = pair?.under ?? null;
-      // At a posted line the chance is anchored on its price: on graded lines the simulation alone has been right
-      // about a fifth of the way when it disagreed with the market, so its raw chance overstates every lean.
+      // Board and detail use the same raw fallback and the same fitted two-sided quote.
       anchor = book && overRate !== null ? anchoredChance(overRate, book, form.market, calibration) : null;
       if (anchor) {
         overRate = anchor.over;
@@ -526,6 +519,7 @@ function boardRows(
       games,
       values,
       anchor,
+      rawReplay: calibration?.rawReplay,
     };
   });
   return sortRows(rows, sort, Boolean(simulation));
@@ -624,7 +618,7 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
       : '';
   const chances =
     row.over || row.under || row.book
-      ? `<span class="pick-odds">
+      ? `${row.rawReplay ? '<span class="pick-label">Raw replay</span>' : ''}<span class="pick-odds" title="${row.anchor?.calibrated ? 'Calibrated chance' : 'Raw simulation chance'}">
           <span class="pick-side" data-side="over"${leanTo === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${row.over || '—'}</span>${price(row.book?.over_odds)}</span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${((row.overRate ?? 0) * 100).toFixed(1)}%"></span></span>
           <span class="pick-side" data-side="under"${leanTo === 'under' ? ' data-lead' : ''}><span class="pick-side-name">Under</span><span class="pick-pct">${row.under || '—'}</span>${price(row.book?.under_odds)}</span>
@@ -735,7 +729,7 @@ export function slateBoardHtml(view: ProjectionView): string {
     const simulation = view.simulations?.get(game.event_id) ?? (view.eventId === game.event_id ? view.simulation : null);
     if (!simulation) pending += 1;
     const athleteId = view.eventId === game.event_id ? view.athleteId : null;
-    for (const row of boardRows(rate, simulation ?? null, view.form, athleteId, context, sort, view.lines, view.calibrationForDate?.(game.date))) {
+    for (const row of boardRows(rate, simulation ?? null, view.form, athleteId, context, sort, view.lines, view.calibrationForGame?.(game, rate))) {
       if (row.note && row.athleteId !== view.athleteId && row.book === null) continue;
       const player = rate.players.find((item) => item.athlete_id === row.athleteId);
       if (!player || player.replacement_level) continue;
@@ -828,7 +822,7 @@ export function boardInnerHtml(view: ProjectionView): string {
   const game = view.slate.games.find((item) => item.event_id === view.eventId);
   const rate = view.card.games.find((item) => item.event_id === view.eventId);
   if (!rate || !game) return '';
-  return projectionBoardHtml(rate, view.simulation, view.form, game.event_id, view.athleteId, view.card.projection_context, view.boardSort ?? 'projection', view.lines, view.calibrationForDate?.(game.date), view.slate, { filter: view.dvpFilter, focus: view.dvpFocus });
+  return projectionBoardHtml(rate, view.simulation, view.form, game.event_id, view.athleteId, view.card.projection_context, view.boardSort ?? 'projection', view.lines, view.calibrationForGame?.(game, rate), view.slate, { filter: view.dvpFilter, focus: view.dvpFocus });
 }
 
 export function projectionChartHtml(sample: PlayerSample | null, market: PropMarket, lineRaw: string): string {
@@ -1554,7 +1548,7 @@ function detailHtml(view: ProjectionView, game: SlateGame, rate: RateGame): stri
   const call = callFor(player.name, rate, view.overrides);
   const sample = view.simulation?.playerDraws.get(player.athlete_id) ?? null;
   const form = view.form.market === 'dd' || view.form.market === 'td' ? { ...view.form, line: '0.5' } : view.form;
-  const calibration = view.calibrationForDate?.(game.date);
+  const calibration = view.calibrationForGame?.(game, rate);
   const results = view.simulation
     ? renderPropResults(view.simulation, player.athlete_id, form, player, view.record ?? null, calibration ?? null)
     : '<div class="prop-prompt"><p class="prop-prompt-title">Add a line and a price</p><p class="prop-note">The price comparison appears after this game is simulated.</p></div>';
@@ -1775,11 +1769,12 @@ export function recordHtml(record: PickRecord | null | undefined): string {
     ? `<p class="prop-note">${moved ? `After a lean was logged, the posted line later moved on ${moved.toLocaleString('en-US')} props, ${escapeHtml(percent(record.moves.toward / moved))} of them toward the lean.` : ''}${held}</p>`
     : '';
   const days = record.days.length
-    ? `<p class="prop-note">Last ${record.days.length} graded days, leans the price did not already beat: ${record.days.map((day) => `${shortDate(day.date)} ${day.wins}-${day.n - day.wins}`).join(' · ')}</p>`
+    ? `<p class="prop-note">Last ${record.days.length} graded days including raw reconstructions, leans the price did not already beat: ${record.days.map((day) => `${shortDate(day.date)} ${day.wins}-${day.n - day.wins}`).join(' · ')}</p>`
     : '';
   return `<details class="lean-record">
       <summary>Record: ${record.settled.toLocaleString('en-US')} graded leans</summary>
-            ${table}
+      ${record.legacyRaw ? `<p class="prop-note">${record.legacyRaw.toLocaleString('en-US')} older comparisons were reconstructed from the recorded raw probability. The live listing record uses issued comparisons only.</p>` : ''}
+      ${table}
       ${moves}
       ${days}
     </details>`;

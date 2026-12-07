@@ -21,7 +21,7 @@ export function participationFeatures(history:readonly ParticipationStatus[]):nu
 }
 export function participationProbability(fit:ParticipationFit,features:number[]):number|null{return fit.coefficients?sigmoid(fit.coefficients.reduce((s,b,i)=>s+b*features[i],0)):null;}
 
-interface Row {event:string;x:number[];y:number}
+export interface ParticipationRow {event:string;x:number[];y:number}
 
 /**
  * Follows every player a team has listed in an explicit box (played or DNP).
@@ -31,9 +31,10 @@ interface Row {event:string;x:number[];y:number}
 export class ParticipationTracker {
  private teams=new Map<string,Map<string,ParticipationStatus[]>>();
  private current=new Map<string,string>();
- private explicitGames=new Map<string,{season:number;start:string}[]>();
+ private explicitGames=new Map<string,{season:number;start:string;unknown?:string[]}[]>();
  private lastListed=new Map<string,string>();
- observe(e:CompletedEvent,collect?:(row:Row)=>void):void{
+ observe(e:CompletedEvent,collect?:(row:ParticipationRow)=>void):void{
+  const unknown = new Set(e.unknown_minutes);
   for(const team of [e.away_team_id,e.home_team_id]){
    const listed=(e.participation??[]).filter(r=>r.team_id===team);
    if(!listed.length)continue;
@@ -41,8 +42,17 @@ export class ParticipationTracker {
    const tracked=this.teams.get(team)??new Map<string,ParticipationStatus[]>();
    // A regular who vanishes from the box after playing has usually just been hurt or rested, which the pre-tip report shows;
    // those onset rows would teach the model to doubt every healthy regular. DNPs and continuing absences stay.
-   if(collect)for(const [athlete,history] of tracked){const row=present.get(athlete);if(!row&&history.at(-1)?.played)continue;collect({event:e.event_id,x:participationFeatures(history),y:Number(row?.played===true)});}
-   for(const [athlete,history] of tracked)if(!present.has(athlete)){history.push({played:false,minutes:0,starter:null,absent:true});if(history.length>HISTORY_LIMIT)history.shift();}
+   for (const [athlete, history] of tracked) {
+    if (unknown.has(athlete)) continue;
+    const row = present.get(athlete);
+    if (collect && (row || !history.at(-1)?.played)) {
+     collect({event: e.event_id, x: participationFeatures(history), y: Number(row?.played === true)});
+    }
+    if (!row) {
+     history.push({played: false, minutes: 0, starter: null, absent: true});
+     if (history.length > HISTORY_LIMIT) history.shift();
+    }
+   }
    for(const [athlete,row] of present){
     const box=e.players.find(p=>p.athlete_id===athlete&&p.team_id===team);
     const status:ParticipationStatus={played:row.played&&!!box&&box.minutes>0,minutes:row.played&&box?box.minutes:0,starter:row.starter??box?.starter??null,absent:false};
@@ -54,7 +64,7 @@ export class ParticipationTracker {
    }
    for(const [athlete,history] of tracked)if(history.length>=PRUNE_ABSENCES&&history.slice(-PRUNE_ABSENCES).every(s=>s.absent)){tracked.delete(athlete);if(this.current.get(athlete)===team)this.current.delete(athlete);}
    this.teams.set(team,tracked);
-   const games=this.explicitGames.get(team)??[];games.push({season:e.season,start:e.start_time});this.explicitGames.set(team,games);
+   const games=this.explicitGames.get(team)??[];games.push({season:e.season,start:e.start_time,unknown:e.unknown_minutes});this.explicitGames.set(team,games);
   }
  }
  /**
@@ -66,7 +76,7 @@ export class ParticipationTracker {
   const own=this.teams.get(team)?.get(athlete);
   if(own&&this.current.get(athlete)===team)return own.slice();
   const since=this.lastListed.get(athlete);
-  const missed=(this.explicitGames.get(team)??[]).filter(g=>g.season===season&&(!since||Date.parse(g.start)>Date.parse(since))).slice(-HISTORY_LIMIT).map(()=>({played:false,minutes:0,starter:null,absent:true}));
+  const missed=(this.explicitGames.get(team)??[]).filter(g=>g.season===season&&!g.unknown?.includes(athlete)&&(!since||Date.parse(g.start)>Date.parse(since))).slice(-HISTORY_LIMIT).map(()=>({played:false,minutes:0,starter:null,absent:true}));
   const elsewhere=this.current.get(athlete);
   const before=elsewhere?this.teams.get(elsewhere)?.get(athlete)??[]:[];
   let end=before.length;while(end>0&&before[end-1].absent)end--;
@@ -100,20 +110,23 @@ export function fitLogistic(rows:{x:number[];y:number}[],penalty:number):number[
  return b;
 }
 
-export function participationRows(events:CompletedEvent[]):Row[]{
- const tracker=new ParticipationTracker(),rows:Row[]=[];
+export function participationRows(events:CompletedEvent[]):ParticipationRow[]{
+ const tracker=new ParticipationTracker(),rows:ParticipationRow[]=[];
  for(const e of [...events].sort((a,b)=>a.start_time.localeCompare(b.start_time)||a.event_id.localeCompare(b.event_id)))tracker.observe(e,row=>rows.push(row));
  return rows;
 }
 
 export function fitParticipation(events:CompletedEvent[]):ParticipationFit{
- const rows=participationRows(events);
+ return fitParticipationRows(participationRows(events));
+}
+
+export function fitParticipationRows(rows:ParticipationRow[]):ParticipationFit{
  const empty:ParticipationFit={coefficients:null,samples:rows.length,brier:null,baseline_brier:null,reason:'Fewer than 200 explicit as-of participation rows',features:PARTICIPATION_FEATURES};
  if(rows.length<200)return empty;
  const ids=[...new Set(rows.map(r=>r.event))],trainIds=new Set(ids.slice(0,Math.floor(ids.length*.6))),selectIds=new Set(ids.slice(Math.floor(ids.length*.6),Math.floor(ids.length*.8))),holdIds=new Set(ids.slice(Math.floor(ids.length*.8)));
  const train=rows.filter(r=>trainIds.has(r.event)),selection=rows.filter(r=>selectIds.has(r.event)),hold=rows.filter(r=>holdIds.has(r.event));
  if(!train.length||!selection.length||!hold.length)return {...empty,reason:'Insufficient independent event blocks'};
- const predict=(b:number[],r:Row)=>sigmoid(b.reduce((s,v,i)=>s+v*r.x[i],0));
+ const predict=(b:number[],r:ParticipationRow)=>sigmoid(b.reduce((s,v,i)=>s+v*r.x[i],0));
  const mean=(xs:number[])=>xs.reduce((a,b)=>a+b,0)/xs.length;
  const best=LOGISTIC_PENALTIES.map(penalty=>{const b=fitLogistic(train,penalty);return {penalty,loss:mean(selection.map(r=>logLoss(predict(b,r),r.y)))};}).sort((a,b)=>a.loss-b.loss||a.penalty-b.penalty)[0];
  const coefficients=fitLogistic([...train,...selection],best.penalty);

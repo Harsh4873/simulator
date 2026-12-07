@@ -26,7 +26,11 @@ function summary() {
 test('a fully reconciled final grades a posted player even when an unrelated zero-stat row lacks minutes', () => {
   const raw = summary();
   const events = new Map([['1', gradingBox(raw, '1')]]);
-  assert.throws(() => parseCompletedSummary(raw, '1'), /Invalid played athlete row/);
+  const recovered = parseCompletedSummary(raw, '1');
+  assert.deepEqual(recovered.unknown_minutes, ['uncertain']);
+  assert.equal(recovered.players.length, 10);
+  assert.ok(!recovered.participation!.some(p => p.athlete_id === 'uncertain'));
+  events.set('1', JSON.parse(JSON.stringify(recovered))); // Grade the same way after a cache round trip.
   const ledger = JSON.parse(readFileSync('data/pick-ledger/2026-11-30.json', 'utf8')) as LedgerFile;
   const base = { ...ledger.rows[0], e: '1', m: 'reb' as const, result: undefined };
   ledger.rows = ['away-0', 'uncertain', 'absent'].map(a => ({ ...base, a }));

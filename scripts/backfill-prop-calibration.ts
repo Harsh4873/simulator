@@ -23,7 +23,7 @@ import { chicagoDate } from '../src/date.ts';
 import { emptyLedger, mergeOpen, openRows, settle, updateClose } from '../src/pick-ledger.ts';
 import type { LedgerFile } from '../src/picks.ts';
 import { packBackfill, rowsFromLedger } from '../src/prop-calibration.ts';
-import type { ForecastArchive } from '../src/forecast-archive.ts';
+import { replayArchiveGroups, sameInstant, type ForecastArchive } from '../src/forecast-archive.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
 import type { ShootingCache } from '../src/types.ts';
 
@@ -44,21 +44,8 @@ const live = rowsFromLedger([...readLedgers('data/pick-ledger').values()], MODEL
 const before = live[0]?.date ?? chicagoDate(new Date());
 
 // The last card published before each tip is the forecast that gets compared.
-const latest = new Map<string, { file: string; archive: ForecastArchive; game: ForecastArchive['slate']['games'][number] }>();
-for (const { file, data } of archives) {
-  for (const game of data.slate.games) {
-    if (game.date >= before || !(Date.parse(data.card.generated_at!) < Date.parse(game.start_time)) || !data.source_lineage?.roster || !data.source_lineage?.injuries || !byId.has(game.event_id)) continue;
-    const previous = latest.get(game.event_id);
-    if (!previous || Date.parse(data.card.generated_at!) > Date.parse(previous.archive.card.generated_at!)) latest.set(game.event_id, { file, archive: data, game });
-  }
-}
-const groups = new Map<string, { archive: ForecastArchive; games: ForecastArchive['slate']['games'] }>();
-for (const { file, archive, game } of latest.values()) {
-  const group = groups.get(file) ?? { archive, games: [] };
-  group.games.push(game);
-  groups.set(file, group);
-}
-const dates = [...new Set([...latest.values()].map((item) => item.game.date))].sort();
+const groups = replayArchiveGroups(archives, byId, before);
+const dates = [...new Set([...groups.values()].flatMap(({games}) => games.map(game => game.date)))].sort();
 const feedByDate = new Map<string, BookLine[]>();
 for (const date of dates) feedByDate.set(date, await fetchPriceDay(date));
 
@@ -66,7 +53,8 @@ const ledgers = new Map<string, LedgerFile>();
 let games = 0;
 for (const [, { archive, games: slateGames }] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
   if (!slateGames.some((game) => feedByDate.get(game.date)?.length)) continue;
-  const cutoff = archive.card.generated_at!;
+  const issued = archive.card.generated_at!;
+  const cutoff = archive.card.source_cutoff ?? issued;
   const lineage = archive.source_lineage!;
   const ids = new Set(lineage.training_event_ids);
   const training = eligibleEvents(events.filter((event) => ids.has(event.event_id)), cutoff);
@@ -80,13 +68,13 @@ for (const [, { archive, games: slateGames }] of [...groups].sort(([a], [b]) => 
     if (!feed?.length) continue;
     // Only prices from the feed's last capture before the card was built: older rows are markets the book had pulled.
     const posted = new Map<string, BookLine>();
-    for (const line of postedLines(feed, cutoff).values()) if (line.event_id === game.event_id) posted.set(bookKey(line), line);
+    for (const line of postedLines(feed, issued).values()) if (line.event_id === game.event_id && (!line.tip || sameInstant(line.tip, game.start_time))) posted.set(bookKey(line), line);
     if (!posted.size) continue;
     const rate = fillThinRoster({ event_id: game.event_id, away_team_id: game.away.team_id, home_team_id: game.home.team_id, players: fitted.players.filter((player) => player.team_id === game.away.team_id || player.team_id === game.home.team_id), context: fitMatchup(training, game, cutoff) });
     if (rosterIssue(rate)) continue;
-    const sim = simulate(rate, fnv1a(`${game.event_id}:${cutoff}`), draws);
+    const sim = simulate(rate, fnv1a(`${game.event_id}:${issued}`), draws);
     const ledger = ledgers.get(game.date) ?? emptyLedger(game.date, 'replay');
-    mergeOpen(ledger, openRows(game, rate, sim.playerDraws, posted, cutoff, undefined, MODEL_VERSION));
+    mergeOpen(ledger, openRows(game, rate, sim.playerDraws, posted, issued, undefined, MODEL_VERSION));
     ledgers.set(game.date, ledger);
     games += 1;
     if (games % 10 === 0) console.error(`${games} games rebuilt`);

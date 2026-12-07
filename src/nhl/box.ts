@@ -24,7 +24,7 @@ export function playNhlGame(game: NhlFeedGame): NhlBoxResult | null {
   const plan = game.sim?.plan;
   if (!plan) return null;
   const calibration = readCalibration(plan.calibration);
-  return { result: simulateGame(plan.home, plan.away, plan.neutral, NHL_BOX_DRAWS, nhlSeed(game.id), calibration, plan.assists_per_goal), calibration };
+  return { result: simulateGame(plan.home, plan.away, plan.neutral, NHL_BOX_DRAWS, nhlSeed(game.id), calibration, plan.assists_per_goal, plan.postseason), calibration };
 }
 
 function quantile(sorted: ArrayLike<number>, q: number): number {
@@ -81,9 +81,9 @@ function scoreboard(game: NhlFeedGame, box: NhlBoxResult): string {
     <p class="percentile-caption">Expected goals from ${projection.draws.toLocaleString('en-US')} games</p>
     <p class="margin-caption">After 60 minutes: ${escapeHtml(game.away.abbreviation)} ahead ${percent(regulation.away)}%, tied ${percent(regulation.tie)}%, ${escapeHtml(game.home.abbreviation)} ahead ${percent(regulation.home)}%. Home by 2+ ${percent(shareOf(margins, (value) => value >= 2))}%. Away by 2+ ${percent(shareOf(margins, (value) => value <= -2))}%.</p>
     <p class="win-pct win-away">${percent(away)}%</p>
-    <p class="tie-line">OT or shootout ${percent(regulation.tie)}%</p>
+    <p class="tie-line">${game.sim?.plan?.postseason ? 'Playoff overtime' : 'OT or shootout'} ${percent(regulation.tie)}%</p>
     <p class="win-pct win-home">${percent(home)}%</p>
-    <p class="win-caption">Win chance, overtime and shootout included</p>
+    <p class="win-caption">Win chance, ${game.sim?.plan?.postseason ? 'playoff overtime' : 'overtime and shootout'} included</p>
   </div>`;
 }
 

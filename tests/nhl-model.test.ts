@@ -7,9 +7,11 @@ import {
   assistMixFor,
   crps,
   fitRatings,
+  DEFAULT_SETTINGS,
   goalieStarts,
   IDENTITY_CALIBRATION,
   planGame,
+  pregamePlan,
   playChance,
   playedDayBefore,
   playedRoster,
@@ -21,10 +23,8 @@ import { hasHistory, publishedSim, simBasis, simulationEarned } from '../scripts
 import { nhlSeason, summaryOf } from './helpers/nhl-season.ts';
 
 test('an NHL summary reads goals without the shootout winner, shots, ice time and the goalie of record', () => {
-  const { games } = nhlSeason(2, 9, 4);
-  const game = games[0]!;
-  game.home.score = game.home.goals + 1;
-  game.periods = 5;
+  const { games } = nhlSeason(12, 9, 4);
+  const game = games.find((g) => g.periods === 5 && g.home.score > g.away.score)!;
   const parsed = parseNhlSummary(summaryOf(game));
   assert.ok(parsed);
   assert.equal(parsed.periods, 5);
@@ -208,6 +208,40 @@ test('a lineup from a roster dresses twelve forwards and six defensemen and sits
   assert.ok(plan.home.skaters.some((skater) => skater.id === 'extra-f'));
   assert.equal(playedDayBefore(games, side.abbr, Date.parse(last.start_time) + 20 * 3_600_000), true);
   assert.equal(playedDayBefore(games, side.abbr, Date.parse(last.start_time) + 3 * 86_400_000), false);
+});
+
+test('the NHL pregame plan cannot read the target box to select goalies or skaters', () => {
+  const { games } = nhlSeason(24, 13, 8);
+  const target = games.at(-1)!;
+  const plan = pregamePlan(games, target, DEFAULT_SETTINGS);
+  assert.ok(plan.home.goalies.length > 1 && plan.home.goalies.every((goalie) => goalie.start < 1));
+  const swapped = structuredClone(target);
+  swapped.home.players = [];
+  swapped.away.players = [];
+  swapped.home.starter = 'introduced-after-puck-drop';
+  assert.deepEqual(pregamePlan([...games.slice(0, -1), swapped], swapped, DEFAULT_SETTINGS), plan);
+  assert.equal(playedDayBefore(games, target.home.abbr, Date.parse(target.start_time) + 48 * 3_600_000), false);
+});
+
+test('held-out game scores and ranges are invariant to changed inputs from the final evaluation date', () => {
+  const { games } = nhlSeason(18, 6, 6);
+  const original = walkForward(games, 60, [0.1, 0.25]);
+  const changed = structuredClone(games);
+  for (const game of changed.filter((game) => game.start_time === changed.at(-1)!.start_time)) {
+    for (const side of [game.home, game.away]) {
+      side.shots += 150;
+      side.goals += 20;
+      side.players = [];
+    }
+  }
+  const rescored = walkForward(changed, 60, [0.1, 0.25]);
+  assert.ok(original.games > 0 && Number.isFinite(original.baselineCombinedMae));
+  for (const field of ['games', 'from', 'through', 'winBrier', 'winLogLoss', 'marginMae', 'combinedMae', 'baselineCombinedMae'] as const) {
+    assert.equal(rescored[field], original[field], field);
+  }
+  assert.deepEqual(rescored.meanGoals, original.meanGoals);
+  assert.equal(rescored.coverage.margin, original.coverage.margin);
+  assert.equal(rescored.coverage.combined, original.coverage.combined);
 });
 
 test('CRPS rewards a sample centered on what happened', () => {

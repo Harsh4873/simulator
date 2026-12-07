@@ -160,7 +160,7 @@ function row(id: string, spec: { p: number; over?: number; under?: number; line?
     team: '1',
     tip: '2026-11-03T00:00:00Z',
     book: 'DraftKings',
-    open: { at: '2026-11-02T22:00:00Z', priced_at: '2026-11-02T20:00:00Z', line: spec.line ?? 10.5, over: spec.over ?? -110, under: spec.under ?? -110, p: spec.p, play: 0.97, min: 30 },
+    open: { at: '2026-11-02T22:00:00Z', priced_at: '2026-11-02T20:00:00Z', line: spec.line ?? 10.5, over: spec.over ?? -110, under: spec.under ?? -110, p: spec.p, play: 0.97, min: 30, issued: { at: '2026-11-02T22:00:00Z', pOver: spec.p, side: leanSide(spec.p, {over_odds: spec.over ?? -110, under_odds: spec.under ?? -110}).side, mapId: null, book: 'DraftKings' } },
     ...(spec.close ? { close: spec.close } : {}),
     ...(spec.void ? { result: { void: 'dnp' as const } } : spec.actual === null || spec.actual === undefined ? {} : { result: { actual: spec.actual, min: 30 } }),
   };
@@ -322,7 +322,7 @@ test('the picks step simulates only games that have not tipped, reuses an unchan
   const now = new Date('2026-11-02T22:30:00Z');
   const cardAt = '2026-11-02T22:00:00Z';
   const liveCard = { ...card, generated_at: cardAt, model_hash: 'm1', input_hash: 'i1' };
-  const pre = { ...game, date: '2026-11-02', status_state: 'pre', start_time: '2026-11-03T00:00:00Z' };
+  const pre = { ...game, date: '2026-11-02', completed: false, status_state: 'pre', start_time: '2026-11-03T00:00:00Z' };
   const started = { ...slate.games.find((item) => item.event_id !== game.event_id)!, date: '2026-11-02', status_state: 'in', start_time: '2026-11-02T22:00:00Z' };
   const liveSlate = { ...slate, generated_at: cardAt, games: [pre, started] };
   const startedRate = card.games.find((item) => item.event_id === started.event_id)!;
@@ -359,10 +359,10 @@ test('the picks step simulates only games that have not tipped, reuses an unchan
   const again = run(firstRun.picks, new Date('2026-11-02T23:00:00Z'));
   assert.equal(calls, 1);
   assert.equal(serializePicks(again.picks), serializePicks(firstRun.picks));
-  // A newer capture of the same price only moves the stamp.
+  // A newer capture updates the line feed, while the issued comparison keeps its quote timestamp.
   const restamped = run(firstRun.picks, new Date('2026-11-02T23:00:00Z'), feed.map((line) => ({ ...line, priced_at: '2026-11-02T22:45:00Z' })));
   assert.equal(calls, 1);
-  assert.equal(restamped.picks.leans[0].priced_at, '2026-11-02T22:45:00Z');
+  assert.equal(restamped.picks.leans[0].priced_at, firstRun.picks.leans[0].priced_at);
   // A moved line is a new comparison. The ledger keeps what it opened with and records the move as the close.
   // The feed leaves the old 17.5 row behind with its old stamp; only the rows from the newer capture are posted.
   const moved = [...feed.map((line) => ({ ...line, priced_at: line.athlete_id === first.athlete_id ? line.priced_at : '2026-11-02T22:50:00Z' })), { ...feed[0], line: 18.5, priced_at: '2026-11-02T22:50:00Z' }];
@@ -398,12 +398,80 @@ test('the picks step simulates only games that have not tipped, reuses an unchan
   assert.deepEqual(fresh.get('2026-11-02')!.rows.map((item) => item.a), [second.athlete_id]);
 });
 
+test('a tip reached while the slate is being simulated cannot open a newly issued comparison', () => {
+  const rate = card.games[0], start = '2026-11-03T00:00:00Z', date = '2026-11-02';
+  const pre = { ...game, event_id: rate.event_id, date, start_time: start, completed: false, status_state: 'pre' };
+  const now = new Date('2026-11-02T23:58:00Z');
+  const offer: BookLine = { event_id: pre.event_id, athlete_id: first.athlete_id, market: 'pts', line: 17.5,
+    over_odds: 100, under_odds: -120, priced_at: now.toISOString(), book: 'DraftKings' };
+  for (const clockReads of [[start, start], ['2026-11-02T23:59:00Z', start]]) {
+    const ledgers = new Map<string, LedgerFile>();
+    const result = buildPicks({ slate: { ...slate, games: [pre] }, card: { ...card, generated_at: now.toISOString() },
+      now, clock: () => new Date(clockReads.shift()!), previous: null, ledgers, events: new Map(), feed: [[offer]],
+      draws: () => new Map([[first.athlete_id, sample([20,20,20,10])]]) });
+    assert.equal(result.simulated, 1);
+    assert.equal(result.opened, 0);
+    assert.equal(ledgers.size, 0);
+    assert.deepEqual(result.picks.leans, []);
+  }
+  for (const archivedRate of [{ ...rate, frozen_at: now.toISOString() }, { ...rate, rebuilt: true as const }]) {
+    const ledgers = new Map<string, LedgerFile>();
+    const result = buildPicks({ slate: { ...slate, games: [pre] }, card: { ...card, games: [archivedRate], generated_at: now.toISOString() },
+      now, previous: null, ledgers, events: new Map(), feed: [[offer]],
+      draws: () => { throw new Error('A replay cannot produce a new live issue'); } });
+    assert.equal(result.opened, 0);
+    assert.deepEqual(result.picks.leans, []);
+  }
+
+});
+
+test('a changed map reissues an open comparison once and can never reprice its settled day', () => {
+  const date = '2026-11-02';
+  const pre = { ...game, date, completed: false, status_state: 'pre', start_time: '2026-11-03T00:00:00Z' };
+  const rateCard = { ...card, generated_at: '2026-11-02T20:00:00Z', model_version: 'family' };
+  const offer: BookLine = { event_id: pre.event_id, athlete_id: first.athlete_id, market: 'pts', line: 17.5,
+    over_odds: 115, under_odds: -145, priced_at: '2026-11-02T21:00:00Z', book: 'DraftKings' };
+  const mock = sample([20, 20, 20, 10]);
+  const ledgers = new Map<string, LedgerFile>();
+  const artifact = JSON.parse(readFileSync('data/prop-calibration/points.json', 'utf8'));
+  const map = (w: number, end = '2026-11-01') => new Map([['points' as const, { ...artifact, status: 'fitted',
+    method: 'temperature', params: {method: 'temperature', temperature: 1}, w,
+    model_version: 'family', fitted_through: '2026-10-31', validated_through: end }]]);
+  const run = (at: string, previous: PicksFile | null, calibration?: ReturnType<typeof map>) => buildPicks({
+    slate: { ...slate, games: [pre] }, card: rateCard, feed: [[offer]], ledgers,
+    events: new Map(), previous, now: new Date(at), draws: () => new Map([[first.athlete_id, mock]]), calibration,
+  });
+  const raw = run('2026-11-02T21:10:00Z', null);
+  const day = ledgers.get(date)!;
+  const row = day.rows[0];
+  const opening = structuredClone(row.open);
+  assert.deepEqual(opening.issued, { at:'2026-11-02T21:10:00.000Z',book:'DraftKings',side:'over',pOver:0.75,mapId:null });
+  const calibrated = run('2026-11-02T21:20:00Z', raw.picks, map(0.2));
+  assert.equal(calibrated.refreshed, 1);
+  assert.deepEqual(row.open, opening);
+  assert.match(row.last!.issued!.mapId!, /^[0-9a-f]{64}$/);
+  assert.ok(row.last!.issued!.pOver < opening.issued!.pOver);
+  const future = run('2026-11-02T21:30:00Z', calibrated.picks, map(0.2, date));
+  assert.equal(row.last!.issued!.pOver, opening.issued!.pOver);
+  assert.equal(row.last!.issued!.mapId, null);
+  const reissued = run('2026-11-02T21:40:00Z', future.picks, map(0.3));
+  assert.equal(reissued.refreshed, 1);
+  row.result = { actual: 20, min: 30 };
+  const written = serializeLedger(day);
+  const saved = run('2026-11-03T02:00:00Z', reissued.picks);
+  const changed = run('2026-11-03T03:00:00Z', saved.picks, map(0.9));
+  assert.deepEqual(saved.picks.record, changed.picks.record);
+  assert.equal(saved.picks.record.live.over.n + saved.picks.record.live.under.n, 1);
+  assert.equal(serializeLedger(day), written);
+  assert.deepEqual(parseLedger(written).rows[0].last, row.last);
+});
+
 test('a price for a player who is out does not force another simulation, and only the line or the odds do', () => {
   assert.ok(ruledOut);
   const now = new Date('2026-11-02T22:30:00Z');
   const cardAt = '2026-11-02T22:00:00Z';
   const liveCard = { ...card, generated_at: cardAt, model_hash: 'm1', input_hash: 'i1' };
-  const pre = { ...game, date: '2026-11-02', status_state: 'pre' as const, start_time: '2026-11-03T00:00:00Z' };
+  const pre = { ...game, date: '2026-11-02', completed: false, status_state: 'pre' as const, start_time: '2026-11-03T00:00:00Z' };
   const base = (athleteId: string, line: number, over = -110, under = -110): BookLine => ({ event_id: pre.event_id, athlete_id: athleteId, market: 'pts', line, over_odds: over, under_odds: under, priced_at: '2026-11-02T20:00:00Z', book: 'DraftKings', tip: pre.start_time });
   const feed: BookLine[] = [base(first.athlete_id, 17.5, 100, -120), base(ruledOut.athlete_id, 12.5)];
   let calls = 0;

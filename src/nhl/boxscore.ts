@@ -26,7 +26,7 @@ export interface NhlTeamBox {
   abbr: string;
   /** The final score, which counts a shootout win as one goal. */
   score: number;
-  /** Goals scored in regulation and overtime: the skaters' goals. */
+  /** Team goals scored in regulation and overtime, including goals by a goalie. */
   goals: number;
   shots: number;
   pp_goals: number;
@@ -214,14 +214,12 @@ export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
     if (!teamId || !abbr || score === null) return null;
     const stats = teamStats.find((item) => String(record(item?.team)?.id ?? '') === teamId)?.statistics;
     const players = teamLines(playerGroups.find((item) => String(record(item?.team)?.id ?? '') === teamId)?.statistics);
-    const skaterGoals = players.reduce((sum, line) => sum + line.goals, 0);
     const skaterShots = players.reduce((sum, line) => sum + line.shots, 0);
     return {
       id: teamId,
       abbr,
       score,
-      // Goals the skaters scored. A summary without player lines falls back to the score.
-      goals: players.length ? skaterGoals : score,
+      goals: score,
       shots: teamStat(stats, 'shotsTotal') ?? skaterShots,
       pp_goals: teamStat(stats, 'powerPlayGoals') ?? 0,
       pp_chances: teamStat(stats, 'powerPlayOpportunities') ?? 0,
@@ -243,11 +241,14 @@ export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
   const detail = typeof type?.shortDetail === 'string' ? type.shortDetail : typeof type?.detail === 'string' ? type.detail : '';
   const period = num(status?.period);
   const periods = /SO/i.test(detail) ? 5 : /OT/i.test(detail) ? 4 : period !== null && period >= 3 ? Math.min(5, period) : 3;
+  const seasonType = num(season?.type) ?? 2;
+  const shootout = seasonType === 2 && periods === 5;
+  if (shootout) (home.score > away.score ? home : away).goals -= 1;
   return {
     id,
     start_time: new Date(date).toISOString(),
     season: num(season?.year) ?? new Date(date).getUTCFullYear(),
-    season_type: num(season?.type) ?? 2,
+    season_type: seasonType,
     periods,
     neutral: competition.neutralSite === true,
     home,
@@ -302,6 +303,12 @@ export function packGame(game: NhlBoxGame, names: Record<string, string>): NhlCa
 }
 
 export function unpackGame(game: NhlCachedGame, cache: Pick<NhlCache, 'season' | 'names'>): NhlBoxGame {
+  const home = unpackTeam(game.home, cache.names);
+  const away = unpackTeam(game.away, cache.names);
+  // Older cache entries summed skater lines, dropping goals scored by a goalie.
+  home.goals = home.score;
+  away.goals = away.score;
+  if (game.season_type === 2 && game.periods === 5) (home.score > away.score ? home : away).goals -= 1;
   return {
     id: game.id,
     start_time: game.start_time,
@@ -309,8 +316,8 @@ export function unpackGame(game: NhlCachedGame, cache: Pick<NhlCache, 'season' |
     season_type: game.season_type,
     periods: game.periods,
     neutral: game.neutral,
-    home: unpackTeam(game.home, cache.names),
-    away: unpackTeam(game.away, cache.names),
+    home,
+    away,
   };
 }
 

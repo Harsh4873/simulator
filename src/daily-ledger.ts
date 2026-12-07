@@ -216,7 +216,7 @@ export function settleDailyPick(
   }
   // A team score can be final before the player box is available.
   if (!event) return finals.has(pick.eventId) ? null : unplayed();
-  if (event.unknownMinutes?.has(settle.athlete_id)) return null;
+  if (event.unknown_minutes?.includes(settle.athlete_id) || event.unknownMinutes?.has(settle.athlete_id)) return null;
   const box = event.players.find((player) => player.athlete_id === settle.athlete_id);
   if (!box || !(box.minutes > 0)) return { outcome: 'void', reason: 'dnp', units: 0, settled_at: at };
   const actual = settle.market === 'dd' || settle.market === 'td' ? milestone(box, settle.market) : boxValue(box, settle.market);

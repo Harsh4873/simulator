@@ -1,9 +1,10 @@
+import { captureNhlForecasts, type PregameNhlRecord } from '../src/nhl/forecast-record.ts';
 import { freezeStarted } from '../src/feed-freeze.ts';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { writeDailyLines } from './daily-lines-file.ts';
-import { archiveSnapshot, lineSnapshot, nhlLineArchivePath, parseNhlLineArchive, serializeNhlLineArchive, type ArchivedSnapshot } from '../src/nhl/line-archive.ts';
+import { archiveSnapshot, matchingPregameCompetition, lineSnapshot, nhlLineArchivePath, parseNhlLineArchive, serializeNhlLineArchive, type ArchivedSnapshot } from '../src/nhl/line-archive.ts';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { lineGame, nhlPropBetsUrl, nhlPropPlayers, parseNhlPropBets, type DailyLineGame } from '../src/daily-lines.ts';
 import type { FeedProjection } from '../src/feed.ts';
@@ -41,7 +42,7 @@ const SUMMARY = `${BASE}/summary`;
 const TEAMS = `${BASE}/teams`;
 const OUT = 'public/data/nhl.json';
 const CACHE = 'data/nhl-cache.json';
-export const NHL_MODEL_NAME = 'nhl-sim-v2';
+export const NHL_MODEL_NAME = 'nhl-sim-v3';
 const SIM_DRAWS = 10_000;
 /** A first run reads the season's scoreboards and box scores so far; later runs read only what finished since. */
 const SCOREBOARD_DAYS_PER_RUN = 300;
@@ -257,6 +258,8 @@ function publishedValidation(walk: WalkForwardResult): NhlFeedValidation {
     baseline_brier: walk.baselineBrier,
     margin_mae: walk.marginMae,
     combined_mae: walk.combinedMae,
+    baseline_combined_mae: walk.baselineCombinedMae,
+    mean_goals: { projected: round3(walk.meanGoals.projected), observed: round3(walk.meanGoals.observed) },
     goal_brier: walk.goalBrier,
     point_brier: walk.pointBrier,
     coverage: walk.coverage,
@@ -284,21 +287,31 @@ export function hasHistory(games: readonly NhlBoxGame[], abbr: string, asOf: num
   return games.some((game) => (game.home.abbr === abbr || game.away.abbr === abbr) && Date.parse(game.start_time) < asOf);
 }
 
-function publish(slate: NhlFeedSlate): void {
+function publish(slate: NhlFeedSlate, boxes: NhlBoxGame[], year: number, savedAt: Date): void {
   // A started game keeps the forecast it was published with before the start.
+  const released = { ...slate, generated_at: savedAt.toISOString() };
   const previous = existsSync(OUT) ? parseNhlSlate(readFileSync(OUT, 'utf8')) : null;
-  let games = freezeStarted(slate.games, previous, ['projection', 'projection_note', 'sim']);
-  let raw = `${JSON.stringify({ ...slate, games })}\n`;
+  let games = freezeStarted(slate.games, previous, ['projection', 'projection_note', 'sim'], savedAt);
+  let raw = `${JSON.stringify({ ...released, games })}\n`;
   if (!parseNhlSlate(raw)) {
     console.error('NHL pre-start forecasts failed validation; publishing the rebuild');
-    games = freezeStarted(slate.games, null, ['projection', 'projection_note', 'sim']);
-    raw = `${JSON.stringify({ ...slate, games })}\n`;
+    games = freezeStarted(slate.games, null, ['projection', 'projection_note', 'sim'], savedAt);
+    raw = `${JSON.stringify({ ...released, games })}\n`;
   }
   if (!parseNhlSlate(raw)) throw new Error('NHL slate failed validation');
   mkdirSync(dirname(OUT), { recursive: true });
   const tmp = `${OUT}.tmp`;
   writeFileSync(tmp, raw);
   renameSync(tmp, OUT);
+  const path = `data/nhl-forecasts/${year}.json`;
+  const stored: PregameNhlRecord[] = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [];
+  const archived = captureNhlForecasts(stored, {...slate, games}, boxes, savedAt);
+  const text = JSON.stringify(archived);
+  if (archived.length && text !== JSON.stringify(stored)) {
+    mkdirSync(dirname(path), {recursive: true});
+    writeFileSync(`${path}.tmp`, text + '\n');
+    renameSync(`${path}.tmp`, path);
+  }
 }
 
 async function rosterFor(teamId: string | null, summary: unknown, cache: Map<string, Promise<NhlRosterPlayer[] | null>>): Promise<RosterEntry[] | null> {
@@ -320,11 +333,13 @@ async function rosterFor(teamId: string | null, summary: unknown, cache: Map<str
 }
 
 export async function buildNhlSlate(now = new Date()): Promise<void> {
+  const began = Date.now();
+  const clock = () => new Date(now.getTime() + (Date.now() - began));
   const today = chicagoDate(now);
   const yesterday = shiftChicagoDate(today, -1);
   const laterDays = Array.from({ length: LATER_DAYS }, (_, index) => shiftChicagoDate(today, index + 1));
-  const [todayPayload, yesterdayPayload, ...laterPayloads] = await Promise.all([
-    getJson(`${SCOREBOARD}?dates=${stamp(today)}`),
+  const [todayBoard, yesterdayPayload, ...laterPayloads] = await Promise.all([
+    getJson(`${SCOREBOARD}?dates=${stamp(today)}`).then((payload) => ({ payload, observedAt: clock() })),
     getJson(`${SCOREBOARD}?dates=${stamp(yesterday)}`),
     ...laterDays.map((day) =>
       getJson(`${SCOREBOARD}?dates=${stamp(day)}`).catch((error: unknown) => {
@@ -333,6 +348,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       }),
     ),
   ]);
+  const todayPayload = todayBoard.payload;
   const seen = new Set<string>();
   const inWindow = (game: EspnGame, days: readonly string[]) => {
     if (seen.has(game.id)) return false;
@@ -402,21 +418,25 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
         }
         [home, away] = await Promise.all([rosterFor(game.home_id, summary, rosters), rosterFor(game.away_id, summary, rosters)]);
         options = {
-          home: { backToBack: playedDayBefore(boxGames, game.home.abbreviation, asOf) },
-          away: { backToBack: playedDayBefore(boxGames, game.away.abbreviation, asOf) },
+          home: { backToBack: playedDayBefore(boxGames, game.home.abbreviation, Date.parse(game.start_time)) },
+          away: { backToBack: playedDayBefore(boxGames, game.away.abbreviation, Date.parse(game.start_time)) },
         };
       }
       const built = planGame(boxGames, game.home.abbreviation, game.away.abbreviation, game.neutral_site, asOf, { home, away }, settings, options);
       // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
       const plans = { home: publishPlan(built.home), away: publishPlan(built.away) };
-      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), calibration, assistsPerGoal);
+      const postseason = game.season_type === 3;
+      const result = simulateGame(plans.home, plans.away, game.neutral_site, SIM_DRAWS, nhlSeed(game.id), calibration, assistsPerGoal, postseason);
       if (!played && game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) === today) {
-        const entry = lineGame(game, result.raw.margins, todayPayload, now, true);
+        const readAt = clock();
+        const candidate = lineGame(game, result.raw.margins, todayPayload, todayBoard.observedAt, true);
+        const entry = candidate && matchingPregameCompetition(candidate, todayPayload, readAt.toISOString()) ? candidate : null;
         // Bets wait for a model that passed its check; the market is still archived to grade it.
         if (entry && verified) {
           // DraftKings' player totals for the NHL player prop of the day. A missed feed posts no prop from this game.
           try {
-            const quotes = parseNhlPropBets(await getJson(nhlPropBetsUrl(game.id)), now.toISOString().replace(/\.\d{3}Z$/, 'Z'));
+            const response = await getJson(nhlPropBetsUrl(game.id));
+            const quotes = parseNhlPropBets(response, clock().toISOString());
             if (quotes.length) entry.props = {
               players: nhlPropPlayers(result.projection.players, result.raw.tally, (position, market) => ({
                 scale: biasFor(calibration, position as NhlPosition, market), spread: calibration.spread[market] ?? 1,
@@ -427,10 +447,11 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
             console.error(`NHL player props ${game.id} were not loaded: ${message(error)}`);
           }
         }
-        priced.push(verified ? entry : null);
-        if (entry) {
-          const at = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
-          snapshots.push({ game: { eventId: entry.eventId, start: entry.start, home: entry.home.abbreviation, away: entry.away.abbreviation }, snapshot: lineSnapshot(entry, todayPayload, result.projection.home_win, result.raw.combined, at) });
+        const at = clock().toISOString();
+        if (entry && Date.parse(at) < Date.parse(entry.start)) {
+          priced.push(verified ? entry : null);
+          const snapshot = lineSnapshot(entry, todayPayload, result.projection.home_win, result.raw.combined, at, todayBoard.observedAt.toISOString());
+          if (snapshot) snapshots.push({ game: { eventId: entry.eventId, start: entry.start, home: entry.home.abbreviation, away: entry.away.abbreviation }, snapshot });
         }
       }
       const homeWin = result.projection.home_win;
@@ -443,7 +464,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       const note = played
         ? 'Simulated from box scores before puck drop, with the lineup and goalie that played. Not a spread or a total.'
         : 'Simulated from box scores before puck drop, with this game\'s injury report. The starting goalie is a chance, not a confirmation. Not a spread or a total.';
-      const plan = { neutral: game.neutral_site, home: plans.home, away: plans.away, calibration: publishCalibration(calibration), assists_per_goal: assistsPerGoal };
+      const plan = { neutral: game.neutral_site, postseason, home: plans.home, away: plans.away, calibration: publishCalibration(calibration), assists_per_goal: assistsPerGoal };
       return { ...base, projection, projection_note: note, sim: { ...publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)), plan } };
     } catch (error) {
       console.error(`NHL simulation ${game.id} failed: ${message(error)}`);
@@ -455,7 +476,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
   const later: NhlFeedGame[] = [];
   for (const game of upcoming.sort((a, b) => a.start_time.localeCompare(b.start_time))) later.push(await card(game));
   const note = verified
-    ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times from ${boxGames.length} completed ${year - 1}-${String(year).slice(2)} box scores. Goals and shots come from each team's offense and defense ratings and the likely starting goalie's save rate; a draw plays regulation, a pulled goalie, overtime and a shootout. Each skater's shots, goals and assists come from his recent share of his team's. Injured players sit and day-to-day players dress three games in five. Win chances, ranges and goal and point chances are calibrated on earlier games. No market line was used.`
+    ? `Each game is played ${SIM_DRAWS.toLocaleString('en-US')} times from ${boxGames.length} completed ${year - 1}-${String(year).slice(2)} box scores. Goals and shots come from each team's offense and defense ratings and the likely starting goalie's save rate; a draw plays regulation and overtime, with shootouts in the regular season and sudden death in the playoffs. Each skater's shots, goals and assists come from his recent share of his team's. Injured players sit and day-to-day players dress three games in five. The retrospective check uses prior appearances and fits its settings and calibration before the evaluation dates. Fixed rules for scoring were developed using this season. No market line was used.`
     : 'Baseline simulation from box scores, not yet checked against home ice. No calibration and no bets.';
   writeDailyLines('nhl', priced, now);
   if (snapshots.length) {
@@ -479,7 +500,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
     games,
     later,
     model: { fitted: verified, name: NHL_MODEL_NAME, note, validation: walk ? publishedValidation(walk) : null },
-  });
+  }, boxGames, year, clock());
   console.log(
     `NHL slate: ${games.length} games in ${yesterday}..${today}, ${later.length} later; ${boxGames.length} box scores (${boxGames.length - before} new)${
       walk ? `, walk-forward Brier ${walk.winBrier} vs ${walk.baselineBrier} home ice on ${walk.games} games, settings ${JSON.stringify(walk.settings)}, calibration ${JSON.stringify(walk.calibration)}` : ''

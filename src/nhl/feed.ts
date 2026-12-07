@@ -92,6 +92,7 @@ export interface NhlFeedSim {
 }
 
 export interface NhlFeedPlan {
+  postseason?: boolean;
   neutral: boolean;
   home: TeamPlan;
   away: TeamPlan;
@@ -127,6 +128,8 @@ export interface NhlFeedValidation {
   baseline_brier: number;
   margin_mae: number;
   combined_mae: number;
+  baseline_combined_mae?: number;
+  mean_goals?: { projected: number; observed: number };
   goal_brier: number;
   point_brier: number;
   coverage: Partial<Record<NhlFeedStat | 'margin' | 'combined', number>>;
@@ -322,12 +325,12 @@ function calibrationOf(value: unknown): PublishedNhlCalibration | null {
 function planOf(value: unknown): NhlFeedPlan | null | undefined {
   if (value === null) return null;
   const row = record(value);
-  if (!row || typeof row.neutral !== 'boolean' || !within(row.assists_per_goal, 0.5, 2.5)) return undefined;
+  if (!row || typeof row.neutral !== 'boolean' || (row.postseason !== undefined && typeof row.postseason !== 'boolean') || !within(row.assists_per_goal, 0.5, 2.5)) return undefined;
   const home = teamPlanOf(row.home);
   const away = teamPlanOf(row.away);
   const calibration = calibrationOf(row.calibration);
   if (!home || !away || !calibration) return undefined;
-  return { neutral: row.neutral, home, away, calibration, assists_per_goal: row.assists_per_goal };
+  return { neutral: row.neutral, ...(row.postseason === undefined ? {} : { postseason: row.postseason }), home, away, calibration, assists_per_goal: row.assists_per_goal };
 }
 
 function simOf(value: unknown): NhlFeedSim | null | undefined {
@@ -410,6 +413,13 @@ function validationOf(value: unknown): NhlFeedValidation | null | undefined {
   const row = record(value);
   if (!row || !Number.isInteger(row.games)) return undefined;
   for (const key of ['win_brier', 'baseline_brier', 'margin_mae', 'combined_mae', 'goal_brier', 'point_brier']) if (!finite(row[key])) return undefined;
+  if (row.baseline_combined_mae !== undefined && (!finite(row.baseline_combined_mae) || row.baseline_combined_mae < 0)) return undefined;
+  let meanGoals: NhlFeedValidation['mean_goals'];
+  if (row.mean_goals !== undefined) {
+    const means = record(row.mean_goals);
+    if (!means || !finite(means.projected) || !finite(means.observed) || means.projected < 0 || means.observed < 0) return undefined;
+    meanGoals = { projected: means.projected, observed: means.observed };
+  }
   const day = (item: unknown) => item === null || (typeof item === 'string' && DAY.test(item));
   if (!day(row.from) || !day(row.through)) return undefined;
   const coverage = statMap(row.coverage, (item) => (chance(item) ? item : null), ['margin', 'combined']);
@@ -423,6 +433,8 @@ function validationOf(value: unknown): NhlFeedValidation | null | undefined {
     baseline_brier: row.baseline_brier as number,
     margin_mae: row.margin_mae as number,
     combined_mae: row.combined_mae as number,
+    ...(row.baseline_combined_mae === undefined ? {} : { baseline_combined_mae: row.baseline_combined_mae as number }),
+    ...(meanGoals ? { mean_goals: meanGoals } : {}),
     goal_brier: row.goal_brier as number,
     point_brier: row.point_brier as number,
     coverage,
@@ -592,5 +604,10 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const windowHtml = [today, yesterday].map((day) => (byDate.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDate.get(day)!, !slate.model.fitted) : '')).join('');
   const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows, !slate.model.fitted)).join('');
   const empty = `<p class="state">${current ? 'No NHL games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
-  return `${stale}${head}${windowHtml || empty}${later}`;
+  const validation = slate.model.validation;
+  const means = validation?.mean_goals;
+  const scoring = means ? ` Average goals per game were ${means.projected.toFixed(2)} projected and ${means.observed.toFixed(2)} observed.` : '';
+  const check = validation?.baseline_combined_mae !== undefined
+    ? `<details class="method"><summary>Historical model check</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}. Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
+  return `${stale}${head}${windowHtml || empty}${later}${check}`;
 }

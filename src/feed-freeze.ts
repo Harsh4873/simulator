@@ -6,6 +6,8 @@ export interface FreezableCard {
   id: string;
   start_time: string;
   status: string;
+  home?: unknown;
+  away?: unknown;
   sim?: unknown;
   /** Generation time of the pre-start forecast this card still shows. */
   frozen_at?: string;
@@ -33,6 +35,12 @@ function preStart(previous: PublishedFile | null, game: FreezableCard): { row: R
   const rows = [previous.games, previous.later as unknown].flatMap((list) => (Array.isArray(list) ? list.filter(isRow) : []));
   const row = rows.find((item) => item.id === game.id);
   if (!row || typeof row.start_time !== 'string' || Date.parse(row.start_time) !== Date.parse(game.start_time)) return null;
+  for (const side of ['home', 'away'] as const) {
+    const priorTeam = row[side];
+    const currentTeam = game[side];
+    if (isRow(currentTeam) && typeof currentTeam.abbreviation === 'string' &&
+        (!isRow(priorTeam) || priorTeam.abbreviation !== currentTeam.abbreviation)) return null;
+  }
   if (typeof row.frozen_at === 'string' && Date.parse(row.frozen_at) < Date.parse(game.start_time)) return { row, at: row.frozen_at };
   const generated = typeof previous.generated_at === 'string' ? previous.generated_at : null;
   if (row.status === 'scheduled' && row.rebuilt !== true && generated && Date.parse(generated) < Date.parse(game.start_time)) return { row, at: generated };
@@ -43,9 +51,9 @@ function preStart(previous: PublishedFile | null, game: FreezableCard): { row: R
  * Replaces each started game's forecast fields (`keys`) with the ones it carried before the start, and copies the new
  * build's player actuals onto the frozen players. A started game with nothing saved is marked rebuilt.
  */
-export function freezeStarted<G extends FreezableCard>(games: G[], previous: PublishedFile | null, keys: readonly (keyof G & string)[]): G[] {
+export function freezeStarted<G extends FreezableCard>(games: G[], previous: PublishedFile | null, keys: readonly (keyof G & string)[], issuedAt?: Date): G[] {
   return games.map((game) => {
-    if (game.status === 'scheduled') return game;
+    if (game.status === 'scheduled' && (!issuedAt || issuedAt.getTime() < Date.parse(game.start_time))) return game;
     const saved = preStart(previous, game);
     if (!saved) return { ...game, frozen_at: undefined, rebuilt: true };
     const out: G = { ...game, rebuilt: undefined, frozen_at: saved.at };
