@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T20:31:12Z",
+  "generated_at": "2026-12-07T21:01:14Z",
   "date": "2026-12-07",
   "iterations": 10000,
   "model_version": "possessions-v11",
@@ -11,9 +11,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-07T20:31:12Z",
-  "generator_sha": "9131915531eb719d1138419c475262a029b958e1",
-  "input_hash": "70192e91af96789dbfec7480a1dc74f048e2d25b1ad9a885d3e8f1dbb9a947ad",
+  "source_cutoff": "2026-12-07T21:01:14Z",
+  "generator_sha": "f1121c258a3d06e379ed29081593c39aa29c6173",
+  "input_hash": "d9782d560ae97807146bb2f2fe40b7778877046ccae261a83628427f6e352bb2",
   "model_hash": "e25234996b8ecc9edbcfb248cd5a39647fcdb624d3bb353a2856a29a39b5b366",
   "columns": [
     "min",
@@ -63501,7 +63501,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -63699,7 +63699,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -63897,7 +63897,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -64095,7 +64095,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -64293,12 +64293,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9806540119158064,
+          "points_scale": 0.9806547258993046,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "starter",
@@ -64334,8 +64334,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 34.68038672045337,
-          "fga_per_min": 0.4338349638966325,
-          "fta_per_min": 0.18637088327450127,
+          "fga_per_min": 0.4338352797582936,
+          "fta_per_min": 0.18637101896530922,
           "shooting_posterior": {
             "share": [
               147.8700085730135,
@@ -64351,7 +64351,7 @@
             ]
           },
           "tpa_given_fga": 0.2968085278462736,
-          "fg2_pct": 0.5615180279078358,
+          "fg2_pct": 0.5615159446914832,
           "tp_pct": 0.33011054592207,
           "ft_pct": 0.7462028144416516,
           "reb_per_min": 0.29030548141887436,
@@ -64362,7 +64362,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4066261.png",
           "typical_minutes": 33.476190476190474,
           "role_prior_games": 1,
-          "orb_share": 0.24582723164122358,
+          "orb_share": 0.24582675683126481,
           "closing_rate": 0.525,
           "starter_rate": 1,
           "minutes_residual_sd": 6.117188000754904,
@@ -64491,7 +64491,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -64689,7 +64689,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -64887,12 +64887,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0009665942424488,
+          "points_scale": 1.0002692142110057,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -64928,8 +64928,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 4.597080619375585,
-          "fga_per_min": 0.2775528103315934,
-          "fta_per_min": 0.11797465652589174,
+          "fga_per_min": 0.2785929231230916,
+          "fta_per_min": 0.11788601493239388,
           "shooting_posterior": {
             "share": [
               7.590956089386086,
@@ -64945,18 +64945,18 @@
             ]
           },
           "tpa_given_fga": 0.17252172930422924,
-          "fg2_pct": 0.5676589873674885,
+          "fg2_pct": 0.5676496912449596,
           "tp_pct": 0.3433024698004804,
           "ft_pct": 0.730059873024837,
-          "reb_per_min": 0.3290429027046454,
-          "stl_per_min": 0.01285171910372465,
-          "blk_per_min": 0.04445885603040208,
-          "tov_per_min": 0.0801337829734324,
-          "ast_per_min": 0.034067626855128694,
+          "reb_per_min": 0.32909725509355087,
+          "stl_per_min": 0.0125636049843225,
+          "blk_per_min": 0.0447091197573947,
+          "tov_per_min": 0.07994910642996811,
+          "ast_per_min": 0.03359035796015604,
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4278076.png",
           "typical_minutes": 0.6666666666666666,
           "role_prior_games": 1,
-          "orb_share": 0.31928790110767913,
+          "orb_share": 0.3192856681102159,
           "closing_rate": 0.075,
           "starter_rate": 0,
           "minutes_residual_sd": 7.245007112977876,
@@ -65085,7 +65085,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -65283,7 +65283,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -65481,7 +65481,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -65679,12 +65679,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9931550507786052,
+          "points_scale": 0.993016141009428,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -65720,8 +65720,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 2,
-          "fga_per_min": 0.24151474463530606,
-          "fta_per_min": 0.10016427597331516,
+          "fga_per_min": 0.24678485228915703,
+          "fta_per_min": 0.10012254095904849,
           "shooting_posterior": {
             "share": [
               3.9827265136476293,
@@ -65737,18 +65737,18 @@
             ]
           },
           "tpa_given_fga": 0.3829544724661182,
-          "fg2_pct": 0.5681518618877643,
+          "fg2_pct": 0.5681379484858335,
           "tp_pct": 0.34173051330672966,
           "ft_pct": 0.7538535263527882,
-          "reb_per_min": 0.3348304038833738,
-          "stl_per_min": 0.01952039780468688,
-          "blk_per_min": 0.0540115511196331,
-          "tov_per_min": 0.07600114432468617,
-          "ast_per_min": 0.06322062475203333,
+          "reb_per_min": 0.3350658217606209,
+          "stl_per_min": 0.018272481829686008,
+          "blk_per_min": 0.055095524732330065,
+          "tov_per_min": 0.0752012501394402,
+          "ast_per_min": 0.06115341791176019,
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4700818.png",
           "typical_minutes": 0,
           "role_prior_games": 1,
-          "orb_share": 0.3329277304264711,
+          "orb_share": 0.33291852893692436,
           "closing_rate": 0.125,
           "starter_rate": null,
           "minutes_residual_sd": null,
@@ -65877,7 +65877,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -66075,7 +66075,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -66273,7 +66273,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -66471,7 +66471,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -66669,7 +66669,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -66867,7 +66867,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -67065,7 +67065,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -67263,7 +67263,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -67461,12 +67461,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.00083077851154,
+          "points_scale": 1.0008322913103904,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "interior",
@@ -67502,8 +67502,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 26.950600822240677,
-          "fga_per_min": 0.32319049981138126,
-          "fta_per_min": 0.10379860988568107,
+          "fga_per_min": 0.32319098832774895,
+          "fta_per_min": 0.10379876678175289,
           "shooting_posterior": {
             "share": [
               0.11775094882456597,
@@ -67519,7 +67519,7 @@
             ]
           },
           "tpa_given_fga": 0.0005010678673385786,
-          "fg2_pct": 0.5656164341026669,
+          "fg2_pct": 0.5656134854378366,
           "tp_pct": 0.36462177944312296,
           "ft_pct": 0.7016747227947285,
           "reb_per_min": 0.36104662409404953,
@@ -67530,7 +67530,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4017837.png",
           "typical_minutes": 19.318181818181817,
           "role_prior_games": 1,
-          "orb_share": 0.339046852313129,
+          "orb_share": 0.339046239584778,
           "closing_rate": 0.05660377358490566,
           "starter_rate": 1,
           "minutes_residual_sd": 6.117188000754904,
@@ -67659,12 +67659,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0040925399998877,
+          "points_scale": 1.004093695217562,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "perimeter",
@@ -67700,8 +67700,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 15.710155032670873,
-          "fga_per_min": 0.35154610589669394,
-          "fta_per_min": 0.06025601493493318,
+          "fga_per_min": 0.3515465103537123,
+          "fta_per_min": 0.06025608426003089,
           "shooting_posterior": {
             "share": [
               127.93974104272826,
@@ -67717,7 +67717,7 @@
             ]
           },
           "tpa_given_fga": 0.580488843206571,
-          "fg2_pct": 0.6793009723901221,
+          "fg2_pct": 0.6792952865343939,
           "tp_pct": 0.3498420414836383,
           "ft_pct": 0.8002856198911722,
           "reb_per_min": 0.19198435477675294,
@@ -67728,7 +67728,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4065731.png",
           "typical_minutes": 11.863636363636363,
           "role_prior_games": 1,
-          "orb_share": 0.22655659729108624,
+          "orb_share": 0.22655542692618774,
           "closing_rate": 0.4339622641509434,
           "starter_rate": 0.29411764705882354,
           "minutes_residual_sd": 7.245007112977876,
@@ -67857,7 +67857,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -68055,7 +68055,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -68253,7 +68253,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -68451,7 +68451,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -68649,7 +68649,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -68847,7 +68847,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -69045,7 +69045,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -69243,7 +69243,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -69441,7 +69441,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -69639,7 +69639,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -69837,7 +69837,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -70035,7 +70035,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         }
       ],
@@ -72232,7 +72232,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -72430,7 +72430,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -72628,7 +72628,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -72826,7 +72826,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -73024,12 +73024,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0087681321820852,
+          "points_scale": 1.008769017639966,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "perimeter",
@@ -73065,8 +73065,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 31.930527079499306,
-          "fga_per_min": 0.47107011191827736,
-          "fta_per_min": 0.0832402957507925,
+          "fga_per_min": 0.4710705254055097,
+          "fta_per_min": 0.08324036881592364,
           "shooting_posterior": {
             "share": [
               232.94718196337277,
@@ -73082,7 +73082,7 @@
             ]
           },
           "tpa_given_fga": 0.4469439408353276,
-          "fg2_pct": 0.4698644059305337,
+          "fg2_pct": 0.4698619601520802,
           "tp_pct": 0.3558718802873428,
           "ft_pct": 0.7492500069473916,
           "reb_per_min": 0.24465495742792834,
@@ -73093,7 +73093,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4396971.png",
           "typical_minutes": 31.95,
           "role_prior_games": 1,
-          "orb_share": 0.18542088773989954,
+          "orb_share": 0.18542025465995446,
           "closing_rate": 0.125,
           "starter_rate": 1,
           "minutes_residual_sd": 6.117188000754904,
@@ -73222,7 +73222,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -73420,7 +73420,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -73618,12 +73618,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0020791424009048,
+          "points_scale": 1.0020811941472962,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "interior",
@@ -73659,8 +73659,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 18.555754761862882,
-          "fga_per_min": 0.18912681821964256,
-          "fta_per_min": 0.07441102237977826,
+          "fga_per_min": 0.18912720545479234,
+          "fta_per_min": 0.07441117473555556,
           "shooting_posterior": {
             "share": [
               1.1079870824177855,
@@ -73676,7 +73676,7 @@
             ]
           },
           "tpa_given_fga": 0.00929519364444451,
-          "fg2_pct": 0.6613876924954305,
+          "fg2_pct": 0.6613826962440832,
           "tp_pct": 0.378565283649457,
           "ft_pct": 0.7443414168682565,
           "reb_per_min": 0.26802951763981486,
@@ -73687,7 +73687,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4576060.png",
           "typical_minutes": 17.05,
           "role_prior_games": 1,
-          "orb_share": 0.47622946337335814,
+          "orb_share": 0.4762285998031418,
           "closing_rate": 0.225,
           "starter_rate": 0.15789473684210525,
           "minutes_residual_sd": 7.245007112977876,
@@ -73816,7 +73816,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -74014,7 +74014,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -74212,12 +74212,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9818944822821116,
+          "points_scale": 0.9810703079695094,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -74253,8 +74253,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 8.000904602843065,
-          "fga_per_min": 0.25832548195042,
-          "fta_per_min": 0.10524540491511185,
+          "fga_per_min": 0.2602752064685409,
+          "fta_per_min": 0.10514769352603792,
           "shooting_posterior": {
             "share": [
               7.985332956424767,
@@ -74270,18 +74270,18 @@
             ]
           },
           "tpa_given_fga": 0.32198923211390185,
-          "fg2_pct": 0.534539687538579,
+          "fg2_pct": 0.5345278179132031,
           "tp_pct": 0.33865431286453823,
           "ft_pct": 0.7587755311879808,
-          "reb_per_min": 0.32888355042144773,
-          "stl_per_min": 0.014680008934774781,
-          "blk_per_min": 0.04829619219826667,
-          "tov_per_min": 0.06909140429139589,
-          "ast_per_min": 0.06018778217915678,
+          "reb_per_min": 0.32898644007210337,
+          "stl_per_min": 0.014235828294023445,
+          "blk_per_min": 0.04874484172451682,
+          "tov_per_min": 0.06870678620681803,
+          "ast_per_min": 0.059422234195462255,
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4701225.png",
           "typical_minutes": 0.6,
           "role_prior_games": 1,
-          "orb_share": 0.38224657647081645,
+          "orb_share": 0.3822424393669892,
           "closing_rate": 0.025,
           "starter_rate": 0,
           "minutes_residual_sd": 7.245007112977876,
@@ -74410,7 +74410,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -74608,7 +74608,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -74806,7 +74806,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -75004,7 +75004,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -75202,7 +75202,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -75400,7 +75400,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -75598,7 +75598,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -75796,12 +75796,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0027932802533188,
+          "points_scale": 1.0027949904005788,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "interior",
@@ -75837,8 +75837,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 28.023915044389042,
-          "fga_per_min": 0.2736518002207446,
-          "fta_per_min": 0.08592116287470834,
+          "fga_per_min": 0.27365226690204925,
+          "fta_per_min": 0.08592130940325432,
           "shooting_posterior": {
             "share": [
               0.11516490478270804,
@@ -75854,7 +75854,7 @@
             ]
           },
           "tpa_given_fga": 0.0005701232910035051,
-          "fg2_pct": 0.6066670106493297,
+          "fg2_pct": 0.6066636758498193,
           "tp_pct": 0.36462177944312296,
           "ft_pct": 0.661303383401351,
           "reb_per_min": 0.2847174733663658,
@@ -75865,7 +75865,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/3134908.png",
           "typical_minutes": 23,
           "role_prior_games": 1,
-          "orb_share": 0.34148972099037683,
+          "orb_share": 0.3414889011956092,
           "closing_rate": 0.17647058823529413,
           "starter_rate": 0.8421052631578947,
           "minutes_residual_sd": 6.117188000754904,
@@ -75994,7 +75994,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -76192,7 +76192,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -76390,7 +76390,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -76588,7 +76588,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -76786,7 +76786,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -76984,7 +76984,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -77182,7 +77182,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -77380,12 +77380,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9587155963302753,
+          "points_scale": 0.9587155963302754,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -77420,9 +77420,9 @@
           "shooting_games": 1,
           "missing_shooting": false,
           "thin_sample": true,
-          "minutes_mean": 14.66191112041798,
-          "fga_per_min": 0.21222447652377183,
-          "fta_per_min": 0.08103862097847371,
+          "minutes_mean": 14.666995612556624,
+          "fga_per_min": 0.2171287546146645,
+          "fta_per_min": 0.08101476132214132,
           "shooting_posterior": {
             "share": [
               3.9825684851168393,
@@ -77438,18 +77438,18 @@
             ]
           },
           "tpa_given_fga": 0.3982568485116839,
-          "fg2_pct": 0.5580014447271846,
+          "fg2_pct": 0.5579874385692409,
           "tp_pct": 0.34173051330672966,
           "ft_pct": 0.7522318174849684,
-          "reb_per_min": 0.26180456279996117,
-          "stl_per_min": 0.020761173657465992,
-          "blk_per_min": 0.05424524612878929,
-          "tov_per_min": 0.07861969132425137,
-          "ast_per_min": 0.050456204403350885,
+          "reb_per_min": 0.2620195850698079,
+          "stl_per_min": 0.019433936347747923,
+          "blk_per_min": 0.055338961442669685,
+          "tov_per_min": 0.07786286065393698,
+          "ast_per_min": 0.04841793092602902,
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4432586.png",
           "typical_minutes": 0.42857142857142855,
           "role_prior_games": 1,
-          "orb_share": 0.3261961672947065,
+          "orb_share": 0.32618549356683224,
           "closing_rate": 0,
           "starter_rate": 0,
           "minutes_residual_sd": 7.245007112977876,
@@ -77578,7 +77578,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -77776,7 +77776,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -77974,7 +77974,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -78172,7 +78172,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -78370,7 +78370,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -78568,7 +78568,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -78766,7 +78766,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -78964,7 +78964,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         }
       ],
@@ -81161,12 +81161,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.034527565592811,
+          "points_scale": 1.0345295934632455,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -81202,8 +81202,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 12.811724437153288,
-          "fga_per_min": 0.3749035940068958,
-          "fta_per_min": 0.14652077976019393,
+          "fga_per_min": 0.37490432888911585,
+          "fta_per_min": 0.14652106696873934,
           "shooting_posterior": {
             "share": [
               49.98454886519617,
@@ -81219,7 +81219,7 @@
             ]
           },
           "tpa_given_fga": 0.3520038652478603,
-          "fg2_pct": 0.5563427295391682,
+          "fg2_pct": 0.556336973583849,
           "tp_pct": 0.3717243368090573,
           "ft_pct": 0.7507440517585092,
           "reb_per_min": 0.2262394689866105,
@@ -81230,7 +81230,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/3150844.png",
           "typical_minutes": 13.80952380952381,
           "role_prior_games": 1,
-          "orb_share": 0.2631358242241156,
+          "orb_share": 0.26313385490162955,
           "closing_rate": 0.034482758620689655,
           "starter_rate": 0,
           "minutes_residual_sd": 7.245007112977876,
@@ -81359,7 +81359,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -81557,7 +81557,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -81755,12 +81755,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9865333424076069,
+          "points_scale": 0.9865347815083989,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "starter",
@@ -81796,8 +81796,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 25.187133434591992,
-          "fga_per_min": 0.28636777189193685,
-          "fta_per_min": 0.11050464667132644,
+          "fga_per_min": 0.2863681896295536,
+          "fta_per_min": 0.11050480786945094,
           "shooting_posterior": {
             "share": [
               31.876863816965958,
@@ -81813,7 +81813,7 @@
             ]
           },
           "tpa_given_fga": 0.14622414594938513,
-          "fg2_pct": 0.6079683884310977,
+          "fg2_pct": 0.6079648751807774,
           "tp_pct": 0.345563629694849,
           "ft_pct": 0.7388466243080958,
           "reb_per_min": 0.32536355887844476,
@@ -81824,7 +81824,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4432194.png",
           "typical_minutes": 24.714285714285715,
           "role_prior_games": 1,
-          "orb_share": 0.43010487301542094,
+          "orb_share": 0.43010417171924,
           "closing_rate": 0.1896551724137931,
           "starter_rate": 1,
           "minutes_residual_sd": 6.117188000754904,
@@ -81953,7 +81953,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -82151,7 +82151,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -82349,7 +82349,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -82547,7 +82547,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -82745,7 +82745,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -82943,7 +82943,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -83141,7 +83141,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -83339,7 +83339,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -83537,7 +83537,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -83735,7 +83735,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -83933,7 +83933,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -84131,7 +84131,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -84329,7 +84329,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -84527,7 +84527,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -84725,7 +84725,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -84923,7 +84923,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -85121,12 +85121,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9880852163481099,
+          "points_scale": 0.9880866810946601,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -85162,8 +85162,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 21.654259174380133,
-          "fga_per_min": 0.2927934727999941,
-          "fta_per_min": 0.11987022490048266,
+          "fga_per_min": 0.29279390683971274,
+          "fta_per_min": 0.11987040259719899,
           "shooting_posterior": {
             "share": [
               7.7865667426157685,
@@ -85179,7 +85179,7 @@
             ]
           },
           "tpa_given_fga": 0.043114987500641015,
-          "fg2_pct": 0.5712013309864801,
+          "fg2_pct": 0.5711976256536907,
           "tp_pct": 0.33883294722664187,
           "ft_pct": 0.7054138616819972,
           "reb_per_min": 0.24562428259450134,
@@ -85190,7 +85190,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4278067.png",
           "typical_minutes": 10.857142857142858,
           "role_prior_games": 1,
-          "orb_share": 0.33876815823437656,
+          "orb_share": 0.33876728190203875,
           "closing_rate": 0.07407407407407407,
           "starter_rate": 0.18181818181818182,
           "minutes_residual_sd": 7.245007112977876,
@@ -85319,7 +85319,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -85517,7 +85517,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -85715,7 +85715,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -85913,7 +85913,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -86111,12 +86111,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9965441703991448,
+          "points_scale": 0.9962269564966322,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -86152,8 +86152,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 6.25,
-          "fga_per_min": 0.24445125552862537,
-          "fta_per_min": 0.0821284884223368,
+          "fga_per_min": 0.24936288558483818,
+          "fta_per_min": 0.08207817293782402,
           "shooting_posterior": {
             "share": [
               4.382686134865146,
@@ -86169,18 +86169,18 @@
             ]
           },
           "tpa_given_fga": 0.39842601226046787,
-          "fg2_pct": 0.5668063014477507,
+          "fg2_pct": 0.5667924339646381,
           "tp_pct": 0.3419611465119535,
           "ft_pct": 0.7522318174849684,
-          "reb_per_min": 0.29143597091792545,
-          "stl_per_min": 0.022602532543149433,
-          "blk_per_min": 0.0453649426086946,
-          "tov_per_min": 0.060917770088166165,
-          "ast_per_min": 0.06493647309467551,
+          "reb_per_min": 0.29165655694830167,
+          "stl_per_min": 0.02152288687104962,
+          "blk_per_min": 0.04653678401187529,
+          "tov_per_min": 0.06007660431801053,
+          "ast_per_min": 0.06300575989633139,
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4593049.png",
           "typical_minutes": 0,
           "role_prior_games": 1,
-          "orb_share": 0.3390705252728764,
+          "orb_share": 0.33906064219151133,
           "closing_rate": 0,
           "starter_rate": null,
           "minutes_residual_sd": null,
@@ -86309,7 +86309,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -86507,7 +86507,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -86705,7 +86705,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -86903,7 +86903,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -87101,7 +87101,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -87299,7 +87299,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -87497,7 +87497,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -87695,7 +87695,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -87893,7 +87893,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -88091,7 +88091,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         }
       ],
@@ -90288,12 +90288,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0069531414609834,
+          "points_scale": 1.0069545324694775,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "perimeter",
@@ -90329,8 +90329,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 24.0625,
-          "fga_per_min": 0.47716456464569085,
-          "fta_per_min": 0.18926605009668818,
+          "fga_per_min": 0.4771652238024432,
+          "fta_per_min": 0.18926631154945345,
           "shooting_posterior": {
             "share": [
               37.3440327386581,
@@ -90346,7 +90346,7 @@
             ]
           },
           "tpa_given_fga": 0.42630174359198747,
-          "fg2_pct": 0.5412456721037445,
+          "fg2_pct": 0.5412377140594584,
           "tp_pct": 0.3632533040278167,
           "ft_pct": 0.8269304430899409,
           "reb_per_min": 0.23091208420620157,
@@ -90357,7 +90357,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/3102531.png",
           "typical_minutes": 0,
           "role_prior_games": 1,
-          "orb_share": 0.2594922044457849,
+          "orb_share": 0.2594897450614821,
           "closing_rate": 0.05714285714285714,
           "starter_rate": null,
           "minutes_residual_sd": null,
@@ -90486,7 +90486,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -90684,12 +90684,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9535061442960103,
+          "points_scale": 0.9535075153319981,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "perimeter",
@@ -90725,8 +90725,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 17.78250860705393,
-          "fga_per_min": 0.2992954740932055,
-          "fta_per_min": 0.02290256893116018,
+          "fga_per_min": 0.29929590444687276,
+          "fta_per_min": 0.02290260186251191,
           "shooting_posterior": {
             "share": [
               103.34040935378829,
@@ -90742,7 +90742,7 @@
             ]
           },
           "tpa_given_fga": 0.6466859158559968,
-          "fg2_pct": 0.5201748029888679,
+          "fg2_pct": 0.5201672862672523,
           "tp_pct": 0.3485542119368124,
           "ft_pct": 0.7995488038543825,
           "reb_per_min": 0.23801897993507568,
@@ -90753,7 +90753,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/3213.png",
           "typical_minutes": 14.5,
           "role_prior_games": 1,
-          "orb_share": 0.1710700933448548,
+          "orb_share": 0.17106879483781412,
           "closing_rate": 0.17142857142857143,
           "starter_rate": 0.11764705882352941,
           "minutes_residual_sd": 7.245007112977876,
@@ -90882,7 +90882,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -91080,7 +91080,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -91278,7 +91278,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -91476,12 +91476,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0413682520748397,
+          "points_scale": 1.0413708619932014,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "interior",
@@ -91517,8 +91517,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 19.72613140800438,
-          "fga_per_min": 0.33007335208913813,
-          "fta_per_min": 0.12171803575755459,
+          "fga_per_min": 0.33007417933204725,
+          "fta_per_min": 0.12171834081211703,
           "shooting_posterior": {
             "share": [
               2.1103632950879825,
@@ -91534,7 +91534,7 @@
             ]
           },
           "tpa_given_fga": 0.017734145336873803,
-          "fg2_pct": 0.6476379818811702,
+          "fg2_pct": 0.6476329497286156,
           "tp_pct": 0.3616102936673624,
           "ft_pct": 0.6895297754242709,
           "reb_per_min": 0.362352596442686,
@@ -91545,7 +91545,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4397886.png",
           "typical_minutes": 15.1,
           "role_prior_games": 1,
-          "orb_share": 0.324030179583801,
+          "orb_share": 0.3240285374718203,
           "closing_rate": 0.11428571428571428,
           "starter_rate": 0.3888888888888889,
           "minutes_residual_sd": 7.245007112977876,
@@ -91674,7 +91674,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -91872,7 +91872,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -92070,7 +92070,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -92268,7 +92268,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -92466,7 +92466,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -92664,7 +92664,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -92862,7 +92862,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -93060,7 +93060,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -93258,7 +93258,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -93456,7 +93456,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -93654,12 +93654,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0210924542513664,
+          "points_scale": 1.0210953764554695,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -93695,8 +93695,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 14.070267864594525,
-          "fga_per_min": 0.19274673065395972,
-          "fta_per_min": 0.11727672184714943,
+          "fga_per_min": 0.19274728226442833,
+          "fta_per_min": 0.11727705747446346,
           "shooting_posterior": {
             "share": [
               3.9836752047560173,
@@ -93712,7 +93712,7 @@
             ]
           },
           "tpa_given_fga": 0.15089678805894005,
-          "fg2_pct": 0.5860965344456442,
+          "fg2_pct": 0.5860855348451649,
           "tp_pct": 0.34173051330672966,
           "ft_pct": 0.7492638391327475,
           "reb_per_min": 0.3522019707902556,
@@ -93723,7 +93723,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/3442.png",
           "typical_minutes": 3.380952380952381,
           "role_prior_games": 1,
-          "orb_share": 0.2938753278917715,
+          "orb_share": 0.29387232965360455,
           "closing_rate": 0,
           "starter_rate": 0.6,
           "minutes_residual_sd": 6.117188000754904,
@@ -93852,7 +93852,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -94050,7 +94050,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -94248,7 +94248,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -94446,7 +94446,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -94644,7 +94644,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -94842,7 +94842,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -95040,7 +95040,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -95238,7 +95238,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -95436,7 +95436,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -95634,7 +95634,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -95832,7 +95832,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -96030,7 +96030,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -96228,12 +96228,12 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 1.0081592012105383,
+          "points_scale": 1.008160292328332,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "bench",
@@ -96269,8 +96269,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 21.81645398787764,
-          "fga_per_min": 0.37517206794709695,
-          "fta_per_min": 0.15039274610275505,
+          "fga_per_min": 0.3751724739910219,
+          "fta_per_min": 0.15039290887089832,
           "shooting_posterior": {
             "share": [
               48.60371158679623,
@@ -96286,7 +96286,7 @@
             ]
           },
           "tpa_given_fga": 0.14439605343670894,
-          "fg2_pct": 0.5168940796246995,
+          "fg2_pct": 0.5168916224040077,
           "tp_pct": 0.3396251709855413,
           "ft_pct": 0.7779487602704529,
           "reb_per_min": 0.2975980404972914,
@@ -96297,7 +96297,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/4869780.png",
           "typical_minutes": 21.761904761904763,
           "role_prior_games": 1,
-          "orb_share": 0.23843052853326333,
+          "orb_share": 0.23842995095058617,
           "closing_rate": 0.4,
           "starter_rate": 0.047619047619047616,
           "minutes_residual_sd": 7.245007112977876,
@@ -96426,7 +96426,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -96624,12 +96624,12 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
           "active_season": 2027,
-          "points_scale": 0.9739156296436171,
+          "points_scale": 0.9739179351772431,
           "skill_prior": {
             "source": "chronological-selection",
             "role": "interior",
@@ -96665,8 +96665,8 @@
           "missing_shooting": false,
           "thin_sample": false,
           "minutes_mean": 22.606738335446963,
-          "fga_per_min": 0.22551223706533635,
-          "fta_per_min": 0.08098951963987755,
+          "fga_per_min": 0.2255127709165549,
+          "fta_per_min": 0.08098971136496667,
           "shooting_posterior": {
             "share": [
               0.31222027805498054,
@@ -96682,7 +96682,7 @@
             ]
           },
           "tpa_given_fga": 0.0026504268086161333,
-          "fg2_pct": 0.5165738378976564,
+          "fg2_pct": 0.5165688237599678,
           "tp_pct": 0.36807501430758016,
           "ft_pct": 0.5754598341583103,
           "reb_per_min": 0.32326491918950334,
@@ -96693,7 +96693,7 @@
           "headshot_url": "https://a.espncdn.com/i/headshots/nba/players/full/5061589.png",
           "typical_minutes": 10.904761904761905,
           "role_prior_games": 1,
-          "orb_share": 0.45445849493495205,
+          "orb_share": 0.4544576327598411,
           "closing_rate": 0.22857142857142856,
           "starter_rate": 1,
           "minutes_residual_sd": 6.117188000754904,
@@ -96822,7 +96822,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -97020,7 +97020,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         },
         {
@@ -97218,7 +97218,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-07T20:31:12Z",
+          "as_of": "2026-12-07T21:01:14Z",
           "calibration": null
         }
       ],
