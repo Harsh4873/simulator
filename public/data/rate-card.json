@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T00:20:27Z",
+  "generated_at": "2026-12-07T05:59:51Z",
   "date": "2026-12-06",
   "iterations": 10000,
   "model_version": "possessions-v10",
@@ -11,9 +11,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-07T00:20:27Z",
-  "generator_sha": "3dcf19afe54cadf99fb9f174234bd79df441f602",
-  "input_hash": "f7fe1a0c15219dbee8ab5114d36bc5fb507a2e2c6235700d28c78a7d9c2d0ace",
+  "source_cutoff": "2026-12-07T05:59:51Z",
+  "generator_sha": "021fe6d45c81cbdc3fd47bc1247273e261f0ecb2",
+  "input_hash": "3241cb499e9d9f3a0f34c3164bc4e51efed554722cae9408d408556cd678d194",
   "model_hash": "5aa93dd819a903553db6ccc65cb45444b062bdc7f73ca1b06e5c0b6379108399",
   "columns": [
     "min",
@@ -81348,7 +81348,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1521
-      }
+      },
+      "frozen_at": "2026-12-07T00:20:27Z"
     }
   ],
   "coverage": [
@@ -81391,8 +81392,8 @@
       "play_history_games": 82,
       "latest_completed_start": "2026-12-02T01:30Z",
       "players_without_shooting": 1,
-      "authorized_events": 110,
-      "missing_summaries": 1,
+      "authorized_events": 111,
+      "missing_summaries": 2,
       "unknown_dates": 0,
       "oldest_missing_start": "2026-02-04T00:00:00.000Z",
       "deferred_retries": 1,
@@ -81409,10 +81410,10 @@
         },
         {
           "season": 2027,
-          "authorized_events": 22,
+          "authorized_events": 23,
           "completed_summaries": 22,
           "regular_games": 22,
-          "missing_summaries": 0
+          "missing_summaries": 1
         }
       ]
     },
@@ -81551,8 +81552,8 @@
       "play_history_games": 77,
       "latest_completed_start": "2026-12-03T01:00Z",
       "players_without_shooting": 0,
-      "authorized_events": 105,
-      "missing_summaries": 2,
+      "authorized_events": 106,
+      "missing_summaries": 3,
       "unknown_dates": 0,
       "oldest_missing_start": "2026-02-03T00:00:00.000Z",
       "deferred_retries": 2,
@@ -81569,10 +81570,10 @@
         },
         {
           "season": 2027,
-          "authorized_events": 23,
+          "authorized_events": 24,
           "completed_summaries": 23,
           "regular_games": 23,
-          "missing_summaries": 0
+          "missing_summaries": 1
         }
       ]
     },
@@ -81775,8 +81776,8 @@
       "play_history_games": 73,
       "latest_completed_start": "2026-12-03T02:00Z",
       "players_without_shooting": 0,
-      "authorized_events": 109,
-      "missing_summaries": 1,
+      "authorized_events": 110,
+      "missing_summaries": 2,
       "unknown_dates": 0,
       "oldest_missing_start": "2026-03-05T00:00:00.000Z",
       "deferred_retries": 1,
@@ -81793,10 +81794,10 @@
         },
         {
           "season": 2027,
-          "authorized_events": 21,
+          "authorized_events": 22,
           "completed_summaries": 21,
           "regular_games": 21,
-          "missing_summaries": 0
+          "missing_summaries": 1
         }
       ]
     },
