@@ -30,7 +30,7 @@ export interface DailyPropPick {
   modelProbability: number;
   breakEven: number;
   expectedReturn: number;
-  /** BET or LEAN for a listed lean; EDGE for an unlisted one; THIN or TOP for the best prop below the edge bar. */
+  /** BET or LEAN for a listed lean; EDGE for an unlisted one; THIN for a positive-return prop below the edge bar. */
   grade: DailyGrade;
   /** What the grade rests on: the live record of graded leans of this side and strength, or that there is none yet. */
   evidence: string;
@@ -159,22 +159,16 @@ export function dailyPropForGame(
       }
     }
     if (!grade) {
-      // Below the edge bar the best prop is still posted, so a day with prices always has one, but only past the same
-      // data checks: the verdict runs with its price, size and noise bars removed.
+      // Below the edge bar a prop is still posted while its calibrated chance returns money at its price, past the same
+      // data checks: the verdict runs with its price, size and noise bars removed. A prop that loses money at its price
+      // is not posted: the TOP picks that did (22 of 25 NBA props from Nov 27 to Dec 7, at -3.8% average) went 11-11.
+      if (!(lean.claimed > 0 && quote.expectedReturn > 0)) continue;
       const verdict = decideVerdict(quote, base, lean.market, BELOW_BAR, true);
       if (!verdict || verdict.verdict === 'PASS') continue;
-      const thin = lean.claimed > 0 && quote.expectedReturn > 0;
-      grade = thin ? 'THIN' : 'TOP';
+      grade = 'THIN';
       const read = `the simulation has it at ${percent(over ? found.modelRaw : 1 - found.modelRaw)} against the market’s ${percent(over ? noVigOver : 1 - noVigOver)}`;
       const gap = `the chance of ${percent(lean.model)} clears the ${percent(lean.need)} break-even by ${points(lean.claimed)} points`;
-      if (thin) {
-        evidence = `Below the edge bar: ${read}, and calibrated against settled results ${gap}${shortfall ? `. ${shortfall}` : `, short of the ${points(LEAN_BUCKETS[1])} a lean needs.`}`;
-      } else {
-        const reason = lean.claimed > 0
-          ? `${gap}, but pushes and sit-outs bring the expected return to ${quote.expectedReturn < 0 ? '−' : ''}${percent(Math.abs(quote.expectedReturn))}`
-          : `the chance of ${percent(lean.model)} is under the ${percent(lean.need)} break-even`;
-        evidence = `No edge at this price: ${read}, but calibrated against settled results ${reason}. It was the prop the simulation favored most over the market when posted, not a qualified pick.`;
-      }
+      evidence = `Below the edge bar: ${read}, and calibrated against settled results ${gap}${shortfall ? `. ${shortfall}` : `, short of the ${points(LEAN_BUCKETS[1])} a lean needs.`}`;
     }
     candidates.push({
       eventId: game.event_id, athleteId: lean.athlete_id, player: lean.name, matchup: lean.matchup,

@@ -118,8 +118,11 @@ const EMPTY_NET_GOALS = 0.1;
 /**
  * Score effects: regulation is played in periods of ten minutes, and while a side leads its finishing falls by this
  * share per goal of lead (two at most) and the trailer's rises by as much. Without it margins run wider than the league's.
+ * At 0.1 the walk-forward check over 361 games (Oct 18 - Dec 8) drew 39.4% one-goal finishes against 43.2% observed,
+ * which priced the favorite's -1.5 too high; 0.15 draws 42.0% and lowers the puck line Brier from 0.1947 to 0.1934 and
+ * the win Brier from 0.2381 to 0.2375. 0.2 and 0.25 overshoot (45.4% and 47.3%).
  */
-const SCORE_EFFECT = 0.1;
+const SCORE_EFFECT = 0.15;
 const SEGMENTS = 6;
 const SEGMENT_WEIGHTS: readonly number[] = Array.from({ length: SEGMENTS }, () => 1);
 const OVERTIME_DECIDED = 0.62;
@@ -1079,6 +1082,9 @@ export interface WalkForwardResult {
   combinedMae: number;
   baselineCombinedMae: number;
   meanGoals: { projected: number; observed: number };
+  /** Brier of each side's chance to win by two or more, and the share of one-goal finishes, drawn and observed. */
+  puckLineBrier: number;
+  oneGoal: { projected: number; observed: number };
   coverage: Partial<Record<NhlStat | 'margin' | 'combined', number>>;
   playerRows: number;
   goalBrier: number;
@@ -1263,6 +1269,10 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
   let baselineTotalError = 0;
   let projectedGoals = 0;
   let observedGoals = 0;
+  // Puck lines settle on a two-goal margin, so the share of one-goal finishes is checked beside the winner.
+  const puckLines: ChanceRow[] = [];
+  let projectedOneGoal = 0;
+  let observedOneGoal = 0;
   for (const { game, plan, baselineWin, baselineGoals } of plans) {
     const sim = simulateGame(plan.home, plan.away, game.neutral, draws, nhlSeed(game.id), calibration, assistsPerGoal, game.season_type === 3);
     const margin = game.home.score - game.away.score;
@@ -1275,6 +1285,18 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
     baselineTotalError += Math.abs(baselineGoals - total);
     projectedGoals += sim.projection.combined.mean;
     observedGoals += total;
+    let homeByTwo = 0;
+    let awayByTwo = 0;
+    let oneGoal = 0;
+    for (const value of sim.raw.margins) {
+      if (value >= 2) homeByTwo += 1;
+      else if (value <= -2) awayByTwo += 1;
+      else if (Math.abs(value) === 1) oneGoal += 1;
+    }
+    const drawCount = Math.max(1, sim.raw.margins.length);
+    puckLines.push({ p: homeByTwo / drawCount, y: Number(margin >= 2) }, { p: awayByTwo / drawCount, y: Number(margin <= -2) });
+    projectedOneGoal += oneGoal / drawCount;
+    observedOneGoal += Number(Math.abs(margin) === 1);
     if (tuneSigma) scoreSum += crps(sim.raw.margins, margin) + crps(sim.raw.combined, total);
     gameRows.push({ stat: 'margin', ...sim.projection.margin, actual: margin }, { stat: 'combined', ...sim.projection.combined, actual: total });
     for (const player of sim.projection.players) {
@@ -1290,7 +1312,7 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
       points.push({ p: player.point, y: Number(line.goals + line.assists > 0) });
     }
   }
-  return { gameRows, players, wins, baselines, goals, assists, points, scoreSum, marginError, totalError, baselineTotalError, projectedGoals, observedGoals };
+  return { gameRows, players, wins, baselines, goals, assists, points, scoreSum, marginError, totalError, baselineTotalError, projectedGoals, observedGoals, puckLines, projectedOneGoal, observedOneGoal };
 }
 
 function fitReplay(history: readonly NhlBoxGame[], draws: number, sigmas: readonly number[], firstFraction: number) {
@@ -1365,6 +1387,8 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
     combinedMae: Number((checks.totalError / count).toFixed(3)),
     baselineCombinedMae: Number((checks.baselineTotalError / count).toFixed(3)),
     meanGoals: { projected: checks.projectedGoals / count, observed: checks.observedGoals / count },
+    puckLineBrier: Number(brier(checks.puckLines).toFixed(4)),
+    oneGoal: { projected: Number((checks.projectedOneGoal / Math.max(1, count)).toFixed(3)), observed: Number((checks.observedOneGoal / Math.max(1, count)).toFixed(3)) },
     coverage, mae,
     playerRows: checks.goals.length,
     goalBrier: Number(brier(checks.goals).toFixed(4)),

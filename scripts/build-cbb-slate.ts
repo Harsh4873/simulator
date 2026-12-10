@@ -12,6 +12,7 @@ import {
   chicagoDay,
   DEFAULT_CALIBRATION,
   expectedPoints,
+  stretchPoints,
   fitPlayRates,
   fitRatings,
   leagueRates,
@@ -38,7 +39,7 @@ const BASE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-coll
 const OUT = 'public/data/cbb.json';
 const CACHE = 'data/cbb-cache.json';
 const PRIOR = 'data/cbb-prior.json';
-export const CBB_MODEL_NAME = 'cbb-sim-v1';
+export const CBB_MODEL_NAME = 'cbb-sim-v2';
 const SIM_DRAWS = 10_000;
 const CHECK_DRAWS = 400;
 /** A first run reads the whole season so far; later runs read only new finals. */
@@ -392,11 +393,17 @@ export async function buildCbbSlate(now = new Date()): Promise<void> {
       const away = teamPlan(cache.games, game.away.id, game.away.abbreviation, asOf, league, playRates, awayRoster);
       const ratings = ratingsFor(asOf);
       const venue = game.neutral_site ? 0 : 1;
+      // A passed check's margin stretch widens the ratings' mismatches to what they have been ending at.
+      const points = stretchPoints(
+        expectedPoints(ratings, game.home.id, game.away.id, venue, outside),
+        expectedPoints(ratings, game.away.id, game.home.id, -venue, outside),
+        fitted && walk ? walk.margin_scale : 1,
+      );
       // The page replays the published plan with the same seed when Simulate is pressed, so the card plays it too.
       const plan: CbbFeedPlan = {
         neutral: game.neutral_site,
-        home_points: publishCbbPoints(expectedPoints(ratings, game.home.id, game.away.id, venue, outside)),
-        away_points: publishCbbPoints(expectedPoints(ratings, game.away.id, game.home.id, -venue, outside)),
+        home_points: publishCbbPoints(points[0]),
+        away_points: publishCbbPoints(points[1]),
         league: publishCbbLeague(league),
         home: publishCbbPlan(home),
         away: publishCbbPlan(away),

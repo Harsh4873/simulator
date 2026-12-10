@@ -21,6 +21,8 @@ const board = {
 };
 // The home team wins by two or more in 4,200 of 10,000 draws.
 const margins = Float64Array.from([...Array(4200).fill(2), ...Array(2000).fill(1), ...Array(3800).fill(-1)]);
+// A model that sees the home side winning by two or more in 5,500 of 10,000 draws, against a market that prices it at 35.5%.
+const strong = Float64Array.from([...Array(5500).fill(2), ...Array(1500).fill(1), ...Array(3000).fill(-1)]);
 const game = { id: '401', start_time: '2026-12-06T00:00:00.000Z', home: team('Boston Bruins', 'BOS'), away: team('Buffalo Sabres', 'BUF') };
 
 test('a line entry keeps the margins as counts and the scoreboard’s current puck line', () => {
@@ -37,25 +39,30 @@ test('a line entry keeps the margins as counts and the scoreboard’s current pu
   assert.equal(parseDailyLines(JSON.stringify(file), 'cbb'), null, 'one league never reads the other’s file');
 });
 
-test('an NHL puck line is priced from the simulated margins and is never a qualified pick', () => {
-  const entry = lineGame(game, margins, board, morning)!;
+test('an NHL puck line is priced from the simulated margins blended with the market, and is never a qualified pick', async () => {
+  const { blendChance, MODEL_WEIGHT, noVigChance } = await import('../src/market-blend.ts');
+  // The raw 42% read straight against the +170 break-even (37.0%) claimed a 13% return. Pulled toward the market's
+  // no-vig 35.5% by the puck line weight it is 36.5%, under the break-even, so nothing is posted.
+  assert.equal(dailyLineSpread(lineGame(game, margins, board, morning)!, 'nhl', morning), null);
+  const entry = lineGame(game, strong, board, morning)!;
   const pick = dailyLineSpread(entry, 'nhl', morning)!;
   assert.equal(pick.title, 'Boston Bruins -1.5');
   assert.equal(pick.matchup, 'BUF at BOS');
-  assert.equal(pick.modelProbability, 0.42);
-  assert.equal(pick.grade, 'EDGE');
-  assert.match(pick.evidence ?? '', /^Not a qualified pick: NHL puck line leans/);
+  assert.equal(pick.modelProbability, blendChance(0.55, noVigChance(170, -205)!, MODEL_WEIGHT.nhl_spread));
+  assert.ok(pick.modelProbability < 0.39 && pick.expectedReturn > 0 && pick.expectedReturn < 0.05);
+  assert.equal(pick.grade, 'THIN');
   assert.deepEqual(pick.settle, { kind: 'spread', side: 'home', home_spread: -1.5, home: 'BOS', away: 'BUF' });
   assert.equal(dailyLineSpread(entry, 'nhl', new Date('2026-12-06T00:30:00Z')), null, 'not after the start');
   assert.equal(dailyLineSpread(entry, 'nhl', new Date('2026-12-05T05:00:00Z')), null, 'not before its Chicago day');
 });
 
 test('the bets step posts one NHL and one college basketball team bet, grades them on the final, and keeps their own records', () => {
-  const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [lineGame(game, margins, board, morning)!] };
+  const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [lineGame(game, strong, board, morning)!] };
   const cbbBoard = structuredClone(board);
   cbbBoard.events[0]!.id = '501';
   cbbBoard.events[0]!.competitions[0]!.odds[0]!.pointSpread = { home: { close: { line: '-6.5', odds: '-110' } }, away: { close: { line: '+6.5', odds: '-110' } } };
-  const cbbMargins = Float64Array.from([...Array(4000).fill(10), ...Array(6000).fill(3)]);
+  // Auburn covers +6.5 in 70% of draws, which blends to 54.2% against the -110 break-even of 52.4%.
+  const cbbMargins = Float64Array.from([...Array(3000).fill(10), ...Array(7000).fill(3)]);
   const cbb: DailyLinesFile = {
     schema_version: 1, league: 'cbb', built_at: morning.toISOString(),
     games: [lineGame({ ...game, id: '501', home: team('Kansas Jayhawks', 'KU'), away: team('Auburn Tigers', 'AUB') }, cbbMargins, cbbBoard, morning)!],
@@ -118,16 +125,25 @@ test('the NHL player prop of the day is priced from the calibrated draws, posted
   const { calibratedCounts, dailyNhlProp } = await import('../src/daily-lines.ts');
   // Shots pulled halfway toward a median of 3: draws of 1 and 5 become 2 and 4.
   assert.deepEqual(calibratedCounts([1, 3, 3, 5], 1, 0.5), [[2, 1], [3, 2], [4, 1]]);
-  const entry = lineGame(game, margins, board, morning)!;
+  const entry = lineGame(game, strong, board, morning)!;
+  // The market alone has scored best on NHL shots on goal, so a shots total is never posted however far the
+  // simulation is from its price.
   entry.props = {
     players: [{ id: '11', name: 'Sky Shooter', play: 0.97, counts: { shots: [[1, 3000], [2, 2500], [3, 2500], [4, 2000]] } }],
     quotes: [{ athlete_id: '11', market: 'shots', line: 2.5, over_odds: 140, under_odds: -170, book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z' }],
   };
+  assert.equal(dailyNhlProp(entry, morning), null);
+  // A point in 60% of draws at +140 blends with the market's 39.8% to 43.8%, over the 41.7% break-even.
+  entry.props = {
+    players: [{ id: '11', name: 'Sky Shooter', play: 0.97, counts: { points: [[0, 4000], [1, 3500], [2, 2500]] } }],
+    quotes: [{ athlete_id: '11', market: 'points', line: 0.5, over_odds: 140, under_odds: -170, book: 'DraftKings', captured_at: '2026-12-05T18:00:00Z' }],
+  };
   const offer = dailyNhlProp(entry, morning)!;
-  assert.equal(offer.title, 'Sky Shooter Over 2.5 shots on goal');
-  assert.equal(offer.modelProbability, 0.45);
-  assert.equal(offer.grade, 'EDGE');
-  assert.deepEqual(offer.settle, { kind: 'nhl_prop', athlete_id: '11', market: 'shots', side: 'over', line: 2.5 });
+  assert.equal(offer.title, 'Sky Shooter Over 0.5 points');
+  assert.ok(Math.abs(offer.modelProbability - 0.438) < 1e-3);
+  assert.ok(offer.expectedReturn > 0 && offer.expectedReturn < 0.06);
+  assert.equal(offer.grade, 'THIN');
+  assert.deepEqual(offer.settle, { kind: 'nhl_prop', athlete_id: '11', market: 'points', side: 'over', line: 0.5 });
   assert.equal(dailyNhlProp({ ...entry, props: { ...entry.props, players: [{ ...entry.props.players[0]!, play: 0.5 }] } }, morning), null, 'a doubtful player is skipped');
 
   const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [entry] };
@@ -139,7 +155,7 @@ test('the NHL player prop of the day is priced from the calibrated draws, posted
   const finals = new Map([['401', { home: 4, away: 2 }]]);
   const waiting = buildDaily({ ...base, finals, now: later });
   assert.equal(waiting.file.record.nhl_prop.pending, 1, 'the prop waits for the box score');
-  const line = (id: string, shots: number) => ({ id, name: 'x', position: 'W' as const, toi: 15, goals: 0, assists: 0, shots, blocks: 0, shots_against: 0, saves: 0 });
+  const line = (id: string, shots: number) => ({ id, name: 'x', position: 'W' as const, toi: 15, goals: 0, assists: 1, shots, blocks: 0, shots_against: 0, saves: 0 });
   const box = { id: '401', home: { players: [line('11', 3)] }, away: { players: [] } } as unknown as import('../src/nhl/boxscore.ts').NhlBoxGame;
   const graded = buildDaily({ ...base, finals, now: later, nhlBoxes: new Map([['401', box]]) });
   assert.deepEqual([graded.file.record.nhl_prop.wins, graded.file.record.nhl_prop.units], [1, 1.4]);
@@ -148,5 +164,5 @@ test('the NHL player prop of the day is priced from the calibrated draws, posted
   buildDaily({ ...base, days: days2, finals: new Map(), now: morning });
   const voided = buildDaily({ ...base, days: days2, finals, now: later, nhlBoxes: new Map([['401', sat]]) });
   assert.equal(voided.file.record.nhl_prop.voids, 1, 'a scratched player voids');
-  assert.equal(leagueDailyPanelState(graded.file, 'nhl_prop', [], later).today[0]?.title, 'Sky Shooter Over 2.5 shots on goal');
+  assert.equal(leagueDailyPanelState(graded.file, 'nhl_prop', [], later).today[0]?.title, 'Sky Shooter Over 0.5 points');
 });

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildPicks } from '../scripts/build-picks.ts';
 import type { BookLine } from '../src/book-lines.ts';
-import { dailyPropForGame, dailyPropOffer, unprovenEvidence, type DailyPropPick } from '../src/daily-prop.ts';
+import { dailyPropForGame, dailyPropOffer, unprovenEvidence, withinDailyPropOdds, type DailyPropPick } from '../src/daily-prop.ts';
 import { compareOffers, isDailyOffer } from '../src/daily-price.ts';
 import { emptyDay, postDailyPicks } from '../src/daily-ledger.ts';
 import { parsePicksFile } from '../src/picks.ts';
@@ -151,7 +151,7 @@ test('an unproven edge still needs every other check, never becomes a bet, and n
     [['EDGE', { kind: 'prop', athlete_id: player.athlete_id, market: 'pts', side: 'over', line: 15 }]]);
 });
 
-test('below the edge bar the best prop is still posted, as a thin edge or a top prop, with the reason it falls short', () => {
+test('below the edge bar a prop that returns money at its price is still posted as a thin edge, with the reason it falls short', () => {
   const at = (over: number, under: number, picks = build([{ ...offer, over_odds: over, under_odds: under }])) => dailyPropForGame(game, rate, simulation, picks, card, calibration, now);
   // A 3.1-point claim inside the sampling noise, a 1.5-point claim, and a price the calibrated chance does not beat.
   const noisy = at(-150, 125)!;
@@ -161,29 +161,27 @@ test('below the edge bar the best prop is still posted, as a thin edge or a top 
   assert.equal(thin.grade, 'THIN');
   assert.equal(thin.evidence, 'Below the edge bar: the simulation has it at 68.8% against the market’s 60.2%, and calibrated against settled results the chance of 64.5% clears the 63.0% break-even by 1.5 points, short of the 3.0 a lean needs.');
   assert.ok(thin.expectedReturn > 0);
-  const top = at(-220, 180)!;
-  assert.deepEqual([top.grade, top.side, top.line], ['TOP', 'over', 15]);
-  assert.ok(top.expectedReturn < 0 && top.modelProbability < top.breakEven);
-  assert.equal(top.evidence, 'No edge at this price: the simulation has it at 68.8% against the market’s 65.8%, but calibrated against settled results the chance of 67.3% is under the 68.8% break-even. It was the prop the simulation favored most over the market when posted, not a qualified pick.');
+  // A price the calibrated chance does not beat loses money, so it is not posted at all.
+  assert.equal(at(-220, 180), null);
 
-  // Posting takes a qualified lean first. Below the bar a thin edge and a top prop compete on what the simulation adds
-  // over the market, since the pull toward 50% alone can lift a plus-money side over its break-even.
+  // Posting takes a qualified lean first. Below the bar a thin edge competes on what the simulation adds over the
+  // market. A top prop from before positive returns were required still reads and ranks with thin edges.
   const lean = dailyPropOffer(at(-110, -110)!);
-  const [thinOffer, topOffer] = [dailyPropOffer(thin), dailyPropOffer(top)];
+  const thinOffer = dailyPropOffer(thin);
+  const topOffer = { ...thinOffer, eventId: 'older', grade: 'TOP' as const, rank: thinOffer.rank - 0.01, expectedReturn: -0.02, modelProbability: thinOffer.breakEven - 0.01 };
   assert.equal(lean.grade, 'LEAN');
   const post = (props: ReturnType<typeof dailyPropOffer>[]) => postDailyPicks(emptyDay(game.date), { prop: props, spread: [] }, now)[0]?.grade;
   assert.equal(post([topOffer, thinOffer, lean]), 'LEAN');
-  assert.ok(thinOffer.rank > topOffer.rank);
   assert.equal(post([topOffer, { ...thinOffer, expectedReturn: 0.001 }]), 'THIN');
   assert.equal(post([{ ...topOffer, rank: thinOffer.rank + 0.01 }, thinOffer]), 'TOP');
-  assert.equal(post([topOffer]), 'TOP');
-  // Only a top prop may be published at or under its break-even.
+  // Only a top prop may be read at or under its break-even.
   assert.ok(isDailyOffer(topOffer));
   assert.equal(isDailyOffer({ ...topOffer, grade: 'THIN' }), false);
   assert.equal(isDailyOffer({ ...topOffer, expectedReturn: -1 }), false);
 
   // The data checks still turn a prop away below the bar.
-  const topPriced = build([{ ...offer, over_odds: -220, under_odds: 180 }]);
+  const topPriced = build([{ ...offer, over_odds: -170, under_odds: 140 }]);
+  assert.ok(dailyPropForGame(game, rate, simulation, topPriced, card, calibration, now));
   for (const changes of [{ drift: 'red' }, { validated_through: '2026-11-02' }, { fitted_through: '2026-10-01', validated_through: '2026-10-02' }]) {
     const invalid = parsePublishedPropCalibration(JSON.stringify({ schema_version: 1, groups: { points: { ...artifact, ...changes } } }))!;
     assert.equal(dailyPropForGame(game, rate, simulation, topPriced, card, invalid, now), null);
@@ -195,21 +193,19 @@ test('below the edge bar the best prop is still posted, as a thin edge or a top 
 
 test('a prop is priced from -250 to +200 and always on the side the simulation favors over the market', () => {
   const at = (over: number, under: number, maps = calibration) => dailyPropForGame(game, rate, simulation, build([{ ...offer, over_odds: over, under_odds: under }]), card, maps, now);
-  // A long shot and a heavy favorite are never posted, whatever their numbers; the band's own ends are.
+  // A long shot and a heavy favorite are never posted, whatever their numbers; the band's own ends are inside it.
   assert.equal(at(700, -1120), null);
   assert.equal(at(-400, 300), null);
-  assert.equal(at(-250, 200)?.odds, -250);
+  assert.deepEqual([-250, 200, -255, 205].map(withinDailyPropOdds), [true, true, false, false]);
   assert.equal(at(-255, 200), null);
-  assert.equal(at(200, 140)?.odds, 200);
   assert.equal(at(205, 140), null);
   // A map that pulls chances hard toward 50% (temperature 3) lifts the +200 under 4 points over its break-even although
-  // the simulation (31% under) is below the market (32%). The pick stays on the over the simulation favors, as a top prop.
+  // the simulation (31% under) is below the market (32%). The pick stays on the over the simulation favors, and at
+  // -250 that over loses money, so nothing is posted.
   const pulled = parsePublishedPropCalibration(JSON.stringify({ schema_version: 1, groups: { points: { ...artifact, params: { method: 'temperature', temperature: 3 } } } }))!;
-  const pick = at(-250, 200, pulled)!;
-  assert.deepEqual([pick.side, pick.odds, pick.grade], ['over', -250, 'TOP']);
-  assert.ok(pick.modelProbability < pick.breakEven);
-  // Ranked by the simulation's 68.75% against the market's no-vig 68.2%, the same scale for every stat.
-  assert.ok(Math.abs(pick.rank - (11 / 16 - (1 / 1.4) / (1 / 1.4 + 1 / 3))) < 1e-12);
+  assert.equal(at(-250, 200, pulled), null);
+  // Ranked by the simulation's 68.75% against the market's no-vig 50%, the same scale for every stat.
+  assert.ok(Math.abs(at(-110, -110)!.rank - (11 / 16 - 0.5)) < 1e-12);
   // A simulation 25 points or more from the market is usually missing news, and is not posted.
   assert.equal(at(150, -180), null);
   // Of two props below the bar, the one the simulation favors more is posted, even at a lower expected return.

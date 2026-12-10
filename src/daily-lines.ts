@@ -2,7 +2,8 @@ import { whole } from './format.ts';
 import { bestSpreadOffer } from './daily-spread.ts';
 import { compareOffers, currentDailyPrice, nflUpcomingToday, type DailyOffer } from './daily-price.ts';
 import { withinDailyPropOdds } from './daily-prop.ts';
-import { americanBreakEven, profitPerStake, PROP_POLICY } from './props.ts';
+import { blendChance, expectedReturnAt, MODEL_WEIGHT } from './market-blend.ts';
+import { americanBreakEven, PROP_POLICY } from './props.ts';
 import { pregameSpreadQuotes } from './spread-quotes.ts';
 import type { SpreadQuote } from './types.ts';
 
@@ -106,7 +107,7 @@ export function dailyLineSpread(game: DailyLineGame, league: LineLeague, now: Da
   if (!nflUpcomingToday({ status: 'scheduled', start_time: game.start }, now) || !game.quotes.length) return null;
   return bestSpreadOffer(
     { eventId: game.eventId, start: game.start, home: game.home, away: game.away },
-    expandMargins(game.margins), game.quotes, now, { released: false, evidence: UNRELEASED[league] },
+    expandMargins(game.margins), game.quotes, now, { released: false, evidence: UNRELEASED[league], weight: league === 'nhl' ? MODEL_WEIGHT.nhl_spread : MODEL_WEIGHT.cbb_spread },
   );
 }
 
@@ -210,6 +211,11 @@ export function nhlPropChance(player: NhlPropPlayer, quote: Pick<NhlPropQuote, '
   return { over: chance, decided, total, mean: sum / total };
 }
 
+/** Model weight per NHL prop market in the blend with the market's no-vig chance (see market-blend.ts). */
+const NHL_PROP_WEIGHT: Readonly<Record<NhlPropMarket, number>> = {
+  shots: MODEL_WEIGHT.nhl_shots, points: MODEL_WEIGHT.nhl_points, assists: MODEL_WEIGHT.nhl_assists, saves: MODEL_WEIGHT.nhl_saves,
+};
+
 /** Below this share of draws dressed (or started, for a goalie) a player's prop is not posted: he may not play. */
 export const NHL_PROP_MIN_PLAY = 0.85;
 
@@ -218,9 +224,10 @@ const points = (edge: number) => (Math.abs(edge) * 100).toFixed(1);
 
 /**
  * The best NHL player prop on one game, by the same rules as a team bet: a current price inside the prop odds window,
- * enough decided draws, no extreme edge, and the edge, noise and return bars for an unproven edge. Below the bar the
- * prop the simulation favors most over the market is still offered, thin edge or no edge. Never a qualified pick: NHL
- * prop leans have no graded record.
+ * enough decided draws, no extreme edge, and the edge, noise and return bars for an unproven edge, all read from the
+ * simulation's chance blended with the market's by the market's model weight. Below the bar a prop is still offered as
+ * THIN while that chance returns money at its price; a game with none posts no prop. Never a qualified pick: NHL prop
+ * leans have no graded record.
  */
 export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null {
   if (!nflUpcomingToday({ status: 'scheduled', start_time: game.start }, now) || !game.props) return null;
@@ -236,31 +243,29 @@ export function dailyNhlProp(game: DailyLineGame, now: Date): DailyOffer | null 
     const underNeed = americanBreakEven(quote.under_odds);
     if (overNeed === null || underNeed === null) continue;
     const noVigOver = overNeed / (overNeed + underNeed);
+    const weight = NHL_PROP_WEIGHT[quote.market];
     const sides = (['over', 'under'] as const).map((side) => {
       const odds = side === 'over' ? quote.over_odds : quote.under_odds;
-      const probability = side === 'over' ? overChance : 1 - overChance;
+      const simulated = side === 'over' ? overChance : 1 - overChance;
       const need = side === 'over' ? overNeed : underNeed;
-      const wins = probability * decided;
-      const ev = (wins * (profitPerStake(odds) ?? 0) - (decided - wins)) / total;
-      return { side, odds, probability, need, edge: probability - need, ev, market: side === 'over' ? noVigOver : 1 - noVigOver };
+      const market = side === 'over' ? noVigOver : 1 - noVigOver;
+      const probability = blendChance(simulated, market, weight);
+      return { side, odds, simulated, probability, need, edge: probability - need, rawEdge: simulated - need, ev: expectedReturnAt(probability, odds, decided / total), market };
     });
-    if (sides.some((row) => row.edge >= PROP_POLICY.extremeEdge)) continue;
+    if (sides.some((row) => row.rawEdge >= PROP_POLICY.extremeEdge)) continue;
     const word = MARKET_WORD[quote.market];
-    for (const { side, odds, probability, need, edge, ev, market } of sides) {
-      if (!withinDailyPropOdds(odds)) continue;
-      const noise = Math.sqrt(probability * (1 - probability) / decided) * PROP_POLICY.noiseMultiple;
-      const said = `the simulation has it at ${percent(probability)} against the market’s ${percent(market)}`;
+    for (const { side, odds, simulated, probability, need, edge, ev, market } of sides) {
+      if (!withinDailyPropOdds(odds) || !(ev > 0 && edge > 0)) continue;
+      const noise = Math.sqrt(simulated * (1 - simulated) / decided) * PROP_POLICY.noiseMultiple * weight;
+      const said = `the simulation has it at ${percent(simulated)} against the market’s ${percent(market)}, which blend to ${percent(probability)}`;
       let grade: DailyOffer['grade'];
       let evidence: string;
       if (edge >= PROP_POLICY.leanEdge && edge > noise && ev >= PROP_POLICY.leanReturn) {
         grade = 'EDGE';
         evidence = `Not a qualified pick: ${said}, but NHL prop leans are not graded against results yet.`;
-      } else if (edge > 0 && ev > 0) {
-        grade = 'THIN';
-        evidence = `Below the edge bar: ${said}; its chance clears the ${percent(need)} break-even by ${points(edge)} points.`;
       } else {
-        grade = 'TOP';
-        evidence = `No edge at this price: ${said}, under the ${percent(need)} break-even. It was the prop the simulation favored most over the market when posted, not a qualified pick.`;
+        grade = 'THIN';
+        evidence = `Below the edge bar: ${said}; that clears the ${percent(need)} break-even by ${points(edge)} points.`;
       }
       offers.push({
         eventId: game.eventId, title: `${player.name} ${side === 'over' ? 'Over' : 'Under'} ${quote.line} ${word}`,

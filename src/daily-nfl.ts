@@ -1,5 +1,6 @@
 import { nflUpcomingToday, type DailyOffer } from './daily-price.ts';
 import { bestSpreadOffer } from './daily-spread.ts';
+import { MODEL_WEIGHT } from './market-blend.ts';
 import type { FeedGame } from './feed.ts';
 import { nflGameLineValues, playNflGame } from './nfl/box.ts';
 import type { SpreadQuote } from './types.ts';
@@ -27,6 +28,6 @@ export function dailyNflSpreadForGame(
   return bestSpreadOffer(
     // Kickoff in the same second-precision form as an NBA tip.
     { eventId: game.id, start: new Date(Date.parse(game.start_time)).toISOString().replace(/\.\d{3}Z$/, 'Z'), home: game.home, away: game.away },
-    margins, quotes, now, { released: false, evidence: NFL_UNRELEASED },
+    margins, quotes, now, { released: false, evidence: NFL_UNRELEASED, weight: MODEL_WEIGHT.nfl_spread },
   );
 }

@@ -1,6 +1,7 @@
 import { marginsOf } from './boxscore.ts';
 import { compareOffers, currentDailyPrice, upcomingToday, type DailyGrade, type DailyOffer } from './daily-price.ts';
 import { calibrationIssue } from './model-evidence.ts';
+import { blendChance, expectedReturnAt, MODEL_WEIGHT, noVigChance } from './market-blend.ts';
 import { americanBreakEven, profitPerStake, PROP_POLICY } from './props.ts';
 import type { Simulation } from './simulate.ts';
 import type { RateCard, SlateGame, SpreadQuote } from './types.ts';
@@ -29,15 +30,18 @@ export interface SpreadGame {
 export interface SpreadRelease {
   released: boolean;
   evidence: string;
+  /** How far the pick's chance moves from the market's no-vig price toward the simulation's (see market-blend.ts). */
+  weight: number;
 }
 
 /**
  * The best spread on one game, read from its simulated home margins at each current two-sided price. A spread settles on
  * the paired final scores, including overtime, and a push returns the stake. Every pick needs a current price, enough
- * decided draws, and no side with the extreme edge that marks a model more likely wrong than right. One that also
- * clears the edge, noise and return bars is qualified: an unproven edge until the margins pass their release checks,
- * then a lean or a bet. Below the bar the best side is still offered, THIN when it beats the break-even and the return
- * is positive, TOP when it does not, so a priced game always has a pick.
+ * decided draws, and no side with the extreme edge that marks a model more likely wrong than right. The pick's chance is
+ * the simulation's cover chance pulled toward the price's no-vig chance by the sport's model weight, and its return is
+ * read at the price from that chance. One that clears the edge, noise and return bars is qualified: an unproven edge
+ * until the margins pass their release checks, then a lean or a bet. Below the bar a side is still offered as THIN while
+ * its return is positive. A game whose every side loses money at its price posts no spread.
  */
 export function bestSpreadOffer(game: SpreadGame, margins: readonly number[], quotes: readonly SpreadQuote[], now: Date, release: SpreadRelease): DailyOffer | null {
   if (!margins.length || !margins.every(Number.isFinite)) return null;
@@ -45,6 +49,8 @@ export function bestSpreadOffer(game: SpreadGame, margins: readonly number[], qu
   const offers: DailyOffer[] = [];
   for (const q of quotes) {
     if (!currentDailyPrice(q.captured_at, game.start, now) || !Number.isFinite(q.home_spread) || !q.book.trim()) continue;
+    const homeMarket = noVigChance(q.home_odds, q.away_odds);
+    if (homeMarket === null) continue;
     let home = 0;
     let away = 0;
     for (const margin of margins) {
@@ -59,29 +65,29 @@ export function bestSpreadOffer(game: SpreadGame, margins: readonly number[], qu
       const profit = profitPerStake(odds);
       if (need === null || profit === null) return [];
       const wins = side === 'home' ? home : away;
-      const probability = wins / decided;
-      return [{ side, odds, need, probability, edge: probability - need, ev: (wins * profit - (decided - wins)) / margins.length }];
+      const simulated = wins / decided;
+      const market = side === 'home' ? homeMarket : 1 - homeMarket;
+      const probability = blendChance(simulated, market, release.weight);
+      return [{ side, odds, need, simulated, market, probability, edge: probability - need, rawEdge: simulated - need, ev: expectedReturnAt(probability, odds, decided / margins.length) }];
     });
     // A model this far from the price is more likely wrong than right about the game, so neither side is offered.
-    if (sides.some((row) => row.edge >= PROP_POLICY.extremeEdge)) continue;
-    for (const { side, odds, need, probability, edge, ev } of sides) {
-      const noise = Math.sqrt(probability * (1 - probability) / decided) * PROP_POLICY.noiseMultiple;
-      const gap = `the model’s cover chance of ${percent(probability)} clears the ${percent(need)} break-even by ${points(edge)} points`;
-      const pushes = `pushes bring the expected return to ${ev < 0 ? '−' : '+'}${percent(Math.abs(ev))}`;
+    if (sides.some((row) => row.rawEdge >= PROP_POLICY.extremeEdge)) continue;
+    for (const { side, odds, need, simulated, market, probability, edge, ev } of sides) {
+      if (!(ev > 0 && edge > 0)) continue;
+      // The simulation's sampling noise, carried into the blend by its weight.
+      const noise = Math.sqrt(simulated * (1 - simulated) / decided) * PROP_POLICY.noiseMultiple * release.weight;
+      const read = `the simulation’s cover chance of ${percent(simulated)} and the market’s ${percent(market)} blend to ${percent(probability)}`;
+      const gap = `${read}, ${points(edge)} points over the ${percent(need)} break-even`;
       let grade: DailyGrade;
       let evidence: string;
       if (edge >= PROP_POLICY.leanEdge && edge > noise && ev >= PROP_POLICY.leanReturn) {
         grade = !release.released ? 'EDGE' : edge >= PROP_POLICY.betEdge && ev >= PROP_POLICY.betReturn ? 'BET' : 'LEAN';
-        evidence = release.evidence;
-      } else if (edge > 0 && ev > 0) {
+        evidence = `${release.evidence} ${gap[0]!.toUpperCase()}${gap.slice(1)}.`;
+      } else {
         grade = 'THIN';
         const short = edge < PROP_POLICY.leanEdge ? `short of the ${points(PROP_POLICY.leanEdge)} a lean needs`
-          : edge <= noise ? 'inside the simulation’s sampling noise' : `but ${pushes}`;
+          : edge <= noise ? 'inside the simulation’s sampling noise' : `but pushes bring the expected return to +${percent(ev)}`;
         evidence = `Below the edge bar: ${gap}, ${short}.`;
-      } else {
-        grade = 'TOP';
-        const reason = edge > 0 ? `${gap}, but ${pushes}` : `the model’s cover chance of ${percent(probability)} is under the ${percent(need)} break-even`;
-        evidence = `No edge at this price: ${reason}. It was the closest spread to an edge when posted, not a qualified pick.`;
       }
       const spread = side === 'home' ? q.home_spread : -q.home_spread;
       const projected = Math.round((side === 'home' ? -mean : mean) * 2) / 2;
@@ -108,6 +114,6 @@ export function dailySpreadForGame(game: SlateGame, card: RateCard, sim: Pick<Si
   const released = calibrationIssue(card.calibration, card.model_version ?? '', 'spread', card.source_cutoff ?? card.generated_at) === null;
   return bestSpreadOffer(
     { eventId: game.event_id, start: game.start_time, home: game.home, away: game.away },
-    marginsOf(sim), game.spread_quotes, now, { released, evidence: released ? NBA_RELEASED : NBA_UNRELEASED },
+    marginsOf(sim), game.spread_quotes, now, { released, evidence: released ? NBA_RELEASED : NBA_UNRELEASED, weight: MODEL_WEIGHT.nba_spread },
   );
 }

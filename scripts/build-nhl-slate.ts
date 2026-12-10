@@ -42,7 +42,7 @@ const SUMMARY = `${BASE}/summary`;
 const TEAMS = `${BASE}/teams`;
 const OUT = 'public/data/nhl.json';
 const CACHE = 'data/nhl-cache.json';
-export const NHL_MODEL_NAME = 'nhl-sim-v3';
+export const NHL_MODEL_NAME = 'nhl-sim-v4';
 const SIM_DRAWS = 10_000;
 /** A first run reads the season's scoreboards and box scores so far; later runs read only what finished since. */
 const SCOREBOARD_DAYS_PER_RUN = 300;

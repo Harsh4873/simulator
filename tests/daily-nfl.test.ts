@@ -21,8 +21,8 @@ const nflGame = (changes: Partial<FeedGame> = {}): FeedGame => ({
 });
 const quote: SpreadQuote = { source: 'ESPN scoreboard', book: 'DraftKings', captured_at: '2026-11-27T17:30:00Z', home_spread: 4.5, home_odds: -107, away_odds: -112 };
 const morning = new Date('2026-11-27T17:30:00Z');
-// PIT covers +4.5 whenever it loses by 4 or less: 5,425 of 10,000 draws.
-const margins = [...Array(5425).fill(-3), ...Array(4575).fill(-8)];
+// PIT covers +4.5 whenever it loses by 4 or less: 6,200 of 10,000 draws, which blend with the market's 49.4% to 52.6%.
+const margins = [...Array(6200).fill(-3), ...Array(3800).fill(-8)];
 
 test('the NFL scoreboard gives each game still to start its current two-sided spreads', () => {
   const offer = (home: string, away: string, homeOdds = '-107', awayOdds = '-112') => ({
@@ -48,14 +48,15 @@ test('an NFL spread is priced from the replayed margins, posted only before kick
   const pick = dailyNflSpreadForGame(nflGame(), [quote], morning, draw)!;
   assert.equal(pick.title, 'Pittsburgh Steelers +4.5');
   assert.equal(pick.matchup, 'DEN at PIT');
-  assert.equal(pick.projectionLabel, 'Model spread PIT +5.5');
+  assert.equal(pick.projectionLabel, 'Model spread PIT +5');
   assert.equal(pick.tip, '2026-11-27T20:00:00Z', 'kickoff in the same form as a tip');
-  assert.equal(pick.modelProbability, 0.5425);
+  assert.ok(Math.abs(pick.modelProbability - 0.5264) < 1e-3);
+  assert.ok(pick.expectedReturn > 0);
   assert.equal(pick.grade, 'THIN');
-  assert.equal(pick.evidence, 'Below the edge bar: the model’s cover chance of 54.3% clears the 51.7% break-even by 2.6 points, short of the 3.0 a lean needs.');
+  assert.equal(pick.evidence, 'Below the edge bar: the simulation’s cover chance of 62.0% and the market’s 49.5% blend to 52.6%, 1.0 points over the 51.7% break-even, short of the 3.0 a lean needs.');
   assert.deepEqual(pick.settle, { kind: 'spread', side: 'home', home_spread: 4.5, home: 'PIT', away: 'DEN' });
   // A clear edge is still only an unproven one: NFL spread leans have no graded record.
-  const edge = dailyNflSpreadForGame(nflGame(), [quote], morning, () => [...Array(6000).fill(-3), ...Array(4000).fill(-8)])!;
+  const edge = dailyNflSpreadForGame(nflGame(), [quote], morning, () => [...Array(7200).fill(-3), ...Array(2800).fill(-8)])!;
   assert.equal(edge.grade, 'EDGE');
   assert.match(edge.evidence ?? '', /^Not a qualified pick: NFL spread leans are not graded against results yet/);
   assert.equal(dailyNflSpreadForGame(nflGame({ status: 'in_progress' }), [quote], morning, draw), null);

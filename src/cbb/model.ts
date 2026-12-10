@@ -217,6 +217,34 @@ export function expectedPoints(ratings: TeamRatings, team: string, opp: string, 
   return clamp(ratings.mu + off + def + ratings.home * venue, 35, 115);
 }
 
+/**
+ * Ratings fitted with a ridge pull toward zero (and a carried share of last season) shrink a mismatch: from Nov 15 to
+ * Dec 9, games the ratings called 20 to 30 points ended 28.8 on average against 24.4 projected. The walk-forward check
+ * fits one stretch on the home margin from earlier days' out-of-sample predictions, and each card applies it around the
+ * game's projected total, which stays where the ratings put it.
+ */
+export const MARGIN_SCALE_LIMITS = { min: 0.9, max: 1.3, rows: 100 } as const;
+
+export function fitMarginScale(rows: readonly { predicted: number; actual: number }[]): number {
+  if (rows.length < MARGIN_SCALE_LIMITS.rows) return 1;
+  let cross = 0;
+  let square = 0;
+  for (const row of rows) {
+    cross += row.predicted * row.actual;
+    square += row.predicted * row.predicted;
+  }
+  if (!(square > 0)) return 1;
+  return Number(clamp(cross / square, MARGIN_SCALE_LIMITS.min, MARGIN_SCALE_LIMITS.max).toFixed(3));
+}
+
+/** Home and away points with the margin stretched by `scale` around their total. */
+export function stretchPoints(homePoints: number, awayPoints: number, scale: number): [number, number] {
+  if (!Number.isFinite(scale) || scale === 1) return [homePoints, awayPoints];
+  const middle = (homePoints + awayPoints) / 2;
+  const half = ((homePoints - awayPoints) / 2) * scale;
+  return [clamp(middle + half, 35, 115), clamp(middle - half, 35, 115)];
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Player usage
 // ---------------------------------------------------------------------------------------------------------------------
@@ -736,6 +764,8 @@ export interface WalkForwardResult {
   player_rows: number;
   play_rates: PlayRates;
   calibration: Calibration;
+  /** Stretch on the ratings' home margin, fitted on the checked days' out-of-sample predictions. 1 when too few. */
+  margin_scale: number;
 }
 
 interface Check {
@@ -830,11 +860,13 @@ export function walkForward(
   let settings = DEFAULT_RATING_SETTINGS;
   let bestError = Number.POSITIVE_INFINITY;
   let residuals: { home: number; away: number }[] = [];
+  let predictions: { predicted: number; actual: number }[] = [];
   // The latest 40 days keep the search quick late in the season.
   const resultDays = [...new Set(checkedResults.map((result) => chicagoDay(result.start_time)))].sort().slice(-40);
   for (const candidate of prior ? RATING_GRID : RATING_GRID.filter((item) => item.carry === 0)) {
     let error = 0;
     const rows: { home: number; away: number }[] = [];
+    const predicted: { predicted: number; actual: number }[] = [];
     for (const day of resultDays) {
       const ratings = fitRatings(results, dayStart(day), outside, candidate, prior);
       for (const result of checkedResults) {
@@ -843,6 +875,7 @@ export function walkForward(
         const home = expectedPoints(ratings, result.home, result.away, venue, outside);
         const away = expectedPoints(ratings, result.away, result.home, -venue, outside);
         rows.push({ home: result.home_score - home, away: result.away_score - away });
+        predicted.push({ predicted: home - away, actual: result.home_score - result.away_score });
         error += (result.home_score - result.away_score - (home - away)) ** 2;
       }
     }
@@ -850,6 +883,7 @@ export function walkForward(
       bestError = error / rows.length;
       settings = candidate;
       residuals = rows;
+      predictions = predicted;
     }
   }
   let shared = DEFAULT_CALIBRATION.shared_sd;
@@ -864,6 +898,7 @@ export function walkForward(
     side = Math.sqrt(Math.max(1, variance - covariance));
   }
   const base: Calibration = { ...DEFAULT_CALIBRATION, shared_sd: Number(shared.toFixed(2)), side_sd: Number(side.toFixed(2)) };
+  const marginScale = fitMarginScale(predictions);
 
   // 2. Draws for every checked box score.
   const wins: { p: number; y: number }[] = [];
@@ -883,13 +918,12 @@ export function walkForward(
       const home = teamPlan(games, game.home.id, game.home.abbr, asOf, league, playRates);
       const away = teamPlan(games, game.away.id, game.away.abbr, asOf, league, playRates);
       if (!home.players.length || !away.players.length) continue;
-      const input: GameInput = {
-        home,
-        away,
-        league,
-        home_points: expectedPoints(ratings, game.home.id, game.away.id, venue, outside),
-        away_points: expectedPoints(ratings, game.away.id, game.home.id, -venue, outside),
-      };
+      const [homePoints, awayPoints] = stretchPoints(
+        expectedPoints(ratings, game.home.id, game.away.id, venue, outside),
+        expectedPoints(ratings, game.away.id, game.home.id, -venue, outside),
+        marginScale,
+      );
+      const input: GameInput = { home, away, league, home_points: homePoints, away_points: awayPoints };
       const sim = simulateGame(input, draws, cbbSeed(game.id), base);
       const margin = game.home.points - game.away.points;
       wins.push({ p: sim.raw.homeWin, y: margin > 0 ? 1 : 0 });
@@ -909,7 +943,7 @@ export function walkForward(
       }
     }
   }
-  const empty = { games: 0, from: null, through: null, settings, win_brier: Number.NaN, win_log_loss: Number.NaN, base_brier: Number.NaN, margin_mae: Number.NaN, combined_mae: Number.NaN, coverage: {}, mae: {}, player_rows: 0, play_rates: playRates, calibration: base };
+  const empty = { games: 0, from: null, through: null, settings, win_brier: Number.NaN, win_log_loss: Number.NaN, base_brier: Number.NaN, margin_mae: Number.NaN, combined_mae: Number.NaN, coverage: {}, mae: {}, player_rows: 0, play_rates: playRates, calibration: base, margin_scale: marginScale };
   if (!wins.length) return empty;
 
   // 3. Calibration on those draws.
@@ -959,6 +993,7 @@ export function walkForward(
     player_rows: playerRows.pts.length,
     play_rates: playRates.map((rate) => Number(rate.toFixed(3))),
     calibration: { ...base, temperature, bias, spread },
+    margin_scale: marginScale,
   };
 }
 
