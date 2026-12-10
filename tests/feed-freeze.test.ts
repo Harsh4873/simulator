@@ -34,8 +34,13 @@ test('a started NHL game keeps its pre-start forecast and takes only the new res
 });
 
 test('a started game first seen after its start is marked rebuilt, and upcoming games are untouched', () => {
-  const started = cbb.games.find((g) => g.status !== 'scheduled')!;
-  const upcoming = cbb.games.find((g) => g.status === 'scheduled')!;
+  // The published slate late at night has no game still to start, and early in the day none started: fill the
+  // missing one from the other so the check does not depend on the hour the refresh runs.
+  const anyGame = cbb.games[0]!;
+  const started = cbb.games.find((g) => g.status !== 'scheduled') ?? { ...anyGame, status: 'final' as const };
+  const { frozen_at: _frozen, rebuilt: _rebuilt, ...unfrozen } = anyGame;
+  const upcoming = cbb.games.find((g) => g.status === 'scheduled') ??
+    { ...unfrozen, id: `${anyGame.id}9`, status: 'scheduled' as const, start_time: new Date(Date.now() + 86_400_000).toISOString() };
   const late = { ...cbb, generated_at: new Date(Date.parse(started.start_time) + 60_000).toISOString(), games: [{ ...started, status: 'scheduled' as const, frozen_at: undefined, rebuilt: undefined }] };
   const [rebuilt, same] = freezeStarted([started, upcoming], late, ['sim', 'note']);
   assert.equal(rebuilt!.rebuilt, true);
