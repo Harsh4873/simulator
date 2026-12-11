@@ -103,26 +103,45 @@ function stateChip(game: SlateGame, now: Date): string {
   return '<span class="chip" data-state="pre">Upcoming</span>';
 }
 
+/** Where a game stands for the status filter: still to tip, under way, or over. */
+export function gameStatus(game: SlateGame, now: Date): 'upcoming' | 'live' | 'final' {
+  if (game.completed === true || game.status_state === 'post') return 'final';
+  const tip = Date.parse(game.start_time);
+  if (game.status_state === 'in' || (Number.isFinite(tip) && tip <= now.getTime())) return 'live';
+  return 'upcoming';
+}
+
+export type SlateFilter = 'all' | 'upcoming' | 'live' | 'final';
+
+export interface SlateOptions {
+  filter?: SlateFilter;
+  /** Games with a pick posted today. */
+  pickEvents?: ReadonlySet<string>;
+}
+
 function tipClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(date);
 }
 
-function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number): string {
+function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number, picked = false): string {
   const rate = card.games.find((item) => item.event_id === game.event_id);
   let ready = false;
   let unavailable = 'Shooting rates are not ready';
   try { if(rate){validateGame(rate);ready=true;} } catch (error) { ready=false; if(error instanceof Error)unavailable=error.message; }
   const season = game.season_type && game.season_type !== 'regular' ? `<p class="tag">${escapeHtml(game.season_type)}</p>` : '';
   const spread = game.spread_caption ? `<p class="spread">${escapeHtml(game.spread_caption)}</p>` : '';
-  const thin = rate?.thin_rotation ? '<p class="tag">Thin rotation: the team is short-handed, so the open minutes use a typical player\'s production.</p>' : '';
+  const thin = rate?.thin_rotation ? '<p class="tag" title="Open minutes use a typical player\'s production.">Short-handed</p>' : '';
   const label = ready ? 'Simulate' : escapeHtml(unavailable);
-  const forecast = rate?.frozen_at ? `<p class="tag" title="${escapeHtml(rate.frozen_at)}">Pre-tip forecast, ${escapeHtml(tipClock(rate.frozen_at))}</p>` : rate?.rebuilt ? '<p class="tag">Rebuilt after tip</p>' : '';
+  // A forecast frozen before tip is the normal case, so it says nothing; the time stays on hover.
+  const locked = rate?.frozen_at ? ` title="Forecast locked ${escapeHtml(tipClock(rate.frozen_at))}"` : '';
+  const forecast = !rate?.frozen_at && rate?.rebuilt ? '<p class="tag">Rebuilt after tip</p>' : '';
   const edited = edits ? `<p class="chip chip-edit">${edits} lineup change${edits === 1 ? '' : 's'}</p>` : '';
   const lineups = rate && rate.players.length ? `<button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Lineups</button>` : '';
-  return `<article class="game-card" style="${paletteStyle(game.away, game.home)}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${stateChip(game, now)}</div>
+  const badge = picked ? '<span class="pick-badge">Pick</span>' : '';
+  return `<article class="game-card" data-status="${gameStatus(game, now)}" style="${paletteStyle(game.away, game.home)}">
+    <div class="card-top"><span class="chip chip-time"${locked}>${escapeHtml(tipClock(game.start_time))}</span>${stateChip(game, now)}${badge}</div>
     <h2 class="matchup">${matchupSide(game.away, 'Away')}<span class="at">@</span>${matchupSide(game.home, 'Home')}</h2>
     ${game.neutral_site === true ? `<p class="where">${escapeHtml(placeLine(game))}</p>` : ''}
     ${season}
@@ -130,6 +149,7 @@ function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number): 
     ${thin}
     ${forecast}
     ${edited}
+    <p class="card-forecast" data-card-forecast="${escapeHtml(game.event_id)}"></p>
     <div class="card-actions"><button type="button" data-event="${escapeHtml(game.event_id)}"${ready ? '' : ' disabled'}>${label}</button>${lineups}</div>
   </article>`;
 }
@@ -150,12 +170,25 @@ function slateSummary(slate: Slate, card: RateCard, now: Date): string {
   if (todayGames.length) parts.push(`${todayGames.length} today`);
   if (older) parts.push(`${older} from yesterday`);
   if (first) parts.push(`next tip ${tipClock(first)}`);
-  else if (todayGames.length) parts.push('today\'s games are under way or final');
-  const built = card.generated_at ? `Card built ${tipClock(card.generated_at)}` : 'Card time unknown';
+  else if (todayGames.length) parts.push('all started');
+  const built = card.generated_at ? `Updated ${tipClock(card.generated_at)}` : '';
   return `<div class="slate-head"><p class="slate-meta">${escapeHtml(parts.join(' · '))}</p><p class="status captured" title="${escapeHtml(card.generated_at ?? '')}">${escapeHtml(built)}</p></div>`;
 }
 
-export function renderSlate(slate: Slate, card: RateCard, now: Date, health:RefreshHealth|null=null, edits: Readonly<Record<string, number>> = {}): string {
+const FILTERS: readonly { id: SlateFilter; label: string }[] = [
+  { id: 'all', label: 'All' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'live', label: 'Live' }, { id: 'final', label: 'Final' },
+];
+
+function filterBar(games: readonly SlateGame[], now: Date, filter: SlateFilter): string {
+  const counts: Record<SlateFilter, number> = { all: games.length, upcoming: 0, live: 0, final: 0 };
+  for (const game of games) counts[gameStatus(game, now)] += 1;
+  const chips = FILTERS.filter((item) => item.id === 'all' || counts[item.id] > 0 || item.id === filter)
+    .map((item) => `<button type="button" class="filter-chip" data-slate-filter="${item.id}" aria-pressed="${item.id === filter}">${item.label}<small>${counts[item.id]}</small></button>`)
+    .join('');
+  return `<div class="slate-filter" role="group" aria-label="Show games">${chips}</div>`;
+}
+
+export function renderSlate(slate: Slate, card: RateCard, now: Date, health:RefreshHealth|null=null, edits: Readonly<Record<string, number>> = {}, options: SlateOptions = {}): string {
   if (slate.generated_at === null) {
     return '<p class="state">Today\'s slate has not been built yet.</p>';
   }
@@ -175,7 +208,7 @@ export function renderSlate(slate: Slate, card: RateCard, now: Date, health:Refr
   const hasToday = byDate.has(today);
   const sections = [...byDate.keys()].sort((a, b) => b.localeCompare(a)).map((day) => {
     const games = byDate.get(day) ?? [];
-    const cards = games.map((game) => renderCard(game, card, now, edits[game.event_id] ?? 0)).join('');
+    const cards = games.map((game) => renderCard(game, card, now, edits[game.event_id] ?? 0, options.pickEvents?.has(game.event_id) ?? false)).join('');
     const title = `<h2 class="slate-title">${escapeHtml(dayTitle(day, today))}</h2>`;
     if (hasToday && day !== today) {
       const finals = games.filter((game) => game.completed === true || game.status_state === 'post').length;
@@ -184,5 +217,5 @@ export function renderSlate(slate: Slate, card: RateCard, now: Date, health:Refr
     }
     return `<section class="slate-day">${title}<div class="slate">${cards}</div></section>`;
   }).join('');
-  return `${slateSummary(slate, card, now)}${sections}`;
+  return `${slateSummary(slate, card, now)}${filterBar(slate.games, now, options.filter ?? 'all')}${sections}`;
 }

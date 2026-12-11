@@ -285,7 +285,9 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.match(document.querySelector('#slate')?.textContent ?? '', /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
     assert.equal(/not fitted yet/.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('button[data-event]'), null);
-    assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), true);
+    // College basketball has no Projections tab; Games, Picks and Search stay.
+    assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), false);
+    assert.equal(document.querySelector('[data-desk-tab="projections"]')?.hasAttribute('hidden'), true);
     assert.equal(/lean|spread|moneyline|odds/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(page.session.get('simulator.sport'), 'cbb');
 
@@ -294,7 +296,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Indianapolis Colts/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Houston Texans/);
     assert.equal(/not live yet/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
-    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Today and yesterday, Chicago time');
+    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Games, projections and picks');
     assert.equal(document.querySelector('button[data-event]'), null);
     assert.ok(document.querySelector('.game-card'));
     assert.equal(document.querySelector('.projection-board, [data-model-sides], .lean-row'), null);
@@ -373,7 +375,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     document.querySelector<HTMLButtonElement>('[data-sport="nba"]')?.click();
     await flush();
     assert.ok(document.querySelector('button[data-event]'));
-    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Today and yesterday, Chicago time');
+    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Games, projections and picks');
     const layout = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
     assert.ok(layout);
     layout.click();

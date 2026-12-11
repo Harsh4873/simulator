@@ -4377,3 +4377,260 @@ html[data-layout="phone"] .daily-offers { grid-template-columns: minmax(0, 1fr);
 .nhl-players .nhl-table td { font-variant-numeric: tabular-nums; }
 .nhl-sub { display: block; color: var(--muted); font-family: var(--sans); font-size: 0.6875rem; font-weight: 600; white-space: nowrap; }
 .nhl-players .nhl-table [data-actual] { color: var(--text); }
+
+/* Header: section tabs up top, labelled sports underneath. */
+
+.topbar .desk-tabs.panel-tabs {
+  width: min(30rem, 100%);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.topbar .desk-tabs.panel-tabs:has(> [data-desk-tab="projections"][hidden]) {
+  width: min(23rem, 100%);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.desk-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.desk-tabs button svg { width: 15px; height: 15px; flex: none; }
+
+.tab-count {
+  min-width: 1.25rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1300;
+  font: 800 0.6875rem/1.25rem var(--mono);
+  text-align: center;
+}
+
+.sportbar { border-top: 1px solid var(--border); }
+
+.sportbar-inner {
+  width: min(90rem, 100%);
+  margin: 0 auto;
+  padding: 8px 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sportbar-inner::-webkit-scrollbar { display: none; }
+
+.sportbar .sport-switch {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.sportbar .sport-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sportbar .sport-switch button:hover:not(:disabled) { border-color: var(--border-strong); }
+
+.sportbar .sport-switch button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sportbar .sport-switch svg { width: 20px; height: 20px; }
+
+/* Picks page */
+
+.picks-view { display: grid; gap: 18px; }
+.picks-intro h2 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; }
+.picks-intro p { margin: 4px 0 0; color: var(--muted); font-size: 0.875rem; }
+
+.picks-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.picks-record {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.picks-record[data-main="true"] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.picks-record dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+.picks-record dd { margin: 4px 0 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.picks-record strong { font: 800 1.125rem var(--mono); }
+.picks-record span { font: 700 0.8125rem var(--mono); color: var(--muted); }
+.picks-record span[data-units="up"] { color: var(--accent); }
+.picks-record span[data-units="down"] { color: var(--danger); }
+
+.picks-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.filter-chip {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.filter-chip:hover:not(:disabled) { transform: none; box-shadow: none; color: var(--text); border-color: var(--border-strong); }
+.filter-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.filter-chip small { margin-left: 4px; font: 700 0.75rem var(--mono); }
+
+.picks-view .daily-day { margin: 0; }
+.picks-view .daily-offers { margin-top: 8px; }
+.picks-view .daily-past { margin-top: 0; }
+.picks-empty { margin: 0; color: var(--muted); font-size: 0.875rem; }
+
+.daily-league {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.copy-pick {
+  margin: 0.7rem 0 0;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.copy-pick:hover:not(:disabled) { transform: none; box-shadow: none; color: var(--text); }
+.copy-pick[data-copied="true"] { color: var(--accent); border-color: var(--accent); }
+
+/* Game status filter on the NBA games list */
+
+.slate-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+#slate[data-filter="upcoming"] [data-status]:not([data-status="upcoming"]),
+#slate[data-filter="live"] [data-status]:not([data-status="live"]),
+#slate[data-filter="final"] [data-status]:not([data-status="final"]) { display: none; }
+
+/* Forecast strip and pick badge on a game card */
+
+.card-forecast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  font: 700 0.875rem var(--mono);
+}
+
+.card-forecast em { font: 600 0.75rem var(--sans); font-style: normal; color: var(--muted); margin-right: 4px; }
+.card-forecast:empty { display: none; }
+
+.pick-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--border));
+  color: var(--gold);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Back to top */
+
+.to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 25;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.8125rem;
+  box-shadow: var(--shadow);
+}
+
+/* Phones: the section tabs move to a bar at the bottom of the screen. */
+
+@media (max-width: 800px) {
+  .sportbar-inner { padding: 8px 16px; }
+  .topbar .desk-tabs.panel-tabs,
+  .topbar .desk-tabs.panel-tabs:has(> [data-desk-tab="projections"][hidden]) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: 100%;
+    margin: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  }
+  .desk-tabs button { min-height: 44px; font-size: 0.8125rem; }
+  body { padding-bottom: 64px; }
+  .to-top { bottom: 76px; right: 12px; }
+}
+
+html[data-layout="phone"] .sportbar-inner { width: min(100%, 430px); padding: 8px 12px; }
+html[data-layout="phone"] .topbar .desk-tabs.panel-tabs { order: 3; flex: 1 1 100%; width: 100%; }
+
+/* Phones: the name stays in the header, and the five sports fit one row without scrolling. */
+
+@media (max-width: 560px) {
+  .brand-copy { display: block; }
+  .mark { font-size: 1.0625rem; }
+  .topbar-inner { padding: 8px 12px; }
+  .topbar-tools { gap: 6px; }
+  .sportbar-inner { padding: 6px 8px; overflow-x: visible; }
+  .sportbar .sport-switch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .sportbar .sport-switch button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    padding: 5px 2px;
+    border-radius: 12px;
+    font-size: 0.6875rem;
+  }
+  .sportbar .sport-switch svg { width: 18px; height: 18px; }
+  .picks-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks-intro h2 { font-size: 1.25rem; }
+  .filter-chip { min-height: 36px; }
+  .copy-pick { min-height: 36px; padding: 6px 12px; }
+}
+
+html[data-layout="phone"] .sportbar .sport-switch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
+html[data-layout="phone"] .sportbar .sport-switch button { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 5px 2px; border-radius: 12px; font-size: 0.6875rem; }

@@ -7,6 +7,7 @@ import {loadGeneration} from './load-generation.ts';
 import type {RefreshHealth} from './generation.ts';
 import { freshnessIssue } from './validate-card.ts';
 import {
+  cardForecast,
   DEFAULT_SIDE_SORTS,
   isColumnKey,
   marginsOf,
@@ -65,6 +66,7 @@ import { unpackPlayerGames, type DefenseSlot } from './projection-context.ts';
 import { dailyPanelState, leagueDailyPanelState, nflDailyPanelState, parseDailyFile, type DailyFile } from './daily-ledger.ts';
 import type { LeagueGame } from './daily-price.ts';
 import { renderDailyPanel } from './daily-panel.ts';
+import { isPicksLeague, openPickCount, pickedEvents, renderPicksPage, type PicksLeague } from './picks-page.ts';
 import { fetchPublishedIndex, fetchPublishedSimulation, type PublishedExpectation } from './published-sim.ts';
 import { hydrateSimulationCache, persistSimulationEntry } from './simulation-cache.ts';
 import { parseEsportsDocument, type EsportsDocument } from './esports/props.ts';
@@ -127,7 +129,7 @@ import {
 import type { NflPosition } from './nfl/projection.ts';
 import { buildSearchIndex, type OpenTarget, type SearchEntry } from './search/index.ts';
 import { initialSearchState, openTargetFor, renderSearch, renderSearchResults, type SearchState } from './search/view.ts';
-import { escapeHtml, renderSlate } from './slate.ts';
+import { escapeHtml, renderSlate, type SlateFilter } from './slate.ts';
 import { ITERATIONS, type Simulation } from './simulate.ts';
 import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
 
@@ -207,6 +209,11 @@ let sport: Sport = 'nba';
 let feedToken = 0;
 /** The Games/Projections tab for a feed sport (NFL, NHL); reset to Games on a sport switch. NBA uses the URL hash. */
 let feedTab: 'games' | 'projections' = 'games';
+/** A page laid over the desk, Picks or Search. Declared up here because the first sport switch marks the tabs. */
+let overlay: 'picks' | 'search' | null = null;
+/** The NBA games list's status filter, kept across repaints. */
+let slateFilter: SlateFilter = 'all';
+let picksLeague: PicksLeague = 'all';
 /** Feed sports whose desk shows the Games/Projections tabs. */
 const FEED_PROJECTION_SPORTS: ReadonlySet<Sport> = new Set<Sport>(['nfl', 'nhl', 'esports']);
 let espDoc: EsportsDocument | null = null;
@@ -309,9 +316,9 @@ function paintFreshness(): void {
   const stale = freshnessIssue(slate, card, now, health) !== null;
   pill.hidden = false;
   pill.dataset.state = stale ? 'stale' : 'fresh';
-  const full = stale ? `Data stale · checked ${age}` : `Data checked ${age}`;
+  const full = stale ? `Out of date · updated ${age}` : `Updated ${age}`;
   // On a phone the pill is short so the header stays one row; the dot's color and the title carry the rest.
-  pill.textContent = window.matchMedia('(max-width: 560px)').matches ? (stale ? `Stale · ${age}` : age) : full;
+  pill.textContent = window.matchMedia('(max-width: 560px)').matches ? (stale ? `Old · ${age}` : age) : full;
   pill.title = full;
 }
 
@@ -476,10 +483,49 @@ function paintLeagueDailyPanel(): void {
 
 function markDeskTabs(): void {
   paintDailyPanel();
-  const selected = deskTabName();
-  document.querySelectorAll<HTMLButtonElement>('[data-desk-tab]').forEach((button) => {
-    button.setAttribute('aria-selected', button.dataset.deskTab === selected ? 'true' : 'false');
+  const selected = overlay ?? deskTabName();
+  document.querySelectorAll<HTMLButtonElement>('[data-desk-tab], [data-nav]').forEach((button) => {
+    const id = button.dataset.deskTab ?? button.dataset.nav;
+    button.setAttribute('aria-selected', id === selected ? 'true' : 'false');
   });
+  paintPicksCount();
+}
+
+/** Open picks across every league, on the Picks tab. */
+function paintPicksCount(): void {
+  const badge = document.querySelector<HTMLElement>('[data-picks-count]');
+  if (!badge) return;
+  const count = openPickCount(daily, new Date());
+  badge.hidden = count === 0;
+  badge.textContent = count ? String(count) : '';
+  badge.title = count ? `${count} open pick${count === 1 ? '' : 's'}` : '';
+}
+
+/** College basketball has no Projections tab; every other sport does. */
+function setProjectionsTab(on: boolean): void {
+  const button = document.querySelector<HTMLElement>('[data-desk-tab="projections"]');
+  if (button) button.hidden = !on;
+}
+
+/** Projected score and win chance on each NBA game card, from the draws published with the card. */
+function paintCardForecasts(): void {
+  if (!slateRoot || !slate || currentSport() !== 'nba') return;
+  for (const game of slate.games) {
+    const slot = slateRoot.querySelector<HTMLElement>(`[data-card-forecast="${CSS.escape(game.event_id)}"]`);
+    if (!slot) continue;
+    const cached = cachedSimulation(game.event_id);
+    if (cached) {
+      slot.innerHTML = cardForecast(game, cached);
+      continue;
+    }
+    if (!publishedEvents.has(game.event_id)) continue;
+    void publishedSimulation(game.event_id).then((result) => {
+      if (!result || !card) return;
+      if (!cachedSimulation(game.event_id)) storeCachedSimulation(simulationKey(game.event_id, editsFor(game.event_id)), result);
+      const live = slateRoot.querySelector<HTMLElement>(`[data-card-forecast="${CSS.escape(game.event_id)}"]`);
+      if (live) live.innerHTML = cardForecast(game, result);
+    });
+  }
 }
 
 function projectionView(): ProjectionView | null {
@@ -856,9 +902,12 @@ function showSlate(): void {
   } catch {
     // Hosts without a location object keep the surface change.
   }
-  slateRoot.innerHTML = renderSlate(slate, card, new Date(), health, editCounts());
+  const now = new Date();
+  slateRoot.innerHTML = renderSlate(slate, card, now, health, editCounts(), { filter: slateFilter, pickEvents: pickedEvents(daily, now) });
+  slateRoot.dataset.filter = slateFilter;
   paintFreshness();
   markDeskTabs();
+  paintCardForecasts();
 }
 
 function paintScore(): void {
@@ -1240,6 +1289,18 @@ function onDeskClick(event: Event): void {
   if (!(target instanceof Element)) return;
   if (onNhlPropsClick(target)) return;
   if (onEsportsClick(target)) return;
+  const filterButton = target.closest<HTMLButtonElement>('button[data-slate-filter]');
+  if (filterButton && slateRoot) {
+    const next = filterButton.dataset.slateFilter;
+    if (next === 'all' || next === 'upcoming' || next === 'live' || next === 'final') {
+      slateFilter = next;
+      slateRoot.dataset.filter = next;
+      slateRoot.querySelectorAll<HTMLButtonElement>('button[data-slate-filter]').forEach((chip) => {
+        chip.setAttribute('aria-pressed', chip.dataset.slateFilter === next ? 'true' : 'false');
+      });
+    }
+    return;
+  }
   const modeButton = target.closest('button[data-proj-mode]');
   if (modeButton instanceof HTMLButtonElement) {
     const next = modeButton.dataset.projMode ?? '';
@@ -1924,6 +1985,7 @@ async function loadDaily(): Promise<void> {
   } catch {
     daily = null;
   }
+  paintPicksCount();
 }
 
 async function loadPicks(): Promise<void> {
@@ -2055,10 +2117,7 @@ function showNbaError(): void {
 }
 
 function restoreNbaChrome(): void {
-  const sub = document.querySelector<HTMLElement>('.brand .sub');
-  if (sub) sub.textContent = 'Today and yesterday, Chicago time';
-  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
-  if (tabs) tabs.hidden = false;
+  setProjectionsTab(true);
   paintFreshness();
 }
 
@@ -2087,11 +2146,9 @@ function parkNbaViews(): void {
 
 function openFeed(label: string, withTabs = false): number | null {
   const token = ++feedToken;
-  const sub = document.querySelector<HTMLElement>('.brand .sub');
-  if (sub) sub.textContent = 'Today and yesterday, Chicago time';
-  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
-  if (tabs) tabs.hidden = !withTabs;
-  if (withTabs) markDeskTabs();
+  setProjectionsTab(withTabs);
+  markDeskTabs();
+  if (slateRoot) delete slateRoot.dataset.filter;
   stopNflDraws();
   const pill = document.querySelector<HTMLElement>('[data-fresh]');
   if (pill) pill.hidden = true;
@@ -3235,18 +3292,24 @@ document.querySelectorAll<HTMLButtonElement>('[data-desk-tab]').forEach((button)
   button.addEventListener('click', () => {
     const tab = button.dataset.deskTab === 'projections' ? 'projections' : 'games';
     closeSearch();
+    closePicks();
     if (currentSport() !== 'nba') navigateFeedTab(tab);
     else navigateDesk(tab);
   });
 });
 
 window.addEventListener('hashchange', () => {
+  const hash = readHash();
+  if (hash === '#picks' || hash === '#search') {
+    if (hash === '#picks') openPicks();
+    else openSearch();
+    return;
+  }
   if (currentSport() !== 'nba') return;
   if (!slate || !card) {
     markDeskTabs();
     return;
   }
-  const hash = readHash();
   if (hash === '#projections') showProjections();
   else if (hash === '#board') showLegacyBoard();
   else showSlate();
@@ -3256,7 +3319,14 @@ document.querySelectorAll<HTMLButtonElement>('[data-sport]').forEach((button) =>
   button.addEventListener('click', () => {
     const value = button.dataset.sport;
     closeSearch();
-    if (value === 'nba' || value === 'cbb' || value === 'nfl' || value === 'nhl' || value === 'esports') applySport(value);
+    if (value === 'nba' || value === 'cbb' || value === 'nfl' || value === 'nhl' || value === 'esports') {
+      applySport(value);
+      // On Picks the sport row narrows the picks to that league; esports has none, so it shows them all.
+      if (overlay === 'picks') {
+        picksLeague = value === 'esports' ? 'all' : value;
+        paintPicks();
+      }
+    }
   });
 });
 
@@ -3276,7 +3346,6 @@ let searchState: SearchState = initialSearchState();
 let searchIndex: SearchEntry[] = [];
 let searchEsports: EsportsDocument | null = null;
 let searchLoad: Promise<void> | null = null;
-let searchTabsHidden = false;
 const searchSimFetches = new Set<string>();
 
 async function loadSearchSources(): Promise<void> {
@@ -3338,13 +3407,14 @@ function fetchSearchSims(entry: SearchEntry): void {
 
 function openSearch(): void {
   if (!searchRoot || !desk || searchOpen) return;
+  closePicks();
   searchOpen = true;
-  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
-  searchTabsHidden = tabs?.hidden ?? false;
-  if (tabs) tabs.hidden = true;
+  overlay = 'search';
+  setOverlayHash('#search');
   desk.hidden = true;
   searchRoot.hidden = false;
   searchToggle?.setAttribute('aria-pressed', 'true');
+  markDeskTabs();
   rebuildSearchIndex();
   if (!searchLoad) {
     searchLoad = loadSearchSources().finally(() => {
@@ -3373,12 +3443,125 @@ function focusSearchInput(): void {
 function closeSearch(): void {
   if (!searchOpen || !desk || !searchRoot) return;
   searchOpen = false;
+  overlay = null;
+  setOverlayHash('');
   searchRoot.hidden = true;
   desk.hidden = false;
-  const tabs = document.querySelector<HTMLElement>('.desk-tabs');
-  if (tabs) tabs.hidden = searchTabsHidden;
   searchToggle?.setAttribute('aria-pressed', 'false');
+  markDeskTabs();
 }
+
+// Picks: every league's picks of the day in one place. Like Search, it sits beside the desk.
+const picksRoot = document.querySelector<HTMLElement>('#picks');
+const picksToggle = document.querySelector<HTMLButtonElement>('[data-picks-toggle]');
+let picksLoading: Promise<void> | null = null;
+
+/** #picks and #search name the page in the address; leaving it clears them without a new history entry. */
+function setOverlayHash(next: '' | '#picks' | '#search'): void {
+  try {
+    const current = location.hash;
+    if (next === current) return;
+    if (!next && current !== '#picks' && current !== '#search') return;
+    history.replaceState(null, '', `${location.pathname}${location.search}${next}`);
+  } catch {
+    // Hosts without history keep the page change.
+  }
+}
+
+function paintPicks(): void {
+  if (!picksRoot || overlay !== 'picks') return;
+  picksRoot.innerHTML = renderPicksPage(daily, new Date(), picksLeague, picksLoading !== null);
+}
+
+function openPicks(): void {
+  if (!picksRoot || !desk) return;
+  closeSearch();
+  overlay = 'picks';
+  setOverlayHash('#picks');
+  desk.hidden = true;
+  picksRoot.hidden = false;
+  markDeskTabs();
+  paintPicks();
+  if (!picksLoading) {
+    picksLoading = loadDaily().finally(() => {
+      picksLoading = null;
+      paintPicks();
+      markDeskTabs();
+    });
+    paintPicks();
+  }
+  window.scrollTo({ top: 0 });
+}
+
+function closePicks(): void {
+  if (overlay !== 'picks' || !desk || !picksRoot) return;
+  overlay = null;
+  setOverlayHash('');
+  picksRoot.hidden = true;
+  desk.hidden = false;
+  markDeskTabs();
+}
+
+picksToggle?.addEventListener('click', () => {
+  if (overlay === 'picks') return;
+  openPicks();
+});
+
+picksRoot?.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const chip = target.closest<HTMLButtonElement>('button[data-picks-league]');
+  if (!chip) return;
+  const next = chip.dataset.picksLeague;
+  if (isPicksLeague(next)) {
+    picksLeague = next;
+    paintPicks();
+    picksRoot.querySelector<HTMLButtonElement>(`button[data-picks-league="${next}"]`)?.focus();
+  }
+});
+
+// Copy a pick's bet, price and book in one line.
+document.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const button = target.closest<HTMLButtonElement>('button[data-copy-pick]');
+  if (!button) return;
+  const text = button.dataset.copyPick ?? '';
+  const done = (ok: boolean) => {
+    button.textContent = ok ? 'Copied' : 'Copy failed';
+    button.dataset.copied = ok ? 'true' : 'false';
+    window.setTimeout(() => {
+      button.textContent = 'Copy pick';
+      delete button.dataset.copied;
+    }, 1600);
+  };
+  if (!navigator.clipboard?.writeText) {
+    done(false);
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+});
+
+// Back to top, once the page has scrolled a fair way.
+const toTop = document.querySelector<HTMLButtonElement>('[data-to-top]');
+if (toTop) {
+  const sync = () => {
+    toTop.hidden = window.scrollY < 800;
+  };
+  window.addEventListener('scroll', sync, { passive: true });
+  toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  sync();
+}
+
+// Press / to search from anywhere that is not a text field.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return;
+  event.preventDefault();
+  if (searchOpen) focusSearchInput();
+  else openSearch();
+});
 
 function openNbaPlayer(eventId: string, athleteId: string): void {
   applySport('nba');
@@ -3489,6 +3672,10 @@ searchToggle?.addEventListener('click', () => {
   if (searchOpen) closeSearch();
   else openSearch();
 });
+
+// A link to #picks or #search opens that page.
+if (readHash() === '#picks') openPicks();
+else if (readHash() === '#search') openSearch();
 
 function recheckFreshness(): void {
   paintFreshness();
