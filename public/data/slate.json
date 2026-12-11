@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T02:01:38Z",
+  "generated_at": "2026-12-11T02:31:29Z",
   "date": "2026-12-10",
   "timezone": "America/Chicago",
   "games": [
@@ -76,8 +76,8 @@
       "start_time": "2026-12-11T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "11",
         "name": "Indiana Pacers",
@@ -109,8 +109,8 @@
       "start_time": "2026-12-11T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "8",
         "name": "Detroit Pistons",
@@ -274,7 +274,7 @@
       "start_time": "2026-12-11T02:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "25",
@@ -336,11 +336,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-11T02:01:38Z",
-          "home_spread": 2.5,
-          "home_odds": -116,
-          "away_odds": -104
+          "book": "Draft Kings",
+          "captured_at": "2026-12-11T02:31:29Z",
+          "home_spread": 1.5,
+          "home_odds": -106,
+          "away_odds": -114
         }
       ]
     },
@@ -379,8 +379,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-11T02:01:38Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-11T02:31:29Z",
           "home_spread": -5.5,
           "home_odds": -114,
           "away_odds": -106
@@ -422,8 +422,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-11T02:01:38Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-11T02:31:29Z",
           "home_spread": 10.5,
           "home_odds": -110,
           "away_odds": -110
@@ -465,8 +465,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-11T02:01:38Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-11T02:31:29Z",
           "home_spread": 9.5,
           "home_odds": -114,
           "away_odds": -106
