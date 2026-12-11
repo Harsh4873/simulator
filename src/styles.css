@@ -4634,3 +4634,11 @@ html[data-layout="phone"] .topbar .desk-tabs.panel-tabs { order: 3; flex: 1 1 10
 
 html[data-layout="phone"] .sportbar .sport-switch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
 html[data-layout="phone"] .sportbar .sport-switch button { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 5px 2px; border-radius: 12px; font-size: 0.6875rem; }
+
+/* A blurred header traps fixed children, so on small screens the header goes solid and the tab bar can sit at the bottom. */
+@media (max-width: 800px) {
+  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+}
+
+.picks-view .daily-day { margin-top: 20px; }
+.picks-view .daily-past .daily-day { margin-top: 0; }
