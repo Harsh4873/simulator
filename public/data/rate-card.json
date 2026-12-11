@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T01:16:32Z",
+  "generated_at": "2026-12-11T02:01:38Z",
   "date": "2026-12-10",
   "iterations": 10000,
   "model_version": "possessions-v11",
@@ -10,9 +10,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-11T01:16:32Z",
-  "generator_sha": "47650094b5884cd053ff82642904e399323cadd1",
-  "input_hash": "41fa26849c9c4df7b141514fcc50c65aa88c5e4d2768dba0e59a3b5573fd5f7e",
+  "source_cutoff": "2026-12-11T02:01:38Z",
+  "generator_sha": "e4e7cba7434be739fb97c5fd2df3203aec943580",
+  "input_hash": "09bc01a539b1f25d04a60ca72fcb99d1fb4e31bae731e4b7853e32aaf5457408",
   "model_hash": "49eaf77fac07406e1177c972c97872244401125ca320daedcc079ebd949e864d",
   "columns": [
     "min",
@@ -80680,7 +80680,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1573
-      }
+      },
+      "frozen_at": "2026-12-11T01:16:32Z"
     },
     {
       "event_id": "401937114",
@@ -80882,7 +80883,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -81080,7 +81081,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -81278,7 +81279,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -81476,7 +81477,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -81674,7 +81675,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -81872,7 +81873,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -82070,7 +82071,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -82268,7 +82269,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -82466,7 +82467,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -82664,7 +82665,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -82862,7 +82863,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -83060,7 +83061,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -83258,7 +83259,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -83456,7 +83457,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -83654,7 +83655,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -83852,7 +83853,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -84050,7 +84051,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -84248,7 +84249,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -84446,7 +84447,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -84469,24 +84470,24 @@
             },
             "older_history": "observed"
           },
-          "injury_reported_at": "2026-12-09T21:32Z",
-          "injury_note": "Payton (knee) is questionable for Thursday's game against the Nuggets.",
+          "injury_reported_at": null,
+          "injury_note": null,
           "minutes_restriction": null,
           "athlete_id": "3134903",
           "name": "Gary Payton II",
           "team_id": "9",
           "position": "G",
           "position_group": "Guard",
-          "injury_status": "day-to-day",
+          "injury_status": "healthy",
           "minutes_weight": 1,
-          "questionable_widen": true,
+          "questionable_widen": false,
           "games_2026": 73,
           "games_2027": 19,
           "games": 92,
           "shooting_games": 92,
           "missing_shooting": false,
           "thin_sample": false,
-          "minutes_mean": 13.538477378952614,
+          "minutes_mean": 14.910274467834316,
           "fga_per_min": 0.3406893317485984,
           "fta_per_min": 0.03298698569744565,
           "shooting_posterior": {
@@ -84587,8 +84588,8 @@
             "team_changed": false,
             "return_from_injury": "observed"
           },
-          "availability_calibration_n": 98,
-          "play_probability": 0.2181077483696335,
+          "availability_calibration_n": 0,
+          "play_probability": 0.4547778583026401,
           "minutes_source": "recent regular-season appearances (19/22); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -84640,11 +84641,11 @@
               "standard_error": 0.004423179005921384
             },
             "role_changed": false,
-            "availability": "observed",
+            "availability": "scenario-prior",
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -84842,7 +84843,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -85040,7 +85041,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -85238,7 +85239,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -85436,7 +85437,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -85634,7 +85635,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -85657,8 +85658,8 @@
             },
             "older_history": "observed"
           },
-          "injury_reported_at": "2026-10-16T16:14Z",
-          "injury_note": "Left knee surgery — Moody (knee) is progressing toward a potential return between December and January after rupturing his left patellar tendon in March, Anthony Slater of ESPN reports.",
+          "injury_reported_at": "2026-12-11T01:09Z",
+          "injury_note": "Left knee surgery — Moody (knee) participated in parts of Wednesday's practice and will continue to increase his on-court workload during practice in the coming weeks.",
           "minutes_restriction": null,
           "athlete_id": "4432171",
           "name": "Moses Moody",
@@ -85832,7 +85833,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -86030,7 +86031,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -86228,7 +86229,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -86426,7 +86427,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -86624,7 +86625,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -86822,7 +86823,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -87020,7 +87021,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -87218,7 +87219,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -87241,8 +87242,8 @@
             },
             "older_history": "observed"
           },
-          "injury_reported_at": "2026-10-16T16:11Z",
-          "injury_note": "Right knee surgery — Butler (knee) could return sometime between January and February as he continues recovering from a torn right ACL, Anthony Slater of ESPN reports.",
+          "injury_reported_at": "2026-12-11T01:02Z",
+          "injury_note": "Right knee surgery — Butler (knee) has been gradually increasing the intensity of his on-court workouts and could be cleared for certain periods of team practice within the next few weeks.",
           "minutes_restriction": null,
           "athlete_id": "6430",
           "name": "Jimmy Butler III",
@@ -87416,7 +87417,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -87614,7 +87615,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         }
       ],
@@ -89765,7 +89766,7 @@
             "return_from_injury": "observed"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9913066426528372,
+          "play_probability": 0.9902720044645712,
           "minutes_source": "recent regular-season appearances (5/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -89821,7 +89822,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90019,7 +90020,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90161,7 +90162,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9353884609755653,
+          "play_probability": 0.9145775444507034,
           "minutes_source": "recent regular-season appearances (23/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -90217,7 +90218,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90240,16 +90241,16 @@
             },
             "older_history": "observed"
           },
-          "injury_reported_at": "2026-12-10T01:57Z",
-          "injury_note": "Right hand fracture — Markkanen (hand) is listed as questionable for Thursday's game against the Lakers.",
+          "injury_reported_at": null,
+          "injury_note": null,
           "minutes_restriction": null,
           "athlete_id": "4066336",
           "name": "Lauri Markkanen",
           "team_id": "26",
           "position": "F",
           "position_group": "Forward",
-          "injury_status": "out",
-          "minutes_weight": 0,
+          "injury_status": "healthy",
+          "minutes_weight": 1,
           "questionable_widen": false,
           "games_2026": 42,
           "games_2027": 8,
@@ -90359,7 +90360,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0,
+          "play_probability": 0.4343543895534381,
           "minutes_source": "recent regular-season appearances (8/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -90415,7 +90416,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90557,7 +90558,7 @@
             "return_from_injury": "observed"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.8659208315093679,
+          "play_probability": 0.8510852695984077,
           "minutes_source": "recent regular-season appearances (17/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -90613,7 +90614,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90811,7 +90812,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -90953,7 +90954,7 @@
             "return_from_injury": "observed"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9858115793642501,
+          "play_probability": 0.9823479706460977,
           "minutes_source": "recent regular-season appearances (20/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -91009,7 +91010,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -91151,7 +91152,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9575121214848654,
+          "play_probability": 0.9502537066266465,
           "minutes_source": "recent regular-season appearances (3/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -91207,7 +91208,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -91405,7 +91406,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -91547,7 +91548,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.08436436702569582,
+          "play_probability": 0.07913787265513235,
           "minutes_source": "recent regular-season appearances (1/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -91603,7 +91604,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -91801,7 +91802,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -91943,7 +91944,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.09729564949781286,
+          "play_probability": 0.09315752533670689,
           "minutes_source": "recent regular-season appearances (1/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -91999,7 +92000,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -92141,7 +92142,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.8588224944651911,
+          "play_probability": 0.8500085087368243,
           "minutes_source": "recent regular-season appearances (17/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -92197,7 +92198,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -92339,7 +92340,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.07716589838490501,
+          "play_probability": 0.07377049180327869,
           "minutes_source": "recent regular-season appearances (1/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -92395,7 +92396,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -92537,7 +92538,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9328300180993547,
+          "play_probability": 0.9117201987730825,
           "minutes_source": "recent regular-season appearances (17/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -92593,7 +92594,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -92735,7 +92736,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9924345289558938,
+          "play_probability": 0.9929558019505909,
           "minutes_source": "recent regular-season appearances (24/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -92791,7 +92792,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -92933,7 +92934,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9918032786885246,
+          "play_probability": 0.9919361790243477,
           "minutes_source": "recent regular-season appearances (24/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -92989,7 +92990,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -93131,7 +93132,7 @@
             "return_from_injury": "unknown"
           },
           "availability_calibration_n": 0,
-          "play_probability": 0.9899630534664504,
+          "play_probability": 0.9872375489335192,
           "minutes_source": "recent regular-season appearances (24/24); window 10, half-life 2; 1-game prior (chronological-validation, 16159 validation appearances)",
           "evidence": {
             "minutes": {
@@ -93187,7 +93188,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -93385,7 +93386,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -93583,7 +93584,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -93781,7 +93782,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -93979,7 +93980,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -94177,7 +94178,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -94375,7 +94376,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -94573,7 +94574,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -94771,7 +94772,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -94969,7 +94970,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -95167,7 +95168,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -95365,7 +95366,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -95563,7 +95564,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -95761,7 +95762,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -95959,7 +95960,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -96157,7 +96158,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -96355,7 +96356,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -96553,7 +96554,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -96751,7 +96752,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -96949,7 +96950,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         }
       ],
@@ -99156,7 +99157,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -99354,7 +99355,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -99552,7 +99553,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -99750,7 +99751,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -99948,7 +99949,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -100146,7 +100147,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -100344,7 +100345,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -100542,7 +100543,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -100740,7 +100741,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -100938,7 +100939,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -101136,7 +101137,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -101334,7 +101335,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -101532,7 +101533,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -101730,7 +101731,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -101928,7 +101929,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -102126,7 +102127,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -102324,7 +102325,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -102522,7 +102523,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -102720,7 +102721,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -102918,7 +102919,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -103116,7 +103117,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -103314,7 +103315,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -103512,7 +103513,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -103710,7 +103711,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -103908,7 +103909,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -104106,7 +104107,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -104304,7 +104305,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -104502,7 +104503,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -104700,7 +104701,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -104898,7 +104899,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -105096,7 +105097,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -105294,7 +105295,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -105492,7 +105493,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -105690,7 +105691,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         }
       ],
@@ -107897,7 +107898,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -108095,7 +108096,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -108293,7 +108294,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -108491,7 +108492,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -108689,7 +108690,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -108887,7 +108888,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -109085,7 +109086,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -109283,7 +109284,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -109481,7 +109482,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -109679,7 +109680,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -109877,7 +109878,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -110075,7 +110076,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -110273,7 +110274,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -110471,7 +110472,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -110669,7 +110670,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -110867,7 +110868,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -111065,7 +111066,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -111263,7 +111264,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -111461,7 +111462,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -111659,7 +111660,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -111857,7 +111858,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -112055,7 +112056,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -112253,7 +112254,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -112451,7 +112452,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -112649,7 +112650,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -112847,7 +112848,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -113045,7 +113046,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -113243,7 +113244,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -113441,7 +113442,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -113639,7 +113640,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -113837,7 +113838,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -114035,7 +114036,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -114233,7 +114234,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -114431,7 +114432,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -114629,7 +114630,7 @@
             "historical_roster_coverage": "complete"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         },
         {
@@ -114827,7 +114828,7 @@
             "historical_roster_coverage": "unknown"
           },
           "model_version": "possessions-v11",
-          "as_of": "2026-12-11T01:16:32Z",
+          "as_of": "2026-12-11T02:01:38Z",
           "calibration": null
         }
       ],
