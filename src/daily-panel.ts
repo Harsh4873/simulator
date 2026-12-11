@@ -170,8 +170,8 @@ export function dayTally(picks: readonly DailyPanelPick[]): string {
 export function renderDailyPanel(state: DailyPanelState): string {
   const panel = PANEL[state.category];
   if (state.status === 'unavailable') {
-    return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title">
-    <h2 id="daily-picks-title">${panel.title}</h2><p class="daily-intro">${panel.waiting}</p>
+    return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title-${state.category}">
+    <h2 id="daily-picks-title-${state.category}">${panel.title}</h2><p class="daily-intro">${panel.waiting}</p>
   </section>`;
   }
   const notes = state.notes.map((note) => `<p class="daily-empty">${escapeHtml(note)}</p>`).join('');
@@ -181,8 +181,8 @@ export function renderDailyPanel(state: DailyPanelState): string {
   const yesterday = state.yesterday.length
     ? `<details class="daily-past"><summary><h3 class="daily-day">Yesterday</h3><span class="daily-past-tally">${escapeHtml(dayTally(state.yesterday))}</span></summary><div class="daily-offers">${state.yesterday.map((pick) => renderPickCard(pick)).join('')}</div></details>`
     : '';
-  return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title">
-    <header class="daily-head"><h2 id="daily-picks-title">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
+  return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title-${state.category}">
+    <header class="daily-head"><h2 id="daily-picks-title-${state.category}">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
     <h3 class="daily-day">Today</h3>${today}${notes}${todayEmpty}
     ${yesterday}
   </section>`;

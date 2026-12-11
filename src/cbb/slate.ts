@@ -483,12 +483,13 @@ function simMarkup(card: CbbCard, sim: CbbGameSim): string {
 }
 
 function renderCard(card: CbbCard, baseline: boolean): string {
-  const where = card.neutral_site ? (card.venue ? `${card.venue} · neutral site` : 'Neutral site') : card.venue ?? `At ${card.home.short_name}`;
+  // The arena is not news; a neutral site is.
+  const where = card.neutral_site ? (card.venue ? `${card.venue} · neutral site` : 'Neutral site') : '';
   const tag = card.conference_game && card.home.conference ? `<p class="tag">${escapeHtml(card.home.conference)} game</p>` : '';
   const score =
     card.status === 'scheduled' || card.away.score === null || card.home.score === null
       ? ''
-      : `<p class="status">${card.status === 'final' ? 'final' : 'in progress'} · ${escapeHtml(card.away.abbreviation)} ${card.away.score}, ${escapeHtml(card.home.abbreviation)} ${card.home.score}</p>`;
+      : `<p class="status">${card.status === 'final' ? 'Final' : 'In progress'} · ${escapeHtml(card.away.abbreviation)} ${card.away.score}, ${escapeHtml(card.home.abbreviation)} ${card.home.score}</p>`;
   const accent = (side: CbbSlateSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   // A game with a published plan reads like an NBA, NFL or NHL card: the matchup, then Simulate, which opens the box score.
   const body = card.sim?.plan
@@ -500,7 +501,7 @@ function renderCard(card: CbbCard, baseline: boolean): string {
     <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${baseline && card.sim ? BASELINE_CHIP : ''}${chip(card.status)}</div>
     ${frozenTag(card, tipClock)}
     <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>
-    <p class="where">${escapeHtml(where)}</p>
+    ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
     ${score}
     ${tag}
     ${body}
