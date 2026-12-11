@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T03:01:14Z",
+  "generated_at": "2026-12-11T04:26:56Z",
   "date": "2026-12-10",
   "timezone": "America/Chicago",
   "games": [
@@ -142,8 +142,8 @@
       "start_time": "2026-12-11T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "3",
         "name": "New Orleans Pelicans",
@@ -208,8 +208,8 @@
       "start_time": "2026-12-11T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "28",
         "name": "Toronto Raptors",
@@ -241,8 +241,8 @@
       "start_time": "2026-12-11T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "22",
         "name": "Portland Trail Blazers",
@@ -307,7 +307,7 @@
       "start_time": "2026-12-11T03:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "7",
@@ -340,7 +340,7 @@
       "start_time": "2026-12-11T03:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "26",
@@ -373,7 +373,7 @@
       "start_time": "2026-12-11T03:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "16",
@@ -406,7 +406,7 @@
       "start_time": "2026-12-11T03:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "10",
@@ -431,17 +431,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-11T03:01:14Z",
-          "home_spread": 9.5,
-          "home_odds": -114,
-          "away_odds": -106
-        }
-      ]
+      "spread_caption": null
     }
   ]
 }
