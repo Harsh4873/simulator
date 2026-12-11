@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<title>Simulator · Documentation</title>
+<meta name="description" content="How Simulator plays every game 10,000 times: where its data comes from, how each sport's model works, and the math behind every number and pick.">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="index,follow">
+<style>
+/* harsh.bet docs kit v1. One self-contained page per app; edit --accent per app. */
+:root{
+  --accent:#047857;--accent-ink:var(--accent);
+  --bg:#f7f7f5;--panel:#ffffff;--panel-2:#f1f1ee;--ink:#17181b;--ink-2:#4a4d55;--ink-3:#7a7e88;
+  --line:#e3e3df;--code:#f3f2ee;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
+  --soft:color-mix(in oklab,var(--accent) 12%,transparent);
+  --soft-2:color-mix(in oklab,var(--accent) 22%,transparent);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){:root{--accent-ink:color-mix(in oklab,var(--accent) 50%,#fff);
+  --bg:#0e0f12;--panel:#16181d;--panel-2:#1c1f25;--ink:#eceef2;--ink-2:#b7bcc6;--ink-3:#868c98;
+  --line:#272b33;--code:#1b1e24;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:hidden}
+a{color:var(--accent-ink);text-underline-offset:2px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--panel);padding:8px 12px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);
+  background:color-mix(in oklab,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);text-decoration:none;min-width:0}
+.dot{width:22px;height:22px;border-radius:7px;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);flex:none}
+.brand small{color:var(--ink-3);font-weight:500}
+.bar .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
+.btn:hover{border-color:var(--accent-ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent-ink);color:#fff}
+
+/* hero */
+.hero{max-width:1180px;margin:0 auto;padding:44px 20px 8px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent-ink);background:var(--soft);padding:7px 10px;border-radius:999px}
+.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-.02em;margin:16px 0 10px}
+.hero p.lede{font-size:clamp(17px,2.2vw,20px);color:var(--ink-2);max-width:760px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink-2)}
+
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14px}
+nav.toc b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin-bottom:8px}
+nav.toc a{display:block;padding:6px 10px;border-left:2px solid var(--line);color:var(--ink-2);text-decoration:none}
+nav.toc a.on{color:var(--ink);border-left-color:var(--accent-ink);background:var(--soft);border-radius:0 8px 8px 0}
+nav.toc details summary{display:none}
+main{min-width:0}
+section{scroll-margin-top:80px;padding-top:8px;margin-bottom:56px}
+h2{font-size:clamp(24px,3.2vw,30px);letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+h2 .n{font:600 13px/1 var(--mono);color:var(--accent-ink);background:var(--soft);padding:6px 8px;border-radius:8px}
+h3{font-size:19px;margin:28px 0 8px}
+h4{font-size:15px;margin:18px 0 6px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.sub{color:var(--ink-2);margin:0 0 18px}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li+li{margin-top:4px}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+
+/* cards */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;box-shadow:var(--shadow)}
+.card h4{margin:0 0 6px;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
+.card p{margin:0;color:var(--ink-2);font-size:15px}
+.card .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--accent-ink);margin-bottom:10px;font-size:18px}
+.stat{font:700 clamp(24px,3vw,30px)/1.1 var(--sans);letter-spacing:-.02em}
+.stat+small{color:var(--ink-3);font-size:13px}
+
+/* flow diagram */
+.flow{display:flex;align-items:stretch;gap:0;margin:20px 0;overflow-x:auto;padding-bottom:4px}
+.flow .step{flex:1 1 0;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:relative}
+.flow .step b{display:block;font-size:15px}
+.flow .step span{display:block;color:var(--ink-2);font-size:13.5px;margin-top:4px}
+.flow .step .k{font:600 11px/1 var(--mono);color:var(--accent-ink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:block}
+.flow .arrow{flex:0 0 28px;display:grid;place-items:center;color:var(--ink-3)}
+.flow .arrow::before{content:"→";font-size:20px}
+@media (max-width:760px){.flow{flex-direction:column}.flow .arrow{flex-basis:26px}.flow .arrow::before{content:"↓"}}
+
+/* callouts */
+.note{border:1px solid var(--soft-2);background:var(--soft);border-radius:var(--r);padding:14px 16px;margin:18px 0}
+.note.warn{border-color:color-mix(in oklab,#d97706 40%,transparent);background:color-mix(in oklab,#d97706 10%,transparent)}
+.note b:first-child{display:block;margin-bottom:2px}
+.note p{margin:4px 0 0}
+
+/* math */
+.eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
+.eq math{font-size:1.15em}
+.eq .cap{display:block;font-size:13px;color:var(--ink-3);margin-top:8px}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",serif}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin:16px 0;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);background:var(--panel-2)}
+tr:last-child td{border-bottom:0}
+td code,li code,p code{font:13.5px var(--mono);background:var(--code);padding:1px 5px;border-radius:5px;word-break:break-word}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}
+
+/* key-value + tags */
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:14px 0}
+dl.kv dt{font-weight:600}
+dl.kv dd{margin:0;color:var(--ink-2)}
+@media (max-width:560px){dl.kv{grid-template-columns:1fr}dl.kv dd{margin-bottom:8px}}
+.tag{display:inline-block;font:600 12px/1 var(--sans);padding:5px 8px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);margin:2px 4px 2px 0}
+.tag.a{background:var(--soft);border-color:var(--soft-2);color:var(--accent-ink)}
+
+/* numbered steps */
+ol.steps{list-style:none;padding:0;counter-reset:s;margin:16px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:2px 0 14px 44px;margin:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--accent-ink);font:700 13px/28px var(--sans);text-align:center}
+ol.steps>li::after{content:"";position:absolute;left:13.5px;top:32px;bottom:2px;width:1px;background:var(--line)}
+ol.steps>li:last-child::after{display:none}
+
+/* faq */
+details.faq{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+details.faq summary{cursor:pointer;font-weight:600;list-style:none}
+details.faq summary::-webkit-details-marker{display:none}
+details.faq summary::after{content:"+";float:right;color:var(--ink-3)}
+details.faq[open] summary::after{content:"–"}
+figure{margin:18px 0}
+figure svg{max-width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--ink-3);margin-top:6px}
+
+footer{border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
+footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+
+/* phone */
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:12px;padding-top:12px}
+  nav.toc{position:static;max-height:none}
+  nav.toc details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  nav.toc details summary{display:block;cursor:pointer;font-weight:600}
+  nav.toc b{display:none}
+  nav.toc details[open] summary{margin-bottom:8px}
+  .hero{padding-top:28px}
+  .brand small{display:none}
+}
+@media print{.bar,nav.toc{display:none}.wrap{display:block}body{background:#fff}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>Simulator <small>Documentation</small></a>
+  <span class="sp"></span>
+  <a class="btn primary" href="../">Open Simulator</a>
+</div></header>
+
+<div class="hero">
+  <span class="eyebrow">Documentation</span>
+  <h1>Simulator</h1>
+  <p class="lede">How Simulator plays every game 10,000 times: where its data comes from, how each sport's model works, and the math behind every number and pick.</p>
+  <div class="meta"><span class="chip">harsh.bet/simulator</span><span class="chip">Updated Dec 11, 2026</span></div>
+</div>
+
+<div class="wrap">
+  <nav class="toc" aria-label="On this page"><details open><summary>Contents</summary><b>On this page</b>
+    <!-- TOC links are filled in by the script below from the section headings -->
+  </details></nav>
+  <main id="content">
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p class="sub">Simulator plays every game on today's slate 10,000 times and shows what usually happens: the score, who wins, how wide the margin runs, and what each player is likely to record. It covers five sports, and none of its models read a betting line while they fit or draw.</p>
+  <div class="grid">
+    <div class="card"><div class="stat">10,000</div><small>simulated games per matchup</small></div>
+    <div class="card"><div class="stat">5</div><small>sports: NBA, college basketball, NFL, NHL, esports</small></div>
+    <div class="card"><div class="stat">~30 min</div><small>refresh cadence near tip-off</small></div>
+    <div class="card"><div class="stat">0</div><small>betting prices used to fit or draw a game</small></div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="ico">🏀</div><h4>Games</h4><p>Every game with its projected score, win chance, margin and total. Simulate plays it out and opens a box score.</p></div>
+    <div class="card"><div class="ico">📈</div><h4>Projections</h4><p>A board of player cards for one stat: the projection, the posted line, the simulated spread and the chance of each side.</p></div>
+    <div class="card"><div class="ico">🎯</div><h4>Picks</h4><p>The bets of the day across leagues, each fixed at its posted line and price and graded into a running record.</p></div>
+    <div class="card"><div class="ico">🔎</div><h4>Search</h4><p>Find any player or team on the slate. Press <code>/</code> to jump to it.</p></div>
+  </div>
+  <div class="note"><b>A simulator, not a betting ticket</b><p>The page shows what the model expects. Where it compares itself with a sportsbook, that comparison is logged and graded so the record is measured, not claimed. No pick is a sure thing.</p></div>
+</section>
+
+<section id="using">
+  <h2>Using it</h2>
+  <ol class="steps">
+    <li><b>Pick a sport.</b> The bar under the header switches between NBA, college basketball, NFL, NHL and esports.</li>
+    <li><b>Open a game.</b> Each card shows the projected score and win chance. Simulate plays the game on the page and opens its box score with the margin and total charts.</li>
+    <li><b>Tap a player.</b> The player sheet shows the expected line, its spread, and a checker that reads any line you type against the same 10,000 games.</li>
+    <li><b>Change a lineup.</b> Lineups rules any player in or out for one game before you simulate. Your calls stay in your browser and never change the published card.</li>
+    <li><b>Check the picks.</b> Picks lists the day's bets across leagues, where each one stands, yesterday's results and the full record.</li>
+  </ol>
+  <dl class="kv">
+    <dt>Keyboard</dt><dd><code>/</code> opens Search. Tabs and the sport switch work with arrow keys.</dd>
+    <dt>Phone</dt><dd>Sections move to a bottom tab bar and the game picker scrolls sideways. Laptop and Phone layouts can also be set by hand in the header.</dd>
+    <dt>Theme</dt><dd>Dark or light, saved in this browser.</dd>
+    <dt>Freshness</dt><dd>The header shows when the data was last checked. An open page checks for a newer card every five minutes and reloads onto it once you've been idle for two minutes or the tab is hidden.</dd>
+  </dl>
+</section>
+
+<section id="data">
+  <h2>Where the data comes from</h2>
+  <p class="sub">Everything the models learn from is public box-score and roster data. Prices are read only afterwards, to compare and grade.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Source</th><th>What it supplies</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><b>ESPN scoreboards</b> (NBA, NFL, NHL, men's college basketball)</td><td>Today's games, tip times, status, final scores, and the current point spread on the scoreboard</td><td>The slate, grading, and the spread comparison</td></tr>
+      <tr><td><b>ESPN game summaries</b></td><td>Completed box scores, play-by-play, starting goalies, per-game injury reports</td><td>Fitting every model</td></tr>
+      <tr><td><b>ESPN rosters and NBA injury report</b></td><td>Active players, positions, injury designations (out, doubtful, questionable, probable, day-to-day)</td><td>Who plays tonight and how often</td></tr>
+      <tr><td><b>PickLedger's public NBA prop price files</b></td><td>Posted player over/under lines and prices, and an NBA outcome history</td><td>Comparisons, the graded record and prop calibration only</td></tr>
+      <tr><td><b>bo3.gg</b></td><td>CS2 matches and per-map player kills and headshots</td><td>CS2 projections</td></tr>
+      <tr><td><b>OpenDota</b></td><td>Dota 2 matches and player kills and assists</td><td>Dota 2 projections</td></tr>
+      <tr><td><b>Leaguepedia</b></td><td>League of Legends games and player kills and assists</td><td>LoL projections</td></tr>
+      <tr><td><b>ESPN image CDN</b></td><td>Team logos and player headshots</td><td>Display only; monograms show if images fail</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The refresh loop</h3>
+  <div class="flow">
+    <div class="step"><span class="k">Trigger</span><b>Refresh job</b><span>GitHub Actions, on a timer and a cron backstop</span></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="step"><span class="k">Fetch</span><b>Scoreboard, rosters, injuries</b><span>Plus new box scores near tip and at day rollover</span></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="step"><span class="k">Fit</span><b>Rate card</b><span>Team and player rates, validated before publishing</span></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="step"><span class="k">Compare</span><b>Picks and grading</b><span>Prices read, leans logged, results graded</span></div>
+    <div class="arrow" aria-hidden="true"></div>
+    <div class="step"><span class="k">Publish</span><b>GitHub Pages</b><span>Card, slate and pre-drawn sims deploy together</span></div>
+  </div>
+  <dl class="kv">
+    <dt>Timer</dt><dd>Every refresh, even a failed one, arms the next: every 30 minutes within four hours of a tip, about 30 minutes before each tip, five minutes after midnight Chicago time, and at least every two hours otherwise.</dd>
+    <dt>Cron backstop</dt><dd>Minute 17 of 11, 14, 17, 20, 22, 23, 0, 1 and 2 UTC, because GitHub drops or delays many scheduled runs.</dd>
+    <dt>Watchdog</dt><dd>An hourly freshness check restarts the chain when no timer is waiting and asks for a full recovery after a missed three-hour deadline.</dd>
+    <dt>Fail closed</dt><dd>A failed scoreboard, roster or injury fetch stops publication. A malformed injury response is never treated as an empty report.</dd>
+  </dl>
+  <div class="note"><b>Expiry in the browser</b><p>The page refuses a card from the wrong Chicago date, mismatched generations, or source checks older than six hours (90 minutes within four hours of a tip). The slate and rate card share a manifest with matching timestamps and SHA-256 checksums, so the page never mixes two generations.</p></div>
+</section>
+
+<section id="nba">
+  <h2>NBA model: Possessions</h2>
+  <p class="sub">The NBA model (<code>possessions-v11</code>) plays a game possession by possession, with real ten-player lineups on the floor every minute. Each of the 10,000 draws is a full game, so a player's points, rebounds and assists in one draw all come from the same game.</p>
+  <figure>
+    <svg viewBox="0 0 760 200" role="img" aria-label="One possession: the offense turns it over, shoots, or goes to the line; misses can be rebounded">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55">
+        <path d="M120 100 H200" marker-end="url(#ah)"/><path d="M290 100 C330 100 330 40 380 40" marker-end="url(#ah)"/>
+        <path d="M290 100 H380" marker-end="url(#ah)"/><path d="M290 100 C330 100 330 160 380 160" marker-end="url(#ah)"/>
+        <path d="M470 100 H540" marker-end="url(#ah)"/><path d="M470 160 C510 160 510 110 540 110" marker-end="url(#ah)"/>
+        <path d="M630 100 H690" marker-end="url(#ah)"/><path d="M590 130 C590 190 245 195 245 125" marker-end="url(#ah)" stroke-dasharray="4 4"/>
+      </g>
+      <g font-family="system-ui,sans-serif" font-size="13" text-anchor="middle" fill="currentColor">
+        <rect x="20" y="78" width="100" height="44" rx="10" fill="var(--soft)" stroke="var(--accent)"/><text x="70" y="105">Possession</text>
+        <rect x="200" y="78" width="90" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="245" y="105">Chance</text>
+        <rect x="380" y="18" width="90" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="425" y="45">Turnover</text>
+        <rect x="380" y="78" width="90" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="425" y="105">Shot</text>
+        <rect x="380" y="138" width="90" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="425" y="165">FT trip</text>
+        <rect x="540" y="78" width="90" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="585" y="105">Miss</text>
+        <rect x="690" y="78" width="60" height="44" rx="10" fill="var(--panel)" stroke="var(--line)"/><text x="720" y="105">Board</text>
+        <text x="420" y="192" font-size="12" opacity=".7">offensive rebound: new chance, same possession</text>
+      </g>
+    </svg>
+    <figcaption>One possession. Steals are a share of turnovers and blocks a share of missed shots; a make has at most one assister, never the scorer.</figcaption>
+  </figure>
+
+  <h3>1. Who plays, and for how long</h3>
+  <ul>
+    <li><b>Participation.</b> A logistic model on each player's recent role (minutes over their last ten games, share of the last five team games played, start share, missed-game streak) gives a healthy player's chance to play. It's fitted with Newton steps and ridge penalties picked on a chronological 60/20/20 split, then calibrated on archived pre-tip reports with a logistic map and a monotone step.</li>
+    <li><b>Injury designations.</b> Out, suspended and inactive players get zero. Uncertain tags use the archived share of same-tag players who played (at least 30 rows); otherwise probable 0.9, questionable or day-to-day 0.5, doubtful 0.1.</li>
+    <li><b>Minutes.</b> Each player's role minutes come from recent appearances blended with last season. A draw from their minutes tier's fitted spread adds noise, then the team is scaled to exactly 240 regulation minutes. Overtime caps each player at five more.</li>
+  </ul>
+  <div class="eq">
+    <math display="block"><mrow><msub><mi>m</mi><mi>i</mi></msub><mo>=</mo><msub><mi>r</mi><mi>i</mi></msub><mo>+</mo><mfrac><msubsup><mi>r</mi><mi>i</mi><mi>a</mi></msubsup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msubsup><mi>r</mi><mi>j</mi><mi>a</mi></msubsup></mrow></mfrac><mrow><mo>(</mo><mn>240</mn><mo>−</mo><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>r</mi><mi>j</mi></msub><mo>)</mo></mrow></mrow></math>
+    <span class="cap">How missing minutes are shared out. <i>r</i> is a player's role minutes. When roles fall short of 240 the power is <i>a</i> = −0.5, so most of the gap goes to smaller roles; when they run over, <i>a</i> = 0.5 for the cut. Both powers are refit each build and kept only if they beat a plain proportional rescale on held-out team games.</span>
+  </div>
+
+  <h3>2. Pace and efficiency</h3>
+  <div class="eq">
+    <math display="block"><mrow><mtext>Poss</mtext><mo>=</mo><mtext>FGA</mtext><mo>+</mo><mn>0.44</mn><mo>·</mo><mtext>FTA</mtext><mo>−</mo><mtext>ORB</mtext><mo>+</mo><mtext>TOV</mtext></mrow></math>
+    <span class="cap">The box-score possession estimate. Both teams get the same integer number of possessions in a draw; the game's pace is the average of the two fitted team paces, with spread taken from history.</span>
+  </div>
+  <p>Team offense, opponent defense, home court and rest are fitted together by ridge regression on points per possession. Games are weighted by recency with a 90-day half-life, which beat 45, 120 and 150 days on an 826-game walk-forward. Tonight's lineup then scales the team rating:</p>
+  <div class="eq">
+    <math display="block"><mrow><msub><mtext>PPP</mtext><mtext>target</mtext></msub><mo>=</mo><msub><mtext>Off</mtext><mtext>team</mtext></msub><mo>×</mo><munder><munder accentunder="true"><mrow><mo>clamp</mo><mo>(</mo><mfrac><mtext>lineup PPP tonight</mtext><mtext>lineup PPP played</mtext></mfrac><mo>,</mo><mn>0.7</mn><mo>,</mo><mn>1.25</mn><mo>)</mo></mrow><mo>⏟</mo></munder><mtext>personnel</mtext></munder><mo>×</mo><mfrac><msub><mtext>Def</mtext><mtext>opp</mtext></msub><msub><mtext>Def</mtext><mtext>league</mtext></msub></mfrac><mo>×</mo><mtext>venue</mtext></mrow></math>
+    <span class="cap">Shot make chances are solved against this target before any shot is drawn. Scores are never adjusted after a draw.</span>
+  </div>
+
+  <h3>3. Who takes the shot</h3>
+  <p>Each player's per-minute rates (attempts, free throws, rebounds, assists, steals, blocks, turnovers) shrink toward their minutes tier and position with a 75-minute prior, counting last season at half weight. Within the five on the floor, a shot goes to a player in proportion to their rate raised to a fitted power, because high-usage players take more than a straight share:</p>
+  <div class="eq">
+    <math display="block"><mrow><mi>P</mi><mo>(</mo><mtext>player</mtext><mspace width="0.2em"/><mi>i</mi><mspace width="0.2em"/><mtext>shoots</mtext><mo>)</mo><mo>=</mo><mfrac><msubsup><mi>u</mi><mi>i</mi><mi>κ</mi></msubsup><mrow><munder><mo>∑</mo><mrow><mi>j</mi><mo>∈</mo><mtext>on court</mtext></mrow></munder><msubsup><mi>u</mi><mi>j</mi><mi>κ</mi></msubsup></mrow></mfrac><mo>,</mo><mspace width="1em"/><mi>κ</mi><mo>≈</mo><mn>1.15</mn></mrow></math>
+    <span class="cap">About 1.15 for shots and free-throw trips and 1.1 for assists; rebounds stay proportional. The powers are refit each build on the earlier 70% of reconstructed lineup stints and kept only where they beat proportional splitting on the later 30%.</span>
+  </div>
+
+  <h3>4. Late-game give-back</h3>
+  <p>Real teams give back part of a lead. Each build fits how much of a lead's departure from its expected path a quarter returns (about 7% in the first three quarters, 11% in the fourth) and turns it into a small tilt on field-goal makes against the team that's ahead of its expected path. Average margins don't move; the simulated margin spread falls from about 17 points to about 15, matching the walk-forward error.</p>
+
+  <h3>5. Fouls and short benches</h3>
+  <p>Personal fouls arrive as Poisson increments at minute boundaries from rates fitted on play-by-play. A sixth foul removes a player. If a team can't field five, healthy reserves enter by role minutes, and as a last resort a replacement-level line copied from the card's observed rates.</p>
+</section>
+
+<section id="other-sports">
+  <h2>NFL, NHL, college and esports</h2>
+  <div class="grid">
+    <div class="card"><div class="ico">🏈</div><h4>NFL: drive by drive</h4><p>Offense and defense ratings from ridge regression on points (penalty 2, 112-day half-life). Both teams share a pace; each drive ends in a touchdown, field goal or nothing at rates that reproduce expected points. Defensive scores and safeties come at league rates. A team behind throws more.</p></div>
+    <div class="card"><div class="ico">🏒</div><h4>NHL: six stretches</h4><p>Goals and shots from offense, defense and home-ice ratings, blended 40% with a shot rating times league finishing. Each draw gets lognormal team noise and gamma-Poisson shots, then plays regulation in six ten-minute stretches with score effects and empty-net goals.</p></div>
+    <div class="card"><div class="ico">🎓</div><h4>College basketball</h4><p>Offense and defense ratings fitted on every Division I score of the season, starting from last season's ratings, with a home-floor edge. Covers games with a team from the ACC, Big East, Big Ten, Big 12 or SEC.</p></div>
+    <div class="card"><div class="ico">🎮</div><h4>Esports</h4><p>Per-player rates only: CS2 kills and headshots per round over maps 1 and 2, Dota 2 and LoL kills and assists per game. No match winner is projected.</p></div>
+  </div>
+
+  <h3>NHL details</h3>
+  <div class="eq">
+    <math display="block"><mrow><msub><mi>f</mi><mtext>leader</mtext></msub><mo>=</mo><mi>f</mi><mo>·</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>0.15</mn><mo>·</mo><mi>L</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><msub><mi>f</mi><mtext>trailer</mtext></msub><mo>=</mo><mi>f</mi><mo>·</mo><mo>(</mo><mn>1</mn><mo>+</mo><mn>0.15</mn><mo>·</mo><mi>L</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>L</mi><mo>=</mo><mo>min</mo><mo>(</mo><mtext>lead</mtext><mo>,</mo><mn>2</mn><mo>)</mo></mrow></math>
+    <span class="cap">Score effects: finishing rate per stretch. 15% drew 42.0% one-goal finishes against 43.2% observed over 361 walk-forward games, and lowered the puck-line Brier score from 0.1947 to 0.1934.</span>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Lead before the empty net</th><th>No EN goal</th><th>One</th><th>Two</th></tr></thead>
+    <tbody>
+      <tr><td>1 goal</td><td>58%</td><td>36%</td><td>6%</td></tr>
+      <tr><td>2 goals</td><td>30%</td><td>67%</td><td>3%</td></tr>
+      <tr><td>3 goals</td><td>67%</td><td>31%</td><td>2%</td></tr>
+      <tr><td>4 or more</td><td>97%</td><td>3%</td><td>0%</td></tr>
+    </tbody>
+  </table></div>
+  <p>A team down one ties it late 3% of the time. Regular-season ties go to three-on-three overtime (decided there 62% of the time), then a shootout that adds one goal to the winner. The likely starting goalie comes from recency-weighted starts, marked down to about a third after starting the day before; that goalie's save rate, shrunk toward the league with 400 shots of prior, scales the goals the team allows. Twelve forwards and six defensemen dress by recent ice time; a day-to-day or questionable player dresses in 60% or 50% of draws.</p>
+
+  <h3>NFL and college details</h3>
+  <ul>
+    <li><b>NFL players.</b> Targets, carries, catches, yards and touchdowns split by each player's recency-weighted share over the team's last eight games. A questionable player plays three draws in four; out or doubtful sits. With fewer than 60 box scores, or a check that doesn't beat a coin, the page falls back to a score-only Elo.</li>
+    <li><b>College margins.</b> Ratings with a ridge pull shrink mismatches, so a walk-forward stretch (actual on projected margin, limited to 0.9 to 1.3, from at least 100 out-of-sample games) widens the margin around the projected total. It cut the average miss on games projected 15+ points apart from 2.81 to 0.36.</li>
+    <li><b>College players.</b> ESPN lists no college injury report, so a player who missed the team's latest games plays as often as such players have this season, and regulars sit late in lopsided draws.</li>
+  </ul>
+
+  <h3>Esports details</h3>
+  <div class="eq">
+    <math display="block"><mrow><mover><mi>λ</mi><mo>^</mo></mover><mo>=</mo><mfrac><mrow><munder><mo>∑</mo><mi>g</mi></munder><msub><mi>w</mi><mi>g</mi></msub><msub><mi>x</mi><mi>g</mi></msub><mo>+</mo><msub><mi>n</mi><mn>0</mn></msub><msub><mi>λ</mi><mtext>field</mtext></msub></mrow><mrow><munder><mo>∑</mo><mi>g</mi></munder><msub><mi>w</mi><mi>g</mi></msub><msub><mi>e</mi><mi>g</mi></msub><mo>+</mo><msub><mi>n</mi><mn>0</mn></msub></mrow></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>w</mi><mi>g</mi></msub><mo>=</mo><msup><mn>2</mn><mrow><mo>−</mo><mi>k</mi><mo>/</mo><mn>8</mn></mrow></msup></mrow></math>
+    <span class="cap">A player's rate: their recent games (half weight every eight series back, <i>k</i> series ago) pulled toward the field. <i>x</i> is their count and <i>e</i> the exposure: rounds for CS2 (120 rounds of prior), games for Dota 2 and LoL (3 games of prior). A CS2 map is drawn at 21.5 rounds (SD 4.2, at least 13); counts are gamma-Poisson.</span>
+  </div>
+</section>
+
+<section id="outputs">
+  <h2>From 10,000 draws to the numbers you see</h2>
+  <p class="sub">Every number on a game card or player sheet is a share or an average over the same 10,000 draws.</p>
+  <div class="eq">
+    <math display="block"><mrow><mi>P</mi><mo>(</mo><mtext>home wins</mtext><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>d</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mn>1</mn><mo>[</mo><msub><mi>H</mi><mi>d</mi></msub><mo>&gt;</mo><msub><mi>A</mi><mi>d</mi></msub><mo>]</mo><mo>,</mo><mspace width="1em"/><mi>N</mi><mo>=</mo><mn>10,000</mn></mrow></math>
+    <span class="cap">Win chance. Margin and total charts are histograms of <i>H − A</i> and <i>H + A</i>; the 80% range is the 10th to 90th percentile.</span>
+  </div>
+  <div class="eq">
+    <math display="block"><mrow><mi>P</mi><mo>(</mo><mtext>over</mtext><mspace width="0.2em"/><mi>ℓ</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mo>#</mo><mo>{</mo><mi>d</mi><mo>:</mo><msub><mi>x</mi><mi>d</mi></msub><mo>&gt;</mo><mi>ℓ</mi><mo>,</mo><mspace width="0.2em"/><mtext>played</mtext><mo>}</mo></mrow><mrow><mo>#</mo><mo>{</mo><mi>d</mi><mo>:</mo><msub><mi>x</mi><mi>d</mi></msub><mo>≠</mo><mi>ℓ</mi><mo>,</mo><mspace width="0.2em"/><mtext>played</mtext><mo>}</mo></mrow></mfrac></mrow></math>
+    <span class="cap">A player prop chance counts only draws where the player played and leaves pushes out. Combined stats (P+R, P+A, PRA) and double-doubles keep the same draw, so their correlation is real.</span>
+  </div>
+  <dl class="kv">
+    <dt>Seeded</dt><dd>Each game's random stream starts from an FNV-1a hash of its event id and card time, so the same card always draws the same games.</dd>
+    <dt>Pre-drawn</dt><dd>The deploy draws every game once and publishes the counts (about 120 KB a game), so a phone doesn't run 10,000 draws itself. The page checks hashes, seed and draw count and draws locally on any mismatch, or when you change a lineup.</dd>
+    <dt>Game leaders</dt><dd>The chance a player has the most points, rebounds or assists in the whole game is the share of draws where their number is strictly highest across both teams. Ties are dead heats, not wins.</dd>
+    <dt>Ranges</dt><dd>Player tables print the average only. An 80% band for one player's game is too wide to read as a projection, so it's drawn as the shaded middle of each histogram instead.</dd>
+  </dl>
+</section>
+
+<section id="picks">
+  <h2>Picks and the price check</h2>
+  <p class="sub">Picks compare the simulation with a sportsbook price. The model never sees prices while fitting; they're attached afterwards and every comparison is graded.</p>
+  <div class="eq">
+    <math display="block"><mrow><mtext>break-even</mtext><mo>=</mo><mrow><mo>{</mo><mtable columnalign="left"><mtr><mtd><mfrac><mrow><mo>−</mo><mi>o</mi></mrow><mrow><mo>−</mo><mi>o</mi><mo>+</mo><mn>100</mn></mrow></mfrac></mtd><mtd><mi>o</mi><mo>&lt;</mo><mn>0</mn></mtd></mtr><mtr><mtd><mfrac><mn>100</mn><mrow><mi>o</mi><mo>+</mo><mn>100</mn></mrow></mfrac></mtd><mtd><mi>o</mi><mo>&gt;</mo><mn>0</mn></mtd></mtr></mtable></mrow><mspace width="1.5em"/><msub><mi>p</mi><mtext>no-vig</mtext></msub><mo>=</mo><mfrac><msub><mi>b</mi><mn>1</mn></msub><mrow><msub><mi>b</mi><mn>1</mn></msub><mo>+</mo><msub><mi>b</mi><mn>2</mn></msub></mrow></mfrac></mrow></math>
+    <span class="cap">American odds <i>o</i> to the win rate needed to break even, and the market's fair chance with the bookmaker's margin taken out of a two-sided price.</span>
+  </div>
+  <div class="eq">
+    <math display="block"><mrow><mi>p</mi><mo>=</mo><mi>σ</mi><mo>(</mo><mi>w</mi><mo>·</mo><mtext>logit</mtext><mo>(</mo><msub><mi>p</mi><mtext>sim</mtext></msub><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>·</mo><mtext>logit</mtext><mo>(</mo><msub><mi>p</mi><mtext>no-vig</mtext></msub><mo>)</mo><mo>)</mo><mspace width="1.5em"/><mtext>EV</mtext><mo>=</mo><mi>p</mi><mo>·</mo><mtext>profit</mtext><mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow></math>
+    <span class="cap">Spreads and NHL props pull the simulation toward the market in log-odds. Expected return is per unit staked, with pushes refunded.</span>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Market</th><th>Model weight <i>w</i></th><th>How it was set</th></tr></thead>
+    <tbody>
+      <tr><td>NBA spread</td><td>0.35</td><td>Not fitted yet (no archive of two-sided prices)</td></tr>
+      <tr><td>NFL spread</td><td>0.25</td><td>Not fitted yet</td></tr>
+      <tr><td>College basketball spread</td><td>0.2</td><td>Not fitted yet</td></tr>
+      <tr><td>NHL puck line</td><td>0.15</td><td>Floor for unproven team markets (22 graded games fit 0)</td></tr>
+      <tr><td>NHL points / assists</td><td>0.2 / 0.3</td><td>Fitted on about 400 settled rows each</td></tr>
+      <tr><td>NHL shots on goal / saves</td><td>0</td><td>The market alone scored best</td></tr>
+      <tr><td>NBA props</td><td>own map</td><td>Each stat group's calibration map blends with the market by its own fitted weight</td></tr>
+    </tbody>
+  </table></div>
+  <h3>NBA prop calibration</h3>
+  <p>The raw simulated over share is overconfident, so each stat group (points family; rebounds, assists, R+A; threes; steals and blocks) gets a monotone map fitted on settled lines: temperature, Platt, beta or isotonic, chosen on earlier chronological folds and frozen before a final held-out block. A map is used only while it beats the raw simulation on log loss, Brier score and calibration error, and maps older than seven days are dropped. The page's chance is then:</p>
+  <div class="eq">
+    <math display="block"><mrow><mi>p</mi><mo>=</mo><mi>w</mi><mo>·</mo><msub><mi>p</mi><mtext>calibrated</mtext></msub><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo>)</mo><mo>·</mo><msub><mi>p</mi><mtext>no-vig</mtext></msub><mo>,</mo><mspace width="1em"/><mi>w</mi><mo>≤</mo><mn>0.25</mn><mspace width="0.4em"/><mtext>(prior 0.2)</mtext></mrow></math>
+  </div>
+  <h3>What a posted pick must clear</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Check</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Fresh price</td><td>Checked within the last six hours</td></tr>
+      <tr><td>Price range (props)</td><td>−250 to +200, on the side the raw simulation favors over the no-vig price</td></tr>
+      <tr><td>Extreme gap</td><td>Skipped if the simulation sits 25 points or more from the price; that's usually missing news</td></tr>
+      <tr><td>LEAN</td><td>Edge of 3 points over break-even, outside 1.96 Monte Carlo standard errors, expected return at least 1%, 200 decided draws</td></tr>
+      <tr><td>BET</td><td>Edge of 8 points and return of 5%, and released calibration</td></tr>
+      <tr><td>Play share</td><td>The player plays in at least half the draws; void share at most 35%</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid">
+    <div class="card"><h4><span class="tag a">BET</span><span class="tag a">LEAN</span></h4><p>Cleared the checks and, for props, leans like it have beaten the price by a point across 200 live-graded leans.</p></div>
+    <div class="card"><h4><span class="tag">EDGE</span></h4><p>Unproven edge: passes on price and data, but its kind has no qualifying live record yet. All spreads sit here until the margins pass release checks.</p></div>
+    <div class="card"><h4><span class="tag">THIN</span></h4><p>Below the edge bar but still beats break-even with a positive return. Posted so a day with prices always has a pick.</p></div>
+  </div>
+  <dl class="kv">
+    <dt>Slots</dt><dd>Two player props open at a time, from different games; one spread per league. A game is posted at most once per category per day.</dd>
+    <dt>Fixed</dt><dd>A posted pick keeps its line and price and stays up until its game starts; then the next run fills the slot.</dd>
+    <dt>Graded</dt><dd>One unit each at the posted price. Spreads settle on the final margin, props on the box score (void if the player sits). No final after three days: void.</dd>
+    <dt>Ranking</dt><dd>BET, then LEAN, EDGE, THIN. Within a grade props rank by simulation minus no-vig chance; spreads by expected return.</dd>
+  </dl>
+</section>
+
+<section id="validation">
+  <h2>How it's checked</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Check</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>walk-forward</code></td><td>Refits the NBA team model before each date since January 2026 and scores that day's predictions</td></tr>
+      <tr><td><code>replay</code></td><td>Rebuilds each archived pre-tip card with today's code and scores it against settled box scores and the last archived pre-tip quote</td></tr>
+      <tr><td><code>backtest</code></td><td>Chronological diagnostic: win Brier and log loss, margin and total CRPS, coverage, player-stat errors, against a simple baseline</td></tr>
+      <tr><td>Pick ledger</td><td>Every posted-line comparison is logged before tip and graded from the final box score. Live days and replayed days are labelled separately.</td></tr>
+      <tr><td>Walk-forward calibration</td><td>NFL, NHL, college and esports ranges and win chances are calibrated on earlier games only, and each page prints its check</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note warn"><b>Release gates not passed yet</b><p>Promoting the NBA model to a calibrated BET policy needs 500 untouched games, 2,000 settled player markets, bias within 1 point (margin) and 2 points (total), 80% and 90% coverage within three points, calibration error at most 0.03, and evidence it beats baselines. Those gates haven't passed, so the page labels its chances as model claims.</p></div>
+</section>
+
+<section id="privacy">
+  <h2>Privacy and storage</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Where</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td><code>localStorage</code></td><td>Theme, layout, and your lineup calls. Nothing is sent anywhere.</td></tr>
+      <tr><td>IndexedDB</td><td>Cached draws per game, keyed by card hash and your lineup calls. Without it, draws stay in memory.</td></tr>
+      <tr><td>Network</td><td>The site's own JSON files and optional ESPN images, requested with no referrer. No accounts, no analytics.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="dev">
+  <h2>Development and deploy</h2>
+  <p>Vite and TypeScript, published by GitHub Pages at <code>/simulator/</code>. Draws run in a cancellable Web Worker that reports progress every 250 draws.</p>
+  <pre>npm ci
+npm test                 # unit and DOM tests
+npm run typecheck
+npm run build
+npm run validate-artifact   # only allowed files ship
+npm run validate-privacy    # no stray contact data</pre>
+  <dl class="kv">
+    <dt>Deploy</dt><dd>A push to <code>main</code> runs tests, typecheck and build, then publishes the card, slate and pre-drawn sims together.</dd>
+    <dt>Off the site</dt><dd>Box-score caches, play histories, forecast archives and the pick ledger stay in the repository and never ship in the page.</dd>
+    <dt>Model notes</dt><dd>The full specification lives in <code>MODEL_SPEC.md</code> in the repository.</dd>
+  </dl>
+</section>
+
+<section id="faq">
+  <h2>FAQ</h2>
+  <details class="faq"><summary>Why don't the models use betting lines?</summary><p>So the simulation is an independent opinion. Prices are attached only after the card is built, to compare and grade.</p></details>
+  <details class="faq"><summary>Why does a pick show a lower chance than the raw simulation?</summary><p>On settled games the market has been the better forecaster, so the posted chance leans toward the no-vig price. The raw simulation is shown beside it.</p></details>
+  <details class="faq"><summary>Why are my numbers slightly different from another device?</summary><p>Browsers can differ from Node in the last bit of a floating-point result. Same model and seed, not always bit for bit.</p></details>
+  <details class="faq"><summary>What happens when a data source is down?</summary><p>Required feeds failing stops publication, and the page keeps the last good card until it expires, then says so.</p></details>
+</section>
+
+</main>
+</div>
+
+<footer><div class="in">
+  <span>Simulator · harsh.bet</span>
+  <a href="../">Back to Simulator</a>
+  <a href="https://github.com/Harsh4873/simulator">Source on GitHub</a>
+</div></footer>
+
+<script>
+(function(){
+  var nav=document.querySelector('nav.toc details'),secs=[].slice.call(document.querySelectorAll('main section[id]'));
+  secs.forEach(function(s,i){
+    var h=s.querySelector('h2');if(!h)return;
+    if(!h.querySelector('.n')){var n=document.createElement('span');n.className='n';n.textContent=String(i+1).padStart(2,'0');h.prepend(n)}
+    var a=document.createElement('a');a.href='#'+s.id;a.textContent=h.textContent.replace(/^\d+/,'').trim();nav.appendChild(a);
+  });
+  if(matchMedia('(max-width:900px)').matches)nav.open=false;
+  nav.addEventListener('click',function(e){if(e.target.tagName==='A'&&matchMedia('(max-width:900px)').matches)nav.open=false});
+  var links=[].slice.call(nav.querySelectorAll('a'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
+    secs.forEach(function(s){io.observe(s)});
+  }
+})();
+</script>
+</body>
+</html>
