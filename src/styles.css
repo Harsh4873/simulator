@@ -4642,3 +4642,14 @@ html[data-layout="phone"] .sportbar .sport-switch button { flex-direction: colum
 
 .picks-view .daily-day { margin-top: 20px; }
 .picks-view .daily-past .daily-day { margin-top: 0; }
+
+/* Phones: the game picker on Projections scrolls sideways instead of stacking 13 rows. */
+@media (max-width: 560px) {
+  .game-strip { flex-wrap: nowrap; overflow-x: auto; }
+  .game-strip .game-chip { min-width: 7.5rem; scroll-snap-align: start; }
+}
+
+/* Small phones already get the phone layout, so the layout switch only crowds the header. */
+@media (max-width: 420px) {
+  [data-layout-toggle] { display: none; }
+}
