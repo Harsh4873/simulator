@@ -492,8 +492,9 @@ const oneDecimal = (value: number) => String(Math.round(value));
 const whole = (value: number) => String(Math.round(value));
 
 function statusText(game: NhlFeedGame): string {
-  if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return game.status;
-  const word = game.status === 'in_progress' ? 'in progress' : game.ended ? `final/${game.ended}` : 'final';
+  const status = game.status === 'in_progress' ? 'In progress' : game.status.charAt(0).toUpperCase() + game.status.slice(1);
+  if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return status;
+  const word = game.status === 'in_progress' ? 'In progress' : game.ended ? `Final/${game.ended}` : 'Final';
   return `${word} · ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
 }
 
@@ -564,7 +565,8 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
 }
 
 function renderGame(game: NhlFeedGame, baseline: boolean): string {
-  const where = game.neutral_site ? 'Neutral site' : game.venue;
+  // The arena is not news; a neutral site is.
+  const where = game.neutral_site ? 'Neutral site' : null;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   // A game with a published plan reads like an NFL or NBA card: the matchup, then Simulate, which opens the box score.
   const body = game.sim?.plan
@@ -608,6 +610,6 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const means = validation?.mean_goals;
   const scoring = means ? ` Average goals per game were ${means.projected.toFixed(2)} projected and ${means.observed.toFixed(2)} observed.` : '';
   const check = validation?.baseline_combined_mae !== undefined
-    ? `<details class="method"><summary>Historical model check</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}. Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
+    ? `<details class="method"><summary>How accurate is this?</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}. Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
   return `${stale}${head}${windowHtml || empty}${later}${check}`;
 }

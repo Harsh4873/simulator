@@ -120,10 +120,10 @@ test('the NFL panel shows its team bets with kickoff times, its own record, and 
   const games = [nflGame(), nflGame({ id: '401873084', start_time: '2026-11-29T18:00:00.000Z' })];
   const { document } = parseHTML(renderDailyPanel(nflDailyPanelState(file, games, morning)));
   assert.equal(document.querySelector('section.daily-picks')?.getAttribute('data-category'), 'nfl_spread');
-  assert.equal(document.querySelector('h2')?.textContent, 'NFL team bets of the day');
+  assert.equal(document.querySelector('h2')?.textContent, 'NFL picks');
   const card = document.querySelector('article.daily-offer')!;
   assert.equal(card.querySelector('header .sr-only')?.textContent, 'NFL spread');
-  assert.equal(card.querySelector('.daily-grade')?.textContent, 'Thin edge');
+  assert.equal(card.querySelector('.daily-grade')?.textContent, 'Small edge');
   assert.match(card.querySelector('.daily-match')?.textContent ?? '', /^DEN at PIT · Kicks off .*2:00 PM CST$/);
   assert.equal(document.querySelector('.daily-record-sub')?.textContent, '1 posted · 1 pending · since Nov 27');
   // Later in the day, once the game has kicked off.
@@ -132,15 +132,15 @@ test('the NFL panel shows its team bets with kickoff times, its own record, and 
   // A day with games and no pick yet, and a day without games.
   const empty = dailyFile(new Map(), ['2026-11-27'], morning);
   const waiting = parseHTML(renderDailyPanel(nflDailyPanelState(empty, games, morning))).document;
-  assert.equal(waiting.querySelector('.daily-empty')?.textContent, 'No NFL team bet has been posted yet today. One posts at the next update once a game still to kick off has a current spread.');
+  assert.equal(waiting.querySelector('.daily-empty')?.textContent, 'No NFL pick yet today. One posts once a game still to kick off has a line.');
   const saturday = parseHTML(renderDailyPanel(nflDailyPanelState(empty, games, new Date('2026-11-28T17:00:00Z')))).document;
-  assert.equal(saturday.querySelector('.daily-empty')?.textContent, 'No NFL games left today. The next team bet posts on game day, Sunday, Nov 29.');
+  assert.equal(saturday.querySelector('.daily-empty')?.textContent, 'No NFL games left today. Next pick: Sunday, Nov 29.');
   assert.equal(parseHTML(renderDailyPanel(nflDailyPanelState(null, games, morning))).document.querySelector('.daily-intro')?.textContent,
-    'Today’s NFL team bets and their record are awaiting publication.');
+    'Today’s NFL picks aren’t out yet.');
   // A top spread says so, not "top prop".
   const top = { ...day.picks[0], grade: 'TOP' as const, state: 'open' as const };
   const shown = parseHTML(renderDailyPanel({ status: 'open', category: 'nfl_spread', record: file.record.nfl_spread, today: [top], yesterday: [], notes: [] })).document;
-  assert.equal(shown.querySelector('.daily-grade')?.textContent, 'Top spread · no edge');
+  assert.equal(shown.querySelector('.daily-grade')?.textContent, 'Best spread, no edge');
 });
 
 test('the NFL slate reads each game once, and an invalid file gives none', () => {

@@ -47,7 +47,7 @@ export function pct(share: number): string {
 
 /** Percentage points between two shares, signed and whole: +3 pp. */
 export function signedPoints(share: number): string {
-  return `${signedWhole(share * 100, '-')} pp`;
+  return `${signedWhole(share * 100, '-')}%`;
 }
 
 /** Betting units the way a record is kept: one decimal, signed (+2.9u, −1u). */

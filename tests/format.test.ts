@@ -18,7 +18,7 @@ test('counts read as whole numbers, lines as a book posts them, chances as whole
   assert.equal(pct(0.002), '<1%');
   assert.equal(pct(0.996), '>99%');
   assert.equal(pct(0), '0%');
-  assert.equal(signedPoints(0.031), '+3 pp');
+  assert.equal(signedPoints(0.031), '+3%');
   assert.equal(units(2.86), '+2.9u');
   assert.equal(units(-1), '−1u');
   assert.equal(units(0), '0u');

@@ -317,14 +317,15 @@ export function modelChanceHtml(sample: PlayerSample | null, market: PropMarket,
   const over = pair.over === null ? '—' : percent(pair.over);
   const under = pair.under === null ? '—' : percent(pair.under);
   return `<dl class="line line-pair projection-chances">
-      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd><span class="stat-name">Raw simulation chance</span></div>
-      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd><span class="stat-name">Raw simulation chance</span></div>
+      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd><span class="stat-name">Model chance</span></div>
+      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd><span class="stat-name">Model chance</span></div>
     </dl>
     <p class="prop-note">${pair.pushes} pushes. ${pair.sitOuts} sit-outs. Sit-outs stay out of the chance.</p>`;
 }
 
+/** The edge in plain words: "edge +3%", in percentage points over the break-even. */
 function signedEdge(edge: number): string {
-  return signedPoints(edge);
+  return `edge ${signedPoints(edge)}`;
 }
 
 function edgeText(sample: PlayerSample, market: PropMarket, form: PropFormState, line: number, calibration?: PropPanelCalibration | null): string {
@@ -618,7 +619,7 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
       : '';
   const chances =
     row.over || row.under || row.book
-      ? `${row.rawReplay ? '<span class="pick-label">Raw replay</span>' : ''}<span class="pick-odds" title="${row.anchor?.calibrated ? 'Calibrated chance' : 'Raw simulation chance'}">
+      ? `<span class="pick-odds" title="${row.anchor?.calibrated ? 'Calibrated chance' : row.rawReplay ? 'Model chance, replayed' : 'Model chance'}">
           <span class="pick-side" data-side="over"${leanTo === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${row.over || '—'}</span>${price(row.book?.over_odds)}</span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${((row.overRate ?? 0) * 100).toFixed(1)}%"></span></span>
           <span class="pick-side" data-side="under"${leanTo === 'under' ? ' data-lead' : ''}><span class="pick-side-name">Under</span><span class="pick-pct">${row.under || '—'}</span>${price(row.book?.under_odds)}</span>

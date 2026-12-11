@@ -43,7 +43,7 @@ test('a four-player rotation fills labelled replacement-level minutes and still 
   }
   const html = renderBoxScore(slate.games[0], game, result, new Date());
   assert.match(html, /data-block="box-players"/);
-  assert.doesNotMatch(html, /Thin rotation/);
+  assert.doesNotMatch(html, /Short-handed/);
 });
 
 test('an empty team roster still fails closed', () => {
@@ -127,7 +127,7 @@ test('slate keeps Simulate enabled on a thin rotation and flags it', () => {
   copy.games[0] = fillThinRoster(thin(9));
   copy.generated_at = slate.generated_at;
   const html = renderSlate(slate, copy, new Date(copy.generated_at!));
-  assert.match(html, /Thin rotation/);
+  assert.match(html, /Short-handed/);
   assert.match(html, />Simulate</);
   assert.doesNotMatch(html, /disabled/);
 });

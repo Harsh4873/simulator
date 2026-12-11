@@ -118,15 +118,15 @@ function propPriced(picks: DailyPicks, game: SlateGame, now: Date): boolean {
 
 /** Why no player prop has been posted today while games remain. */
 export function propNote(picks: DailyPicks | null, upcoming: readonly SlateGame[], now: Date): string {
-  if (!picks || !upcoming.some(game => propPriced(picks, game, now))) return 'No current player prop price for today’s remaining games.';
+  if (!picks || !upcoming.some(game => propPriced(picks, game, now))) return 'No prop lines yet for today’s remaining games.';
   // Every posted prop needs a current calibration map, and a new simulation family starts without one.
-  if (!picks.calibration || !Object.keys(picks.calibration).length) return 'No player prop can post yet: the prop calibration has no current map for this simulation. Its maps return once its chances have been checked on settled games.';
-  return 'No player prop has cleared the model’s price, noise and data checks yet today.';
+  if (!picks.calibration || !Object.keys(picks.calibration).length) return 'No prop picks yet. The model is still being checked against finished games.';
+  return 'No prop is worth a pick yet today.';
 }
 
 /** Why no spread has been posted today while games remain. */
 export function spreadNote(upcoming: readonly SlateGame[], now: Date): string {
   return upcoming.some(game => game.spread_quotes?.some(quote => currentDailyPrice(quote.captured_at, game.start_time, now)))
-    ? 'No spread has cleared the model’s edge and noise checks yet today.'
-    : 'No current spread price for today’s remaining games.';
+    ? 'No spread is worth a pick yet today.'
+    : 'No spread lines yet for today’s remaining games.';
 }

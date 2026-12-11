@@ -141,18 +141,18 @@ test('each tab shows its own picks together with where each stands, yesterday\'s
   assert.deepEqual(evening.notes, []);
   assert.deepEqual(evening.record, file.record.spread);
   // Once the Wolves tip too, Games says a spread may still follow for the last game.
-  assert.deepEqual(games('2026-11-26T00:40:00Z').notes, ['The next spread posts at the next update if a game still to tip clears the checks.']);
+  assert.deepEqual(games('2026-11-26T00:40:00Z').notes, ['Another spread posts if a later game qualifies.']);
   assert.deepEqual(games('2026-11-26T03:10:00Z').notes, [], 'no notes once every game has tipped');
 
   // Projections: only the player props and their record, so none of the spreads above.
   const props = projections('2026-11-26T00:10:00Z');
   assert.deepEqual([props.today, props.yesterday, props.record], [[], [], file.record.prop]);
-  assert.deepEqual(props.notes, ['No current player prop price for today’s remaining games.']);
+  assert.deepEqual(props.notes, ['No prop lines yet for today’s remaining games.']);
   const lines = { '9': [['1', 'pts', 15.5, -110, -110, '2026-11-25T22:00:00Z']] } as never;
   const calibration = { points: { method: 'temperature', fitted_through: '2026-11-24', validated_through: '2026-11-25', ece: 0.01, status: 'fitted' as const, w: 0.2 } };
-  assert.deepEqual(dailyPanelState(file, slate, { lines, calibration }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No player prop has cleared the model’s price, noise and data checks yet today.']);
+  assert.deepEqual(dailyPanelState(file, slate, { lines, calibration }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No prop is worth a pick yet today.']);
   // A new simulation family starts without a current map, and every posted prop needs one.
-  assert.deepEqual(dailyPanelState(file, slate, { lines }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No player prop can post yet: the prop calibration has no current map for this simulation. Its maps return once its chances have been checked on settled games.']);
+  assert.deepEqual(dailyPanelState(file, slate, { lines }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No prop picks yet. The model is still being checked against finished games.']);
   assert.deepEqual(projections('2026-11-26T03:10:00Z').notes, []);
 
   assert.equal(pickState(posted[0], new Date('2026-11-26T03:00:01Z')), 'awaiting');

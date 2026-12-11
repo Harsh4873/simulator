@@ -415,6 +415,20 @@ function keyTiles(game: SlateGame, score: Simulation): string {
   </div>`;
 }
 
+/** The one-line forecast a game card shows once its published draws are in: projected score and win chance. */
+export function cardForecast(game: SlateGame, score: Simulation): string {
+  const forecast = score.forecast;
+  const wins = score.wins ?? { away: 0, tie: 0, home: 0 };
+  const total = wins.away + wins.tie + wins.home;
+  if (!forecast || !(total > 0)) return '';
+  const homeFav = wins.home >= wins.away;
+  const favorite = homeFav ? game.home : game.away;
+  const share = (homeFav ? wins.home : wins.away) / total;
+  const away = Math.round(forecast.awayMean);
+  const home = Math.round(forecast.homeMean);
+  return `<span><em>Projected</em>${escapeHtml(teamAbbr(game.away))} ${away} – ${home} ${escapeHtml(teamAbbr(game.home))}</span><span><em>Win chance</em>${escapeHtml(teamAbbr(favorite))} ${pct(share)}</span>`;
+}
+
 /** Home points minus away points for each draw, from the scores or from published counts. */
 export function marginsOf(score: Pick<Simulation, 'homeTotals' | 'awayTotals' | 'margins'>): number[] {
   if (score.margins?.length) return score.margins;
@@ -761,7 +775,7 @@ export function renderPropResults(
     quote.modelProbability === null || quote.edge === null
       ? ''
       : `<dl class="verdict-stats">
-          <div><dt>${quote.calibrated ? 'Calibrated chance' : 'Raw simulation chance'}</dt><dd>${percent(quote.modelProbability)}</dd></div>
+          <div><dt>${quote.calibrated ? 'Calibrated chance' : 'Model chance'}</dt><dd>${percent(quote.modelProbability)}</dd></div>
           <div><dt>Book break-even</dt><dd>${bookPct}</dd></div>
           <div><dt>Estimated edge</dt><dd${edgeAttr}>${signedPoints(quote.edge)}</dd></div>
         </dl>`;
@@ -772,7 +786,7 @@ export function renderPropResults(
   const bookWidth = Math.max(0, Math.min(100, quote.breakEven * 100));
   return `<div class="prop-results" data-verdict="${verdict.verdict.toLowerCase()}">
     <p class="prop-caption">${escapeHtml(caption)}</p>
-    ${calibration?.rawReplay ? '<p class="prop-note">Raw simulation replay. The game card did not archive its issued probability map.</p>' : ''}
+    ${calibration?.rawReplay ? '<p class="prop-note">Replayed chance. The original wasn\'t saved with this card.</p>' : ''}
     <p class="verdict-mark ${verdict.verdict.toLowerCase()}">${verdict.verdict}</p>
     ${stats}
     <p class="stat-group-label">Model against the book</p>

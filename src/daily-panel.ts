@@ -11,18 +11,22 @@ function timeTag(iso: string): string {
 }
 
 const GRADE_LABEL: Readonly<Record<DailyGrade, string>> = {
-  BET: 'Qualified bet', LEAN: 'Model lean', EDGE: 'Unproven edge', THIN: 'Thin edge', TOP: 'Top prop · no edge',
+  BET: 'Bet', LEAN: 'Lean', EDGE: 'Untested edge', THIN: 'Small edge', TOP: 'Best prop, no edge',
 };
 
 function gradeLabel(pick: DailyPanelPick): string {
   if (pick.grade !== 'TOP' || pick.category === 'prop' || pick.category === 'nhl_prop') return GRADE_LABEL[pick.grade];
-  return pick.category === 'nhl_spread' ? 'Top puck line · no edge' : 'Top spread · no edge';
+  return pick.category === 'nhl_spread' ? 'Best puck line, no edge' : 'Best spread, no edge';
 }
 
 const CATEGORY_LABEL: Readonly<Record<DailyCategory, string>> = {
-  prop: 'Player prop', spread: 'Game spread', nfl_spread: 'NFL spread', nhl_spread: 'NHL puck line', cbb_spread: 'College basketball spread',
-  nhl_prop: 'NHL player prop',
+  prop: 'NBA prop', spread: 'NBA spread', nfl_spread: 'NFL spread', nhl_spread: 'NHL puck line', cbb_spread: 'College spread',
+  nhl_prop: 'NHL prop',
 };
+
+export function categoryLabel(category: DailyCategory): string {
+  return CATEGORY_LABEL[category];
+}
 /** What a game does at its start: an NBA game tips, an NFL game kicks off. */
 const START_WORDS: Readonly<Record<DailyCategory, { open: string; started: string }>> = {
   prop: { open: 'Tips', started: 'Tipped' },
@@ -33,44 +37,13 @@ const START_WORDS: Readonly<Record<DailyCategory, { open: string; started: strin
   nhl_prop: { open: 'Starts', started: 'Started' },
 };
 
-/** NBA Games carries the team bets (game spreads), NBA Projections the player props, and NFL its team bets. */
 const PANEL: Readonly<Record<DailyCategory, { title: string; first: string; none: string; waiting: string }>> = {
-  spread: {
-    title: 'NBA team bets of the day',
-    first: 'The record starts with the first posted team bet.',
-    none: 'No team bets were posted today.',
-    waiting: 'Today’s team bets and their record are awaiting publication.',
-  },
-  prop: {
-    title: 'NBA player prop bets of the day',
-    first: 'The record starts with the first posted player prop.',
-    none: 'No player props were posted today.',
-    waiting: 'Today’s player props and their record are awaiting publication.',
-  },
-  nfl_spread: {
-    title: 'NFL team bets of the day',
-    first: 'The record starts with the first posted NFL team bet.',
-    none: 'No NFL team bets were posted today.',
-    waiting: 'Today’s NFL team bets and their record are awaiting publication.',
-  },
-  nhl_spread: {
-    title: 'NHL team bets of the day',
-    first: 'The record starts with the first posted NHL team bet.',
-    none: 'No NHL team bets were posted today.',
-    waiting: 'Today’s NHL team bets and their record are awaiting publication.',
-  },
-  cbb_spread: {
-    title: 'College basketball team bets of the day',
-    first: 'The record starts with the first posted college basketball team bet.',
-    none: 'No college basketball team bets were posted today.',
-    waiting: 'Today’s college basketball team bets and their record are awaiting publication.',
-  },
-  nhl_prop: {
-    title: 'NHL player prop bets of the day',
-    first: 'The record starts with the first posted NHL player prop.',
-    none: 'No NHL player props were posted today.',
-    waiting: 'Today’s NHL player props and their record are awaiting publication.',
-  },
+  spread: { title: 'NBA game picks', first: 'No record yet.', none: 'No game picks today.', waiting: 'Today’s game picks aren’t out yet.' },
+  prop: { title: 'NBA prop picks', first: 'No record yet.', none: 'No prop picks today.', waiting: 'Today’s prop picks aren’t out yet.' },
+  nfl_spread: { title: 'NFL picks', first: 'No record yet.', none: 'No NFL picks today.', waiting: 'Today’s NFL picks aren’t out yet.' },
+  nhl_spread: { title: 'NHL game picks', first: 'No record yet.', none: 'No NHL picks today.', waiting: 'Today’s NHL picks aren’t out yet.' },
+  cbb_spread: { title: 'College picks', first: 'No record yet.', none: 'No college picks today.', waiting: 'Today’s college picks aren’t out yet.' },
+  nhl_prop: { title: 'NHL prop picks', first: 'No record yet.', none: 'No NHL prop picks today.', waiting: 'Today’s NHL prop picks aren’t out yet.' },
 };
 
 const RECORD_LABEL: Readonly<Record<DailyCategory, string>> = {
@@ -89,11 +62,11 @@ export function formatUnits(value: number): string {
   return units(value);
 }
 
-function tally(line: DailyRecordLine): string {
+export function tally(line: DailyRecordLine): string {
   return `${line.wins}–${line.losses}${line.pushes ? `–${line.pushes}` : ''}`;
 }
 
-function monthDay(date: string): string {
+export function monthDay(date: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
 }
 
@@ -115,12 +88,12 @@ function recordHtml(line: DailyRecordLine | null, category: DailyCategory): stri
 function statusText(pick: DailyPanelPick): string {
   const result = pick.result;
   if (pick.state === 'open') return 'Open';
-  if (pick.state === 'live') return 'In progress';
-  if (pick.state === 'awaiting' || !result) return 'Awaiting final';
+  if (pick.state === 'live') return 'Live';
+  if (pick.state === 'awaiting' || !result) return 'Waiting on final';
   if (result.outcome === 'win') return `Won ${formatUnits(result.units)}`;
   if (result.outcome === 'loss') return `Lost ${formatUnits(result.units)}`;
   if (result.outcome === 'push') return 'Push';
-  return result.reason === 'dnp' ? 'Void · did not play' : 'Void · no result';
+  return result.reason === 'dnp' ? 'Void, did not play' : 'Void, no result';
 }
 
 function resultDetail(pick: DailyPanelPick): string {
@@ -143,8 +116,15 @@ function priceText(pick: DailyPanelPick): string {
  * A pick shows what to bet, where, when, and the model's chance against the break-even. The projection, estimated
  * return, the reasoning and the timestamps sit behind Details, so the panel reads at a glance.
  */
-function pickCard(pick: DailyPanelPick): string {
-  const head = `<header><span class="sr-only">${CATEGORY_LABEL[pick.category]}</span><span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span><span class="daily-status" data-state="${pick.state}">${escapeHtml(statusText(pick))}</span></header>`;
+export function copyText(pick: DailyPanelPick): string {
+  return `${pick.title} ${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)} at ${pick.book} (${pick.matchup})`;
+}
+
+export function renderPickCard(pick: DailyPanelPick, options: { league?: boolean } = {}): string {
+  const category = options.league
+    ? `<span class="daily-league">${CATEGORY_LABEL[pick.category]}</span>`
+    : `<span class="sr-only">${CATEGORY_LABEL[pick.category]}</span>`;
+  const head = `<header>${category}<span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span><span class="daily-status" data-state="${pick.state}">${escapeHtml(statusText(pick))}</span></header>`;
   if (pick.state !== 'open') {
     return `<article class="daily-offer daily-offer-compact" data-grade="${pick.grade}" data-state="${pick.state}">
     ${head}
@@ -165,14 +145,15 @@ function pickCard(pick: DailyPanelPick): string {
     </dl>
     <details class="daily-more"><summary>Details</summary>
       <p class="daily-projection">${escapeHtml(projectionText(pick.projectionLabel))}</p>
-      <p class="daily-return">Est. net return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
-      <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price checked ${timeTag(pick.pricedAt)}</p>
+      <p class="daily-return">Expected return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
+      <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price from ${timeTag(pick.pricedAt)}</p>
     </details>
+    <button type="button" class="copy-pick" data-copy-pick="${escapeHtml(copyText(pick))}">Copy pick</button>
   </article>`;
 }
 
 /** Wins and losses of the given picks, and their units, for the collapsed Yesterday line. */
-function dayTally(picks: readonly DailyPanelPick[]): string {
+export function dayTally(picks: readonly DailyPanelPick[]): string {
   let wins = 0, losses = 0, pushes = 0, units = 0;
   for (const pick of picks) {
     const result = pick.result;
@@ -194,11 +175,11 @@ export function renderDailyPanel(state: DailyPanelState): string {
   </section>`;
   }
   const notes = state.notes.map((note) => `<p class="daily-empty">${escapeHtml(note)}</p>`).join('');
-  const today = state.today.length ? `<div class="daily-offers">${state.today.map(pickCard).join('')}</div>` : '';
+  const today = state.today.length ? `<div class="daily-offers">${state.today.map((pick) => renderPickCard(pick)).join('')}</div>` : '';
   const todayEmpty = !state.today.length && !state.notes.length ? `<p class="daily-empty">${panel.none}</p>` : '';
   // Yesterday's picks and the explanations fold away; today's picks and the record stay in view.
   const yesterday = state.yesterday.length
-    ? `<details class="daily-past"><summary><h3 class="daily-day">Yesterday</h3><span class="daily-past-tally">${escapeHtml(dayTally(state.yesterday))}</span></summary><div class="daily-offers">${state.yesterday.map(pickCard).join('')}</div></details>`
+    ? `<details class="daily-past"><summary><h3 class="daily-day">Yesterday</h3><span class="daily-past-tally">${escapeHtml(dayTally(state.yesterday))}</span></summary><div class="daily-offers">${state.yesterday.map((pick) => renderPickCard(pick)).join('')}</div></details>`
     : '';
   return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title">
     <header class="daily-head"><h2 id="daily-picks-title">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>

@@ -94,11 +94,11 @@ test('an older published file without the new leagues still reads, and each leag
   assert.equal(parsed.record.cbb_spread.picks, 0);
   const games = [{ status: 'scheduled', start_time: start }];
   const nhlState = leagueDailyPanelState(parsed, 'nhl_spread', games, morning);
-  assert.deepEqual(nhlState.notes, ['No NHL team bet has been posted yet today. One posts at the next update once a game still to start has a current spread.']);
+  assert.deepEqual(nhlState.notes, ['No NHL pick yet today. One posts once a game still to start has a line.']);
   const { document } = parseHTML(renderDailyPanel(nhlState));
-  assert.equal(document.querySelector('h2')?.textContent, 'NHL team bets of the day');
+  assert.equal(document.querySelector('h2')?.textContent, 'NHL game picks');
   const cbbState = leagueDailyPanelState(parsed, 'cbb_spread', [{ status: 'scheduled', start_time: '2026-12-07T01:00:00Z' }], morning);
-  assert.match(cbbState.notes[0] ?? '', /^No college basketball games left today\. The next team bet posts on game day, Sunday, Dec 6\.$/);
+  assert.match(cbbState.notes[0] ?? '', /^No college games left today\. Next pick: Sunday, Dec 6\.$/);
   assert.equal(leagueDailyPanelState(null, 'nhl_spread', games, morning).status, 'unavailable');
 });
 

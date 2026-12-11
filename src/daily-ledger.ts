@@ -384,7 +384,7 @@ export function dailyPanelState(file: DailyFile | null, slate: Slate, picks: Dai
   const notes: string[] = [];
   if (upcoming.length && !today.some((pick) => pick.state === 'open')) {
     const label = category === 'prop' ? 'player prop' : 'spread';
-    if (today.length) notes.push(`The next ${label} posts at the next update if a game still to tip clears the checks.`);
+    if (today.length) notes.push(`Another ${label} posts if a later game qualifies.`);
     else notes.push(category === 'prop' ? propNote(picks, upcoming, now) : spreadNote(upcoming, now));
   }
   return { status: 'open', category, record: file.record[category], today, yesterday, notes };
@@ -397,10 +397,10 @@ function gameDay(iso: string): string {
 /** A league's team-bet category, its name, and what its games do at the start. */
 type LeagueCategory = 'nfl_spread' | 'nhl_spread' | 'cbb_spread' | 'nhl_prop';
 const LEAGUE: Readonly<Record<LeagueCategory, { name: string; start: string; bet: string; price: string }>> = {
-  nfl_spread: { name: 'NFL', start: 'kick off', bet: 'team bet', price: 'spread' },
-  nhl_spread: { name: 'NHL', start: 'start', bet: 'team bet', price: 'spread' },
-  cbb_spread: { name: 'college basketball', start: 'tip', bet: 'team bet', price: 'spread' },
-  nhl_prop: { name: 'NHL', start: 'start', bet: 'player prop', price: 'player prop price' },
+  nfl_spread: { name: 'NFL', start: 'kick off', bet: 'pick', price: 'line' },
+  nhl_spread: { name: 'NHL', start: 'start', bet: 'pick', price: 'line' },
+  cbb_spread: { name: 'college', start: 'tip', bet: 'pick', price: 'line' },
+  nhl_prop: { name: 'NHL', start: 'start', bet: 'prop pick', price: 'prop line' },
 };
 
 /** A league's team bets (or NHL player props) of the day. A league can have days without games, so such a day names the next game day. */
@@ -414,14 +414,14 @@ export function leagueDailyPanelState(
   if (!today.some((pick) => pick.state === 'open')) {
     if (games.some((game) => nflUpcomingToday(game, now))) {
       notes.push(today.length
-        ? `The next ${name} ${bet} posts at the next update if a game still to ${start} has a current ${price}.`
-        : `No ${name} ${bet} has been posted yet today. One posts at the next update once a game still to ${start} has a current ${price}.`);
+        ? `Another ${name} ${bet} posts if a later game has a ${price}.`
+        : `No ${name} ${bet} yet today. One posts once a game still to ${start} has a ${price}.`);
     } else if (!today.length) {
       const date = chicagoDate(now);
       const next = games
         .filter((game) => game.status === 'scheduled' && chicagoDate(new Date(game.start_time)) > date)
         .sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
-      notes.push(next ? `No ${name} games left today. The next ${bet} posts on game day, ${gameDay(next.start_time)}.` : `No ${name} games left today.`);
+      notes.push(next ? `No ${name} games left today. Next pick: ${gameDay(next.start_time)}.` : `No ${name} games left today.`);
     }
   }
   return { status: 'open', category, record: file.record[category], today, yesterday, notes };

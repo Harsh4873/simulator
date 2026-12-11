@@ -115,7 +115,7 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
     overrides: {},
   });
   const priced = renderPropResults(simulation, player.athlete_id, form, player);
-  const chance = /Raw simulation chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
+  const chance = /Model chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
   const edge = /Estimated edge<\/dt><dd[^>]*>([^<]+)<\/dd>/.exec(priced)?.[1];
   assert.ok(chance);
   assert.ok(edge);
@@ -217,7 +217,7 @@ test('search lists every matching player, and an invalid opposite hides the boar
   assert.equal(board(open).includes(openEdge), true);
   assert.equal(board(kept).includes(openEdge), true);
   assert.equal(board(closed).includes(openEdge), false);
-  assert.equal(board(closed).includes(' pp'), false);
+  assert.doesNotMatch(board(closed), /edge [+\-−]\d+%/);
   assert.match(closed, /The opposite-side price is invalid/);
   assert.equal(closed.includes('Estimated edge'), false);
   const idle = renderProjections({ ...view(base), simulation: null, drawing: false });
@@ -1004,7 +1004,7 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   assert.equal((overHtml.match(/class="line-posted"/g) ?? []).length, 2);
   assert.match(overHtml, /DraftKings lines\./);
   assert.match(overHtml, /<small class="line-price">-125<\/small>/);
-  assert.match(overHtml, /Over \+\d+ pp|Over -\d+ pp|Under \+\d+ pp|Under -\d+ pp/);
+  assert.match(overHtml, /(Over|Under) edge [+-]\d+%/);
   const firstOf = (html: string) => html.match(/<span class="pick-name">([^<]+)<\/span>/)?.[1];
   assert.equal(firstOf(overHtml), roleA.name);
   assert.equal(firstOf(projectionBoardHtml(game, sim, open, game.event_id, null, undefined, 'under', lines)), roleB.name);
@@ -1352,7 +1352,7 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
   // A line far under his projection at a fair price: the over keeps an edge after anchoring, and lights.
   const far = cardOf(line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115));
   assert.match(far, /data-lean="over"/);
-  assert.match(far, /class="pick-edge edge-up">Over \+\d+ pp</);
+  assert.match(far, /class="pick-edge edge-up">Over edge \+\d+%</);
   // The card keeps the lit side and its edge; the simulated and no-vig chances behind it are in the player breakdown.
   assert.doesNotMatch(far, /pick-anchor|no-vig over/);
   assert.doesNotMatch(far, /hit-chip/);
@@ -1404,11 +1404,11 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
     ]) {
       assert.ok(replay?.rawReplay);
       const result = renderPropResults(sim, role.athlete_id, selectedForm, role, null, replay);
-      assert.match(result, /Raw simulation replay/);
+      assert.match(result, /Replayed chance/);
       assert.doesNotMatch(result, /Calibrated chance/);
       const board = projectionBoardHtml(frozen, sim, form, game.event_id, null, undefined, 'projection', lines, replay);
       assert.equal(chance(board, today.event_id), fallback);
-      assert.match(board, /Raw replay/);
+      assert.match(board, /Model chance, replayed/);
     }
     const open = gamePanelCalibration(historical, historicalRate, 'v', published, before);
     assert.equal(anchoredChance(0.75, book, 'pts', open)?.calibrated, true);

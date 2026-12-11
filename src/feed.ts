@@ -515,7 +515,8 @@ export function chip(status: FeedStatus): string {
 export const BASELINE_CHIP = '<span class="chip" data-state="baseline">Baseline</span>';
 
 export function statusLine(game: FeedGame): string {
-  const word = game.status === 'in_progress' ? 'in progress' : game.status;
+  const raw = game.status === 'in_progress' ? 'in progress' : game.status;
+  const word = raw.charAt(0).toUpperCase() + raw.slice(1);
   if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return word;
   return `${word} · ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
 }
@@ -531,7 +532,7 @@ function renderGame(game: FeedGame, baseline: boolean): string {
     ? game.competition
     : game.neutral_site
       ? 'Neutral site'
-      : game.venue ?? (game.home.name ? `At ${game.home.name}` : null);
+      : null;
   const between = game.listed ? 'vs' : '@';
   const leftRole = game.listed ? null : 'Away';
   const rightRole = game.listed ? null : 'Home';

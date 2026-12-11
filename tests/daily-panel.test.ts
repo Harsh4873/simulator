@@ -28,16 +28,17 @@ const state = (changes: Partial<DailyPanelState> = {}): DailyPanelState => ({
 test('Games carries the team bets and Projections the player props, each under its own title and record', () => {
   const games = parseHTML(renderDailyPanel(state({ today: [at(spread, 'open')] }))).document;
   assert.equal(games.querySelector('section.daily-picks')?.getAttribute('data-category'), 'spread');
-  assert.equal(games.querySelector('h2')?.textContent, 'NBA team bets of the day');
+  assert.equal(games.querySelector('h2')?.textContent, 'NBA game picks');
   const props = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(spread, prop).prop, today: [at(prop, 'open')] }))).document;
   assert.equal(props.querySelector('section.daily-picks')?.getAttribute('data-category'), 'prop');
-  assert.equal(props.querySelector('h2')?.textContent, 'NBA player prop bets of the day');
+  assert.equal(props.querySelector('h2')?.textContent, 'NBA prop picks');
   for (const [category, first] of [['spread', 'team bet'], ['prop', 'player prop']] as const) {
     const empty = parseHTML(renderDailyPanel(state({ category, record: dailyRecord([])[category] }))).document;
-    assert.equal(empty.querySelector('.daily-record')?.textContent, `The record starts with the first posted ${first}.`);
-    assert.equal(empty.querySelector('.daily-empty')?.textContent, category === 'spread' ? 'No team bets were posted today.' : 'No player props were posted today.');
+    void first;
+    assert.equal(empty.querySelector('.daily-record')?.textContent, 'No record yet.');
+    assert.equal(empty.querySelector('.daily-empty')?.textContent, category === 'spread' ? 'No game picks today.' : 'No prop picks today.');
     const waiting = parseHTML(renderDailyPanel({ status: 'unavailable', category, record: null, today: [], yesterday: [], notes: [] })).document;
-    assert.match(waiting.querySelector('.daily-intro')?.textContent ?? '', category === 'spread' ? /team bets and their record are awaiting publication/ : /player props and their record are awaiting publication/);
+    assert.match(waiting.querySelector('.daily-intro')?.textContent ?? '', category === 'spread' ? /game picks aren’t out yet/ : /prop picks aren’t out yet/);
     assert.equal(waiting.querySelector('.daily-offer'), null);
   }
 });
@@ -45,8 +46,8 @@ test('Games carries the team bets and Projections the player props, each under i
 test('an open pick shows its line, book, price and chances, with the projection, return and times behind Details', () => {
   const { document } = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(prop).prop, today: [at(prop, 'open')] })));
   const card = document.querySelector('article.daily-offer[data-state="open"]')!;
-  assert.equal(card.querySelector('header .sr-only')?.textContent, 'Player prop');
-  assert.equal(card.querySelector('.daily-grade')?.textContent, 'Model lean');
+  assert.equal(card.querySelector('header .sr-only')?.textContent, 'NBA prop');
+  assert.equal(card.querySelector('.daily-grade')?.textContent, 'Lean');
   assert.equal(card.querySelector('.daily-status')?.textContent, 'Open');
   assert.equal(card.querySelector('.daily-selection')?.textContent, prop.title);
   assert.equal(card.querySelector('.daily-price')?.textContent, '+120 at Book & Co');
@@ -55,10 +56,10 @@ test('an open pick shows its line, book, price and chances, with the projection,
   // The rest folds away under Details, closed until tapped.
   const more = card.querySelector('details.daily-more')!;
   assert.equal(more.hasAttribute('open'), false);
-  assert.equal(more.querySelector('.daily-return')?.textContent, 'Est. net return +25%');
+  assert.equal(more.querySelector('.daily-return')?.textContent, 'Expected return +25%');
   assert.ok(more.querySelector('.daily-stamp'));
   assert.match(card.querySelector('.daily-match')?.textContent ?? '', /MIN at OKC · Tips .*6:30 PM CST/);
-  assert.match(card.querySelector('.daily-stamp')?.textContent ?? '', /^Posted .*12:05 AM CST · price checked .*12:05 AM CST$/);
+  assert.match(card.querySelector('.daily-stamp')?.textContent ?? '', /^Posted .*12:05 AM CST · price from .*12:05 AM CST$/);
   assert.equal(card.querySelector('.daily-stamp time')?.getAttribute('datetime'), prop.posted_at);
   assert.equal(document.querySelector('[data-record-tally]')?.textContent, '0–0');
   assert.equal(document.querySelector('.daily-record-sub')?.textContent, '1 posted · 1 pending · since Nov 25');
@@ -70,7 +71,7 @@ test('every team bet posted today is shown together, each with where it stands',
   const { document } = parseHTML(renderDailyPanel(state({ record: record(won, wolves).spread, today: [at(won, 'win'), at(wolves, 'live')] })));
   const cards = [...document.querySelectorAll('article.daily-offer')];
   assert.equal(cards.length, 2);
-  assert.deepEqual(cards.map((card) => card.querySelector('.daily-status')?.textContent), ['Won +0.9u', 'In progress']);
+  assert.deepEqual(cards.map((card) => card.querySelector('.daily-status')?.textContent), ['Won +0.9u', 'Live']);
   assert.equal(cards[0].querySelector('.daily-selection')?.textContent, 'Chicago Bulls <+3.5>');
   assert.equal(cards[0].querySelector('.daily-selection test'), null);
   assert.equal(cards[0].querySelector('.daily-result')?.textContent, 'Final: CHI by 2');
@@ -98,12 +99,12 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
   assert.equal(past.querySelector('.daily-past-tally')?.textContent, '1–1–1 · −0.1u');
   assert.equal(past.querySelectorAll('article.daily-offer').length, 4);
   assert.equal(document.querySelector('details.daily-about'), null);
-  assert.deepEqual([...document.querySelectorAll('.daily-status')].map((el) => el.textContent), ['Won +0.9u', 'Lost −1u', 'Push', 'Void · no result']);
+  assert.deepEqual([...document.querySelectorAll('.daily-status')].map((el) => el.textContent), ['Won +0.9u', 'Lost −1u', 'Push', 'Void, no result']);
   assert.deepEqual([...document.querySelectorAll('.daily-result')].map((el) => el.textContent), ['Final: CHI by 2', 'Final: CHA by 9', 'Final: CHA by 4']);
-  assert.equal(document.querySelector('.daily-empty')?.textContent, 'No team bets were posted today.');
+  assert.equal(document.querySelector('.daily-empty')?.textContent, 'No game picks today.');
   const sat = { ...prop, result: { outcome: 'void' as const, reason: 'dnp' as const, units: 0, settled_at: '2026-11-26T05:00:00Z' } };
   const props = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(sat).prop, yesterday: [at(sat, 'void')] }))).document;
-  assert.equal(props.querySelector('.daily-status')?.textContent, 'Void · did not play');
+  assert.equal(props.querySelector('.daily-status')?.textContent, 'Void, did not play');
   assert.equal(props.querySelector('[data-record-tally]')?.textContent, '0–0');
   assert.equal(formatUnits(0), '0u');
   assert.equal(formatUnits(1.2), '+1.2u');
@@ -111,10 +112,10 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
 
 test('notes say why a tab has no pick', () => {
   const { document } = parseHTML(renderDailyPanel(state({ today: [at(spread, 'open')] })));
-  assert.equal(document.querySelector('.daily-offer[data-grade="EDGE"] .daily-grade')?.textContent, 'Unproven edge');
+  assert.equal(document.querySelector('.daily-offer[data-grade="EDGE"] .daily-grade')?.textContent, 'Untested edge');
   assert.equal(document.querySelector('.daily-evidence'), null);
   assert.equal(document.querySelector('.daily-note'), null);
-  const note = 'No player prop has cleared the model’s price, noise and data checks yet today.';
+  const note = 'No prop is worth a pick yet today.';
   const waiting = parseHTML(renderDailyPanel(state({ category: 'prop', record: dailyRecord([]).prop, notes: [note] }))).document;
   assert.deepEqual([...waiting.querySelectorAll('.daily-empty')].map((el) => el.textContent), [note]);
   assert.equal(waiting.querySelector('.daily-note'), null, 'no caveat without a pick');
@@ -125,7 +126,7 @@ test('a thin edge and a top prop say what they are, and a negative return keeps 
   const top = { ...prop, eventId: '9', grade: 'TOP' as const, modelProbability: 0.384, breakEven: 0.386, expectedReturn: -0.0062, evidence: 'No edge at this price.' };
   const { document } = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(thin, top).prop, today: [at(thin, 'open'), at(top, 'open')] })));
   const cards = [...document.querySelectorAll('article.daily-offer')];
-  assert.deepEqual(cards.map((card) => card.querySelector('.daily-grade')?.textContent), ['Thin edge', 'Top prop · no edge']);
+  assert.deepEqual(cards.map((card) => card.querySelector('.daily-grade')?.textContent), ['Small edge', 'Best prop, no edge']);
   assert.deepEqual(cards.map((card) => card.getAttribute('data-grade')), ['THIN', 'TOP']);
-  assert.deepEqual(cards.map((card) => card.querySelector('.daily-return')?.textContent), ['Est. net return +1%', 'Est. net return −1%']);
+  assert.deepEqual(cards.map((card) => card.querySelector('.daily-return')?.textContent), ['Expected return +1%', 'Expected return −1%']);
 });
