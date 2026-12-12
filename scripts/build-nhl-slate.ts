@@ -18,6 +18,7 @@ import {
   DEFAULT_SETTINGS,
   IDENTITY_CALIBRATION,
   leagueAssistsPerGoal,
+  NHL_SCORING_VERSION,
   nhlSeed,
   planGame,
   playedDayBefore,
@@ -42,7 +43,7 @@ const SUMMARY = `${BASE}/summary`;
 const TEAMS = `${BASE}/teams`;
 const OUT = 'public/data/nhl.json';
 const CACHE = 'data/nhl-cache.json';
-export const NHL_MODEL_NAME = 'nhl-sim-v4';
+export const NHL_MODEL_NAME = `nhl-sim-${NHL_SCORING_VERSION}`;
 const SIM_DRAWS = 10_000;
 /** A first run reads the season's scoreboards and box scores so far; later runs read only what finished since. */
 const SCOREBOARD_DAYS_PER_RUN = 300;
@@ -263,6 +264,8 @@ function publishedValidation(walk: WalkForwardResult): NhlFeedValidation {
     mean_goals: { projected: round3(walk.meanGoals.projected), observed: round3(walk.meanGoals.observed) },
     overtime: walk.overtime,
     one_goal: walk.oneGoal,
+    four_plus: walk.fourPlus,
+    winning_margin: walk.winningMargin,
     goal_brier: walk.goalBrier,
     point_brier: walk.pointBrier,
     coverage: walk.coverage,
@@ -467,7 +470,7 @@ export async function buildNhlSlate(now = new Date()): Promise<void> {
       const note = played
         ? 'Simulated from box scores before puck drop, with the lineup and goalie that played. Not a spread or a total.'
         : 'Simulated from box scores before puck drop, with this game\'s injury report. The starting goalie is a chance, not a confirmation. Not a spread or a total.';
-      const plan = { neutral: game.neutral_site, postseason, home: plans.home, away: plans.away, calibration: publishCalibration(calibration), assists_per_goal: assistsPerGoal };
+      const plan = { scoring: NHL_SCORING_VERSION, neutral: game.neutral_site, postseason, home: plans.home, away: plans.away, calibration: publishCalibration(calibration), assists_per_goal: assistsPerGoal } as const;
       return { ...base, projection, projection_note: note, sim: { ...publishedSim(result.projection, played ?? null, propsExtras(result, boxGames, game.away.abbreviation, game.home.abbreviation, asOf)), plan } };
     } catch (error) {
       console.error(`NHL simulation ${game.id} failed: ${message(error)}`);

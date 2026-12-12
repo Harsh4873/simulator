@@ -1,5 +1,5 @@
 import { frozenFields, frozenTag } from '../feed-freeze.ts';
-import { whole } from '../format.ts';
+import { bookLine, whole } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import {
@@ -19,7 +19,7 @@ import {
   type FeedStatus,
 } from '../feed.ts';
 import { escapeHtml } from '../slate.ts';
-import type { PublishedNhlCalibration, TeamPlan } from './projection.ts';
+import type { NhlScoringVersion, PublishedNhlCalibration, TeamPlan } from './projection.ts';
 
 /**
  * The published NHL slate: every game of today and yesterday in Chicago time and the next day's, each with its
@@ -92,6 +92,8 @@ export interface NhlFeedSim {
 }
 
 export interface NhlFeedPlan {
+  /** Plans issued before v5 have no scoring marker and replay the v4 score effects. */
+  scoring?: NhlScoringVersion;
   postseason?: boolean;
   neutral: boolean;
   home: TeamPlan;
@@ -132,6 +134,8 @@ export interface NhlFeedValidation {
   mean_goals?: { projected: number; observed: number };
   overtime?: { projected: number; observed: number };
   one_goal?: { projected: number; observed: number };
+  four_plus?: { projected: number; observed: number };
+  winning_margin?: { projected: number; observed: number };
   goal_brier: number;
   point_brier: number;
   coverage: Partial<Record<NhlFeedStat | 'margin' | 'combined', number>>;
@@ -328,11 +332,16 @@ function planOf(value: unknown): NhlFeedPlan | null | undefined {
   if (value === null) return null;
   const row = record(value);
   if (!row || typeof row.neutral !== 'boolean' || (row.postseason !== undefined && typeof row.postseason !== 'boolean') || !within(row.assists_per_goal, 0.5, 2.5)) return undefined;
+  if (row.scoring !== undefined && row.scoring !== 'v4' && row.scoring !== 'v5') return undefined;
   const home = teamPlanOf(row.home);
   const away = teamPlanOf(row.away);
   const calibration = calibrationOf(row.calibration);
   if (!home || !away || !calibration) return undefined;
-  return { neutral: row.neutral, ...(row.postseason === undefined ? {} : { postseason: row.postseason }), home, away, calibration, assists_per_goal: row.assists_per_goal };
+  return {
+    neutral: row.neutral, ...(row.postseason === undefined ? {} : { postseason: row.postseason }),
+    ...(row.scoring === undefined ? {} : { scoring: row.scoring }),
+    home, away, calibration, assists_per_goal: row.assists_per_goal,
+  };
 }
 
 function simOf(value: unknown): NhlFeedSim | null | undefined {
@@ -416,11 +425,12 @@ function validationOf(value: unknown): NhlFeedValidation | null | undefined {
   if (!row || !Number.isInteger(row.games)) return undefined;
   for (const key of ['win_brier', 'baseline_brier', 'margin_mae', 'combined_mae', 'goal_brier', 'point_brier']) if (!finite(row[key])) return undefined;
   if (row.baseline_combined_mae !== undefined && (!finite(row.baseline_combined_mae) || row.baseline_combined_mae < 0)) return undefined;
-  const comparisons: Pick<NhlFeedValidation, 'mean_goals' | 'overtime' | 'one_goal'> = {};
-  for (const key of ['mean_goals', 'overtime', 'one_goal'] as const) {
+  const keys = ['mean_goals', 'overtime', 'one_goal', 'four_plus', 'winning_margin'] as const;
+  const comparisons: Pick<NhlFeedValidation, typeof keys[number]> = {};
+  for (const key of keys) {
     if (row[key] === undefined) continue;
     const pair = record(row[key]);
-    const max = key === 'mean_goals' ? Infinity : 1;
+    const max = key === 'mean_goals' || key === 'winning_margin' ? Infinity : 1;
     if (!pair || !within(pair.projected, 0, max) || !within(pair.observed, 0, max)) return undefined;
     comparisons[key] = { projected: pair.projected, observed: pair.observed };
   }
@@ -492,7 +502,6 @@ export function parseNhlSlate(source: string): NhlFeedSlate | null {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const oneDecimal = (value: number) => value.toFixed(1);
 
 function statusText(game: NhlFeedGame): string {
   const status = game.status === 'in_progress' ? 'In progress' : game.status.charAt(0).toUpperCase() + game.status.slice(1);
@@ -503,8 +512,8 @@ function statusText(game: NhlFeedGame): string {
 
 function signedMargin(sim: NhlFeedSim, game: NhlFeedGame): string {
   const mean = sim.margin.mean;
-  if (Math.abs(mean) < 0.05) return 'Even';
-  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${oneDecimal(Math.abs(mean))}`;
+  if (Math.abs(mean) < 1) return 'Within 1 goal';
+  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${whole(Math.abs(mean))}`;
 }
 
 function actualLine(player: NhlFeedPlayer, stat: NhlFeedStat): string {
@@ -517,8 +526,8 @@ function skaterRow(player: NhlFeedPlayer): string {
   const points = player.stats.points;
   const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
   const plays = player.play < 0.99 ? ` · dresses ${percent(player.play)}` : '';
-  const shotCell = shots ? `${escapeHtml(oneDecimal(shots.mean))}${actualLine(player, 'shots')}` : '–';
-  const pointCell = `${escapeHtml(percent(player.point))}${points ? `<span class="nhl-sub">${escapeHtml(oneDecimal(points.mean))} avg</span>` : ''}${actualLine(player, 'points')}`;
+  const shotCell = shots ? `${whole(shots.mean)}${actualLine(player, 'shots')}` : '–';
+  const pointCell = `${escapeHtml(percent(player.point))}${points ? `<span class="nhl-sub">${whole(points.mean)} avg</span>` : ''}${actualLine(player, 'points')}`;
   return `<tr data-nhl-player="${escapeHtml(player.id)}"><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">${escapeHtml(player.position)}${status}${plays}</span></th><td>${shotCell}</td><td>${escapeHtml(percent(player.goal))}${actualLine(player, 'goals')}</td><td>${escapeHtml(percent(player.assist))}${actualLine(player, 'assists')}</td><td>${pointCell}</td></tr>`;
 }
 
@@ -526,8 +535,8 @@ function goalieRow(player: NhlFeedPlayer): string {
   const saves = player.stats.saves;
   const against = player.stats.goals_against;
   const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
-  const saveCell = saves ? `${escapeHtml(oneDecimal(saves.mean))} saves${actualLine(player, 'saves')}` : '–';
-  const againstCell = against ? `${escapeHtml(oneDecimal(against.mean))} allowed${actualLine(player, 'goals_against')}` : '';
+  const saveCell = saves ? `${whole(saves.mean)} saves${actualLine(player, 'saves')}` : '–';
+  const againstCell = against ? `${whole(against.mean)} allowed${actualLine(player, 'goals_against')}` : '';
   return `<tr data-nhl-player="${escapeHtml(player.id)}" data-goalie><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">G · starts ${escapeHtml(percent(player.play))}${status}</span></th><td colspan="2">${saveCell}</td><td colspan="2">${againstCell}</td></tr>`;
 }
 
@@ -558,11 +567,11 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
   const home = escapeHtml(game.home.abbreviation);
   const regulation = sim.regulation;
   return `<div class="nfl-sim nhl-sim" data-sim>
-    <p class="feed-proj-score"><span class="feed-proj-label">Avg goals</span><span class="feed-proj-line">${away} ${oneDecimal(sim.away_goals.mean)} · ${home} ${oneDecimal(sim.home_goals.mean)}</span></p>
+    <p class="feed-proj-score"><span class="feed-proj-label">Rounded avg goals</span><span class="feed-proj-line">${away} ${whole(sim.away_goals.mean)} · ${home} ${whole(sim.home_goals.mean)}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${percent(sim.home_win)}</span></p>
     <p class="feed-proj-range">After 60 minutes · ${away} leads ${percent(regulation.away)} · Tied ${percent(regulation.tie)} · ${home} leads ${percent(regulation.home)}</p>
-    <p class="feed-proj-range">Avg total ${oneDecimal(sim.combined.mean)} goals · shots ${away} ${oneDecimal(sim.away_shots.mean)}, ${home} ${oneDecimal(sim.home_shots.mean)}</p>
+    <p class="feed-proj-range">Avg total ${bookLine(sim.combined.mean)} goals · shots ${away} ${whole(sim.away_shots.mean)}, ${home} ${whole(sim.home_shots.mean)}</p>
     ${playersTable(game, sim)}
   </div>`;
 }
@@ -611,6 +620,7 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const empty = `<p class="state">${current ? 'No NHL games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
   const validation = slate.model.validation;
   const means = validation?.mean_goals;
+  const margin = validation?.winning_margin;
   const scoring = means ? ` Average goals per game were ${means.projected.toFixed(2)} projected and ${means.observed.toFixed(2)} observed.` : '';
   const comparison = (label: string, pair: NhlFeedValidation['overtime']) => pair
     ? `<p>${label} in ${(pair.projected * 100).toFixed(1)}% of simulations and ${(pair.observed * 100).toFixed(1)}% of actual games.</p>` : '';
@@ -618,6 +628,8 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
     ? `<details class="method"><summary>How accurate is this?</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}.</p>
       ${comparison('Teams were tied after 60 minutes', validation.overtime)}
       ${comparison('One goal separated the teams at the finish', validation.one_goal)}
+      ${comparison('The winning margin was at least four goals', validation.four_plus)}
+      ${margin ? `<p>Teams won by an average of ${margin.projected.toFixed(2)} goals in simulations and ${margin.observed.toFixed(2)} goals in actual games.</p>` : ''}
       <p>Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
   return `${stale}${head}${windowHtml || empty}${later}${check}`;
 }

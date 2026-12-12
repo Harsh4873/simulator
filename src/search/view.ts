@@ -13,7 +13,7 @@ export function initialSearchState(): SearchState {
   return { query: '', open: null };
 }
 
-/** Player lines and high-scoring team projections print as whole numbers. */
+/** Player lines and team projections print as whole numbers. */
 export function projText(value: number | null): string {
   return value === null ? '–' : whole(value);
 }
@@ -75,11 +75,20 @@ function result(game: SearchGame): string {
 
 function projectionLine(game: SearchGame): string {
   const parts: string[] = [];
-  if (game.win !== null) parts.push(`<span><em>Win</em> ${percent(game.win)}</span>`);
-  if (game.projTeam !== null && game.projOpp !== null) {
-    parts.push(game.league === 'nhl'
-      ? `<span><em>Avg goals</em> ${escapeHtml(game.team)} ${game.projTeam.toFixed(1)} · ${escapeHtml(game.opp)} ${game.projOpp.toFixed(1)}</span>`
-      : `<span><em>Sim score</em> ${projText(game.projTeam)}–${projText(game.projOpp)}</span>`);
+  if (game.league === 'nhl') {
+    const team = escapeHtml(game.team);
+    const opp = escapeHtml(game.opp);
+    if (game.win !== null) {
+      const win = Math.round(game.win * 100);
+      parts.push(`<span><em>Win chances</em> ${team} ${win}% · ${opp} ${100 - win}%</span>`);
+    }
+    // The search index has scoring means, not individual simulated finals.
+    if (game.projTeam !== null && game.projOpp !== null && (game.win === null || whole(game.projTeam) !== whole(game.projOpp))) {
+      parts.push(`<span><em>Rounded avg goals</em> ${team} ${whole(game.projTeam)} · ${opp} ${whole(game.projOpp)}</span>`);
+    }
+  } else {
+    if (game.win !== null) parts.push(`<span><em>Win</em> ${percent(game.win)}</span>`);
+    if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Sim score</em> ${projText(game.projTeam)}–${projText(game.projOpp)}</span>`);
   }
   return parts.length ? `<p class="search-proj">${parts.join('')}</p>` : '';
 }

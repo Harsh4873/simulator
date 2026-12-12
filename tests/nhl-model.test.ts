@@ -18,6 +18,7 @@ import {
   playChance,
   playedDayBefore,
   playedRoster,
+  scoreEffect,
   simulateGame,
   starterOf,
   walkForward,
@@ -100,6 +101,23 @@ test('ratings rank the synthetic teams by the strength they were built with', ()
   const d2 = teams.reduce((sum, team, index) => sum + (ranked.indexOf(team.abbr) - (n - 1 - index)) ** 2, 0);
   assert.ok(1 - (6 * d2) / (n * (n * n - 1)) > 0.8, ranked.join(','));
   assert.ok(shots.mu > 25 && shots.mu < 31);
+});
+
+test('the pressure to equalize applies symmetrically to close games and stops at three goals', () => {
+  for (const direction of [-1, 1]) {
+    assert.equal(scoreEffect(direction, 'v5'), direction * 0.15);
+    assert.equal(scoreEffect(direction * 2, 'v5'), direction * 0.3);
+    for (const lead of [3, 4, 7]) {
+      assert.equal(scoreEffect(direction * lead, 'v4'), direction * 0.3);
+      assert.equal(scoreEffect(direction * lead, 'v5'), 0);
+    }
+  }
+  const shares = finalMarginShares(Float64Array.of(1, -1, 2, -3, 4, -6));
+  assert.equal(shares.oneGoal, 2 / 6);
+  assert.equal(shares.fourPlus, 2 / 6);
+  assert.equal(shares.homeByFour, 1 / 6);
+  assert.equal(shares.awayByFour, 1 / 6);
+  assert.equal(shares.winningMargin, 17 / 6);
 });
 
 test('each draw adds up: skater goals and the shootout make the score, and a goalie saves what he faced', () => {
@@ -260,6 +278,8 @@ test('overtime compares regulation ties to OT and shootout finishes in the same 
   const walk = walkForward(games, draws, [0.1], 0.5);
   assert.equal(walk.games, played.length);
   assert.equal(walk.oneGoal.observed, 1, 'all three games finished one goal apart');
+  assert.equal(walk.fourPlus.observed, 0);
+  assert.equal(walk.winningMargin.observed, 1);
 
   // With one day of history there are no earlier games to fit a calibration on.
   const { settings } = chooseSettings(history, 2);

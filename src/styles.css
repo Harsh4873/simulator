@@ -829,6 +829,21 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
   color: var(--muted);
 }
 
+.box-view[data-nhl-event] .win-pct { font-size: 1rem; }
+
+.nhl-example {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  text-align: center;
+}
+.nhl-example span { font-size: 0.8125rem; color: var(--muted); }
+.nhl-example strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.nhl-example button { margin: 0; }
+
 .nhl-finals {
   margin-top: 14px;
   border-top: 1px solid var(--border);

@@ -103,12 +103,15 @@ test('the NHL build reads the season once, caches its box scores and publishes t
     const markup = renderNhlSlate(slate, now);
     assert.match(markup, /tied after 60 minutes in [\d.]+% of simulations and [\d.]+% of actual games/);
     assert.match(markup, /One goal separated the teams/);
+    assert.match(markup, /winning margin was at least four goals/);
+    assert.match(markup, /Teams won by an average/);
     const invalid = structuredClone(slate);
     invalid.model.validation!.overtime!.projected = 1.2;
     assert.equal(parseNhlSlate(JSON.stringify(invalid)), null);
     // Whether or not this random season passes the check, every card carries a forecast (a baseline one when it misses).
     const tonightCard = slate.games.find((game) => game.id === '900001')!;
     assert.ok(tonightCard.sim);
+    assert.equal(tonightCard.sim.plan?.scoring, 'v5');
     assert.equal(tonightCard.sim.players.some((player) => player.id === `${teams[15]!.abbr}-0`), false, 'a player listed out does not dress');
     assert.equal(tonightCard.sim.players.filter((player) => player.side === 'home' && player.position !== 'G').length, 17, 'the other seventeen skaters dress');
     assert.ok(tonightCard.sim.players.some((player) => player.position === 'G'));

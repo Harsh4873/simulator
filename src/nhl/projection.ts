@@ -115,14 +115,17 @@ const EMPTY_NET: Record<1 | 2 | 3 | 4, readonly [number, number, number]> = {
 const EQUALIZER_ONE = 0.03;
 /** Empty-net goals per team game, folded out of the regulation rate as overtime goals are. */
 const EMPTY_NET_GOALS = 0.1;
-/**
- * Score effects: regulation is played in periods of ten minutes, and while a side leads its finishing falls by this
- * share per goal of lead (two at most) and the trailer's rises by as much. Without it margins run wider than the league's.
- * At 0.1 the walk-forward check over 361 games (Oct 18 - Dec 8) drew 39.4% one-goal finishes against 43.2% observed,
- * which priced the favorite's -1.5 too high; 0.15 draws 42.0% and lowers the puck line Brier from 0.1947 to 0.1934 and
- * the win Brier from 0.2381 to 0.2375. 0.2 and 0.25 overshoot (45.4% and 47.3%).
- */
+export const NHL_SCORING_VERSION = 'v5';
+export type NhlScoringVersion = 'v4' | typeof NHL_SCORING_VERSION;
+/** In a one- or two-goal game the trailing side presses and the leader protects the lead. */
 const SCORE_EFFECT = 0.15;
+
+/** Reassess at each ten-minute break. Older plans kept the full two-goal adjustment even in a rout. */
+export function scoreEffect(lead: number, scoring: NhlScoringVersion): number {
+  if (scoring === 'v5' && Math.abs(lead) >= 3) return 0;
+  return SCORE_EFFECT * clamp(lead, -2, 2);
+}
+
 const SEGMENTS = 6;
 const SEGMENT_WEIGHTS: readonly number[] = Array.from({ length: SEGMENTS }, () => 1);
 const OVERTIME_DECIDED = 0.62;
@@ -600,19 +603,29 @@ export interface SimulatedGame {
   };
 }
 
-/** Mutually exclusive outcomes after overtime, including the deciding goal in a shootout. */
+/** Final margins include any deciding overtime or shootout goal. Wins by four also count as wins by two or more. */
 export function finalMarginShares(margins: Float64Array) {
   let homeByTwo = 0;
   let awayByTwo = 0;
   let oneGoal = 0;
+  let homeByFour = 0;
+  let awayByFour = 0;
+  let winningMargin = 0;
   for (const value of margins) {
     if (value >= 2) homeByTwo += 1;
     else if (value <= -2) awayByTwo += 1;
     else if (Math.abs(value) === 1) oneGoal += 1;
     else throw new Error(`Invalid simulated NHL final margin ${value}`);
+    if (value >= 4) homeByFour += 1;
+    if (value <= -4) awayByFour += 1;
+    winningMargin += Math.abs(value);
   }
   const draws = Math.max(1, margins.length);
-  return { homeByTwo: homeByTwo / draws, awayByTwo: awayByTwo / draws, oneGoal: oneGoal / draws };
+  return {
+    homeByTwo: homeByTwo / draws, awayByTwo: awayByTwo / draws, oneGoal: oneGoal / draws,
+    homeByFour: homeByFour / draws, awayByFour: awayByFour / draws,
+    fourPlus: (homeByFour + awayByFour) / draws, winningMargin: winningMargin / draws,
+  };
 }
 
 function quantile(sorted: Float64Array | number[], q: number): number {
@@ -657,7 +670,7 @@ export function assistMixFor(assistsPerGoal: number): number[] {
 }
 
 /** Plays one game `draws` times from two team plans. */
-export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, draws: number, seed: number, calibration: NhlCalibration = IDENTITY_CALIBRATION, assistsPerGoal = LEAGUE.assistsPerGoal, postseason = false): SimulatedGame {
+export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, draws: number, seed: number, calibration: NhlCalibration = IDENTITY_CALIBRATION, assistsPerGoal = LEAGUE.assistsPerGoal, postseason = false, scoring: NhlScoringVersion = NHL_SCORING_VERSION): SimulatedGame {
   const rng = mulberry32(seed);
   const assistMix = assistMixFor(assistsPerGoal);
   const tally = new Map<string, Tally>();
@@ -690,9 +703,9 @@ export function simulateGame(home: TeamPlan, away: TeamPlan, neutral: boolean, d
     const h = sides[0]!;
     const a = sides[1]!;
     for (let segment = 0; segment < SEGMENTS; segment += 1) {
-      const lead = clamp(h.scored - a.scored, -2, 2);
-      h.scored += binomial(h.segments[segment]!, clamp(h.finish * (1 - SCORE_EFFECT * lead), 0, 0.6), rng);
-      a.scored += binomial(a.segments[segment]!, clamp(a.finish * (1 + SCORE_EFFECT * lead), 0, 0.6), rng);
+      const effect = scoreEffect(h.scored - a.scored, scoring);
+      h.scored += binomial(h.segments[segment]!, clamp(h.finish * (1 - effect), 0, 0.6), rng);
+      a.scored += binomial(a.segments[segment]!, clamp(a.finish * (1 + effect), 0, 0.6), rng);
     }
     for (const side of [h, a]) {
       const bench = benches[side.key];
@@ -1100,6 +1113,8 @@ export interface WalkForwardResult {
   /** Brier of each side's chance to win by two or more, and the share of one-goal finishes, drawn and observed. */
   puckLineBrier: number;
   oneGoal: { projected: number; observed: number };
+  fourPlus: { projected: number; observed: number };
+  winningMargin: { projected: number; observed: number };
   /** Share tied after regulation, including games decided by shootout. */
   overtime: { projected: number; observed: number };
   coverage: Partial<Record<NhlStat | 'margin' | 'combined', number>>;
@@ -1290,6 +1305,10 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
   const puckLines: ChanceRow[] = [];
   let projectedOneGoal = 0;
   let observedOneGoal = 0;
+  let projectedFourPlus = 0;
+  let observedFourPlus = 0;
+  let projectedWinningMargin = 0;
+  let observedWinningMargin = 0;
   let projectedOvertime = 0;
   let observedOvertime = 0;
   for (const { game, plan, baselineWin, baselineGoals } of plans) {
@@ -1306,10 +1325,14 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
     observedGoals += total;
     projectedOvertime += sim.projection.regulation.tie;
     observedOvertime += Number(game.periods > 3);
-    const { homeByTwo, awayByTwo, oneGoal } = finalMarginShares(sim.raw.margins);
+    const { homeByTwo, awayByTwo, oneGoal, fourPlus, winningMargin } = finalMarginShares(sim.raw.margins);
     puckLines.push({ p: homeByTwo, y: Number(margin >= 2) }, { p: awayByTwo, y: Number(margin <= -2) });
     projectedOneGoal += oneGoal;
     observedOneGoal += Number(Math.abs(margin) === 1);
+    projectedFourPlus += fourPlus;
+    observedFourPlus += Number(Math.abs(margin) >= 4);
+    projectedWinningMargin += winningMargin;
+    observedWinningMargin += Math.abs(margin);
     if (tuneSigma) scoreSum += crps(sim.raw.margins, margin) + crps(sim.raw.combined, total);
     gameRows.push({ stat: 'margin', ...sim.projection.margin, actual: margin }, { stat: 'combined', ...sim.projection.combined, actual: total });
     for (const player of sim.projection.players) {
@@ -1328,6 +1351,7 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
   return {
     gameRows, players, wins, baselines, goals, assists, points, scoreSum, marginError, totalError, baselineTotalError,
     projectedGoals, observedGoals, puckLines, projectedOneGoal, observedOneGoal, projectedOvertime, observedOvertime,
+    projectedFourPlus, observedFourPlus, projectedWinningMargin, observedWinningMargin,
   };
 }
 
@@ -1394,6 +1418,10 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
     mae[stat] = Number((rows.reduce((sum, row) => sum + Math.abs(row.band.mean - row.actual), 0) / rows.length).toFixed(3));
   }
   const count = plans.length;
+  const averages = (projected: number, observed: number) => ({
+    projected: Number((projected / Math.max(1, count)).toFixed(3)),
+    observed: Number((observed / Math.max(1, count)).toFixed(3)),
+  });
   return {
     games: count,
     from: count ? chicagoDate(new Date(plans[0]!.game.start_time)) : null,
@@ -1406,8 +1434,10 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
     baselineCombinedMae: Number((checks.baselineTotalError / count).toFixed(3)),
     meanGoals: { projected: checks.projectedGoals / count, observed: checks.observedGoals / count },
     puckLineBrier: Number(brier(checks.puckLines).toFixed(4)),
-    oneGoal: { projected: Number((checks.projectedOneGoal / Math.max(1, count)).toFixed(3)), observed: Number((checks.observedOneGoal / Math.max(1, count)).toFixed(3)) },
-    overtime: { projected: Number((checks.projectedOvertime / Math.max(1, count)).toFixed(3)), observed: Number((checks.observedOvertime / Math.max(1, count)).toFixed(3)) },
+    oneGoal: averages(checks.projectedOneGoal, checks.observedOneGoal),
+    fourPlus: averages(checks.projectedFourPlus, checks.observedFourPlus),
+    winningMargin: averages(checks.projectedWinningMargin, checks.observedWinningMargin),
+    overtime: averages(checks.projectedOvertime, checks.observedOvertime),
     coverage, mae,
     playerRows: checks.goals.length,
     goalBrier: Number(brier(checks.goals).toFixed(4)),
