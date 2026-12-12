@@ -1,4 +1,5 @@
 import { bookLine, pct, signedWhole, whole } from '../format.ts';
+import { pointSummary, renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
@@ -65,36 +66,23 @@ function logoMarkup(side: CbbSlateSide): string {
 const rankedAbbr = (side: CbbSlateSide) => `${side.rank ? `${side.rank} ` : ''}${side.abbreviation}`;
 
 function scoreboard(card: CbbCard, box: CbbBoxResult): string {
-  const projection = box.result.projection;
-  const home = projection.home_win;
-  const away = 1 - home;
-  const awayPoints = sortedOf(box.result.raw.awayPoints);
-  const homePoints = sortedOf(box.result.raw.homePoints);
+  const { projection, raw } = box.result;
   const margins = box.margins;
-  const label = `Away wins ${percent(away)}%. Home wins ${percent(home)}%.`;
-  return `<div class="scoreboard">
-    <div class="team-head away">${logoMarkup(card.away)}<div class="head-id"><span class="side-role">Away</span><p class="abbr away">${escapeHtml(rankedAbbr(card.away))}</p></div></div>
-    <div class="bar-slot">
-      <div class="winbar" role="img" aria-label="${label}">
-        <span class="seg seg-away" style="flex-grow: ${away}"></span>
-        <span class="seg seg-home" style="flex-grow: ${home}"></span>
-      </div>
-    </div>
-    <div class="team-head home">${logoMarkup(card.home)}<div class="head-id"><span class="side-role">Home</span><p class="abbr home">${escapeHtml(rankedAbbr(card.home))}</p></div></div>
-    <p class="club-name away">${escapeHtml(card.away.name)}</p>
-    <p class="club-name home">${escapeHtml(card.home.name)}</p>
-    <p class="score away">${Math.round(projection.away_points.mean)}</p>
-    <p class="score home">${Math.round(projection.home_points.mean)}</p>
-    <p class="interval away">${Math.round(quantile(awayPoints, 0.05))}–${Math.round(quantile(awayPoints, 0.95))}</p>
-    <p class="interval home">${Math.round(quantile(homePoints, 0.05))}–${Math.round(quantile(homePoints, 0.95))}</p>
-    <p class="interval-caption">5th to 95th percentile</p>
-    <p class="percentile-caption">Expected points from ${projection.draws.toLocaleString('en-US')} games</p>
-    <p class="margin-caption">Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 10+ ${percent(shareOf(margins, (value) => value >= 10))}%. Home by 20+ ${percent(shareOf(margins, (value) => value >= 20))}%. Away by 10+ ${percent(shareOf(margins, (value) => value <= -10))}%. Away by 20+ ${percent(shareOf(margins, (value) => value <= -20))}%.</p>
-    <p class="win-pct win-away">${percent(away)}%</p>
-    <p class="tie-line">Overtime ${percent(projection.overtime)}%</p>
-    <p class="win-pct win-home">${percent(home)}%</p>
-    <p class="win-caption">Win chance, calibrated on earlier games</p>
-  </div>`;
+  const team = (side: CbbSlateSide, scores: Float64Array, mean: number) => {
+    const sorted = sortedOf(scores);
+    return {
+      abbreviation: side.abbreviation, heading: rankedAbbr(side), name: side.name, logo: logoMarkup(side), scores,
+      ...pointSummary(mean, quantile(sorted, 0.05), quantile(sorted, 0.95)),
+    };
+  };
+  return renderScoreboard({
+    away: team(card.away, raw.awayPoints, projection.away_points.mean),
+    home: team(card.home, raw.homePoints, projection.home_points.mean),
+    homeWin: projection.home_win,
+    middle: `Overtime ${pct(projection.overtime)}`,
+    caption: 'Point ranges show the 5th to 95th percentiles. Win chances are calibrated on earlier games.',
+    margin: `Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 10+ ${percent(shareOf(margins, (value) => value >= 10))}%. Home by 20+ ${percent(shareOf(margins, (value) => value >= 20))}%. Away by 10+ ${percent(shareOf(margins, (value) => value <= -10))}%. Away by 20+ ${percent(shareOf(margins, (value) => value <= -20))}%.`,
+  });
 }
 
 export interface CbbBoxLine {

@@ -10,6 +10,7 @@ import {
   fetchPublishedIndex,
   fetchPublishedSimulation,
   hydrateSimulation,
+  PUBLISHED_SIM_SCHEMA,
   parsePublishedSim,
   publishedIndex,
   summarizeSimulation,
@@ -18,7 +19,7 @@ import {
 import { playedMean, playedValues } from '../src/projections.ts';
 import { gradeProp, quoteProp, type PropMarket } from '../src/props.ts';
 import { fnv1a } from '../src/rng.ts';
-import { simulate } from '../src/simulate.ts';
+import { marginForecast, simulate } from '../src/simulate.ts';
 import type { RateCard, Slate } from '../src/types.ts';
 
 const card = JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/rate-card.json', 'utf8')) as RateCard;
@@ -72,16 +73,36 @@ test('a published game answers every over, under and projection question exactly
   }
   assert.ok(compared > 1000);
   // Everything the box score shows is carried as computed: scores, ranges, win shares, distributions, the shown draw.
-  for (const key of ['away', 'home', 'wins', 'forecast', 'distributions', 'index', 'budget', 'overtime', 'regulationAwayPts', 'leaders'] as const) {
+  for (const key of ['away', 'home', 'wins', 'forecast', 'distributions', 'index', 'budget', 'overtime', 'overtimeShare', 'regulationAwayPts', 'leaders'] as const) {
     assert.deepEqual(JSON.parse(JSON.stringify(hydrated[key])), JSON.parse(JSON.stringify(live[key])), key);
   }
-  assert.deepEqual([...hydrated.combinedTotals].sort((a, b) => a - b), [...live.combinedTotals].sort((a, b) => a - b));
-  const liveMargins = live.homeTotals.map((home, index) => home - live.awayTotals[index]).sort((a, b) => a - b);
-  assert.deepEqual([...marginsOf(hydrated)].sort((a, b) => a - b), liveMargins);
-  // The box score renders from the counts alone, charts included.
+  for (const key of ['awayTotals', 'homeTotals', 'combinedTotals'] as const) assert.deepEqual(hydrated[key], live[key], key);
+  assert.deepEqual(marginsOf(hydrated), marginsOf(live));
+  assert.equal(hydrated.awayTotals[hydrated.index], hydrated.away.pts);
+  assert.equal(hydrated.homeTotals[hydrated.index], hydrated.home.pts);
+  assert.equal(atob(file.scores).length, draws * 2);
+  // The box score renders from the published data alone, charts included.
   const html = renderBoxScore(slate.games.find((item) => item.event_id === game.event_id)!, game, hydrated, new Date(card.generated_at!));
   assert.match(html, /class="charts"/);
   assert.match(html, /Home margin/);
+});
+
+test('a high score survives publication without wrapping or changing other draws', () => {
+  const high = structuredClone(live);
+  const i = (high.index + 1) % draws;
+  const homeWon = high.homeTotals[i] > high.awayTotals[i];
+  high.homeTotals[i] = homeWon ? 257 : 255;
+  high.awayTotals[i] = homeWon ? 255 : 257;
+  high.combinedTotals[i] = 512;
+  high.forecast = marginForecast(high.awayTotals, high.homeTotals);
+  const encoded = summarizeSimulation(high, expected);
+  const file = parsePublishedSim(JSON.stringify(encoded), expected);
+  assert.ok(file);
+  const hydrated = hydrateSimulation(file);
+  assert.deepEqual(hydrated.awayTotals, high.awayTotals);
+  assert.deepEqual(hydrated.homeTotals, high.homeTotals);
+  assert.deepEqual(hydrated.combinedTotals, high.combinedTotals);
+  assert.deepEqual(hydrated.margins, marginsOf(high));
 });
 
 test('a published file is used only for the same card, seed and draw count, and only when its counts add up', () => {
@@ -98,13 +119,22 @@ test('a published file is used only for the same card, seed and draw count, and 
   assert.equal(parsePublishedSim(text, { ...expected, input_hash: 'other' }), null);
   assert.equal(parsePublishedSim(text, { ...expected, iterations: 10000 }), null);
   assert.equal(parsePublishedSim(text, { ...expected, event_id: 'other' }), null);
-  assert.equal(parsePublishedSim(tamper((file) => { (file as { schema_version: number }).schema_version = 2; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { (file as { schema_version: number }).schema_version = 1; }), expected), null);
   const [athleteId] = Object.keys(published.players);
   assert.equal(parsePublishedSim(tamper((file) => { file.players[athleteId].pts[0] += 1; }), expected), null);
   assert.equal(parsePublishedSim(tamper((file) => { file.players[athleteId].played += 1; }), expected), null);
   assert.equal(parsePublishedSim(tamper((file) => { file.players[athleteId].pra.push(-1); }), expected), null);
-  assert.equal(parsePublishedSim(tamper((file) => { file.totals.counts[0] += 1; }), expected), null);
-  assert.equal(parsePublishedSim(tamper((file) => { file.margins.counts = []; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.scores_hash += 1; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.summary.wins.home += 1; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.summary.overtimeShare = 1.1; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.summary.away.pts += 1; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.summary.forecast!.homeMean += 1; }), expected), null);
+  assert.equal(parsePublishedSim(tamper((file) => { file.summary.index = draws; }), expected), null);
+  const bytes = atob(published.scores);
+  assert.equal(parsePublishedSim(tamper((file) => { file.scores = btoa(bytes.slice(2) + bytes.slice(0, 2)); }), expected), null);
+  for (const scores of ['?', btoa(bytes.slice(2)), btoa(bytes[0].repeat(2) + bytes.slice(2))]) {
+    assert.equal(parsePublishedSim(tamper((file) => { file.scores = scores; file.scores_hash = fnv1a(scores); }), expected), null);
+  }
   assert.equal(parsePublishedSim(tamper((file) => { (file as { summary: unknown }).summary = null; }), expected), null);
   assert.equal(parsePublishedSim(tamper((file) => { file.players[athleteId].min[0] = 1; file.players[athleteId].min[1] = 0; }), expected), null);
 });
@@ -114,6 +144,8 @@ test('the page asks for a published game and the games it lists, and draws its o
   const get = async (name: string) => files.get(name) ?? null;
   const sim = await fetchPublishedSimulation(get, expected);
   assert.equal(sim?.published, true);
+  assert.deepEqual(sim?.awayTotals, live.awayTotals);
+  assert.deepEqual(sim?.homeTotals, live.homeTotals);
   assert.equal(await fetchPublishedSimulation(get, { ...expected, seed: seed + 1 }), null);
   assert.equal(await fetchPublishedSimulation(get, { ...expected, event_id: '999' }), null);
   assert.equal(await fetchPublishedSimulation(async () => { throw new Error('offline'); }, expected), null);
@@ -123,6 +155,10 @@ test('the page asks for a published game and the games it lists, and draws its o
   assert.equal((await fetchPublishedIndex(get, { ...base, iterations: 10000 })).size, 0);
   assert.equal((await fetchPublishedIndex(async () => null, base)).size, 0);
   assert.equal((await fetchPublishedIndex(async () => 'not json', base)).size, 0);
+  // Old files carry unrelated histograms, so the page must run its own simulation.
+  const old = async () => JSON.stringify({ ...published, schema_version: 1, scores: undefined, events: [game.event_id] });
+  assert.equal((await fetchPublishedIndex(old, base)).size, 0);
+  assert.equal(await fetchPublishedSimulation(old, expected), null);
 });
 
 test('the deploy step writes one checked file per playable game, the index last, and a game it cannot draw is left out', () => {
@@ -139,7 +175,7 @@ test('the deploy step writes one checked file per playable game, the index last,
     assert.deepEqual(readdirSync(join(dir, 'sims')).sort(), ['index.json', `${small.games[0].event_id}.json`, `${small.games[1].event_id}.json`].sort());
     const base = { generated_at: small.generated_at, input_hash: small.input_hash ?? null, model_hash: small.model_hash ?? null };
     const index = JSON.parse(readFileSync(join(dir, 'sims/index.json'), 'utf8'));
-    assert.deepEqual(index, { schema_version: 1, ...base, iterations: 300, events: [...result.written].sort() });
+    assert.deepEqual(index, { schema_version: PUBLISHED_SIM_SCHEMA, ...base, iterations: 300, events: [...result.written].sort() });
     for (const event of result.written) {
       const file = readFileSync(join(dir, `sims/${event}.json`), 'utf8');
       // The seed is the one the page derives from the same card, so the page accepts the file as its own draw.

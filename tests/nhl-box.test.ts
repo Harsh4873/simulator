@@ -156,10 +156,10 @@ test('NHL games show whole goal ranges, a paired example and the frequency of la
   assert.equal(doc.querySelector('.score.away')!.textContent, '40% Win chance');
   assert.equal(doc.querySelector('.score.home')!.textContent, '60% Win chance');
   assert.equal(doc.querySelector('.win-home')!.textContent, '2–4 goals');
-  const finals = [...doc.querySelectorAll('.nhl-finals li')].map(row => row.textContent);
+  const finals = [...doc.querySelectorAll('.common-finals li')].map(row => row.textContent);
   const away = game.away.abbreviation;
   const home = game.home.abbreviation;
-  assert.equal(doc.querySelector('[data-nhl-example] strong')!.textContent, `${away} 2–3 ${home}`);
+  assert.equal(doc.querySelector('[data-score-example] strong')!.textContent, `${away} 2–3 ${home}`);
   assert.deepEqual(finals, [`${away} 2–3 ${home} 40%`, `${away} 3–2 ${home} 30%`, `${away} 3–4 ${home} 20%`]);
   const tiles = [...doc.querySelectorAll('.tile-value')].map(value => value.textContent);
   assert.deepEqual(tiles.slice(0, 3), ['90%', '10%', '6']);
@@ -167,7 +167,7 @@ test('NHL games show whole goal ranges, a paired example and the frequency of la
 
   const even = render([2, 4], [4, 2]);
   assert.equal(even.querySelector('.score.home')!.textContent, '50% Win chance');
-  assert.deepEqual([...even.querySelectorAll('.nhl-finals strong')].map(score => score.textContent), ['2–4', '4–2']);
+  assert.deepEqual([...even.querySelectorAll('.common-finals strong')].map(score => score.textContent), ['2–4', '4–2']);
 });
 
 test('the NHL player sheet reads a line against the draws, and a 0.5 goal line reads the card\'s calibrated chance', () => {
@@ -271,10 +271,10 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     assert.match(box.innerHTML, /<h3 class="stat-group-label">Skaters<\/h3>/);
     assert.equal(document.querySelector('.sim-screen'), null, 'the clock closes once the draws are done');
     assert.equal((focused as Element | null)?.hasAttribute('data-nhl-back'), true);
-    const example = document.querySelector('[data-nhl-example]')!;
+    const example = document.querySelector('[data-score-example]')!;
     const forecast = box.querySelector('.scoreboard')!.innerHTML;
     const results = playNhlGame(planned)!.result.raw;
-    const next = document.querySelector<HTMLButtonElement>('[data-nhl-next]')!;
+    const next = document.querySelector<HTMLButtonElement>('[data-next-example]')!;
     for (let index = 0; index < 5; index += 1) {
       assert.equal(example.querySelector('span')!.textContent, `Simulation ${index + 1} of 10,000`);
       assert.equal(example.querySelector('strong')!.textContent, `${planned.away.abbreviation} ${results.awayScore[index]}–${results.homeScore[index]} ${planned.home.abbreviation}`);

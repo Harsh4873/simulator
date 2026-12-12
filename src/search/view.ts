@@ -88,7 +88,7 @@ function projectionLine(game: SearchGame): string {
     }
   } else {
     if (game.win !== null) parts.push(`<span><em>Win</em> ${percent(game.win)}</span>`);
-    if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Sim score</em> ${projText(game.projTeam)}–${projText(game.projOpp)}</span>`);
+    if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Avg points</em> ${escapeHtml(game.team)} ${projText(game.projTeam)} · ${escapeHtml(game.opp)} ${projText(game.projOpp)}</span>`);
   }
   return parts.length ? `<p class="search-proj">${parts.join('')}</p>` : '';
 }

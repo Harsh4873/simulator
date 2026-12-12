@@ -2,6 +2,7 @@ import { formatTip } from './date.ts';
 import { bookLine, pct, signedLine, signedPoints, signedWhole, whole } from './format.ts';
 import { paletteStyle, playerHeadshotUrl } from './display.ts';
 import { avatarMarkup, escapeHtml, placeLine, playerSideLine, statusLabel, teamLogoMarkup, viewToggles } from './slate.ts';
+import { pointSummary, renderScoreboard } from './scoreboard.ts';
 import { histogramSvg } from './charts.ts';
 import { quoteCalibrationFor, type PropPanelCalibration } from './prop-calibration.ts';
 import {
@@ -18,7 +19,7 @@ import {
   type PropSide,
 } from './props.ts';
 import { liveTierFor, MIN_TIER_LEANS, type PickRecord } from './picks.ts';
-import type { MarginForecast, SimulatedPlayer, SimulatedTeam, Simulation } from './simulate.ts';
+import type { SimulatedPlayer, SimulatedTeam, Simulation } from './simulate.ts';
 import type { ColumnKey, RatePlayer, SlateGame, TeamSide } from './types.ts';
 
 const COLUMNS: { key: ColumnKey; label: string }[] = [
@@ -157,11 +158,6 @@ function teamName(game: SlateGame, teamId: string): string | null {
     return name || null;
   }
   return null;
-}
-
-function countPercent(count: number, total: number): string {
-  if (!(total > 0)) return '0';
-  return pct(count / total).replace('%', '');
 }
 
 function heldLabel(player: Pick<SimulatedPlayer, 'minutes_weight' | 'injury_status'>): string | null {
@@ -309,44 +305,22 @@ function minutesMarkup(score: Pick<Simulation, 'overtime' | 'budget'>): string {
   return `<span class="ot">OT</span><span class="ot-minutes">${teamMinutes} team-minutes · 5 × ${playerMinutes}</span>`;
 }
 
-function scoreboard(game: SlateGame, score: Simulation, forecast?: MarginForecast): string {
-  const wins = score.wins ?? { away: 0, tie: 0, home: 0 };
-  const total = wins.away + wins.tie + wins.home;
-  const awayPct = countPercent(wins.away, total);
-  const tiePct = countPercent(wins.tie, total);
-  const homePct = countPercent(wins.home, total);
-  const label = `Away wins ${awayPct}%. Tie ${tiePct}%. Home wins ${homePct}%.`;
-  const useMeans = forecast !== undefined;
-  const awayScore = useMeans ? Math.round(forecast.awayMean) : score.away.pts;
-  const homeScore = useMeans ? Math.round(forecast.homeMean) : score.home.pts;
-  const caption = useMeans ? 'Expected points from 10,000 games' : 'Nearest the median combined score';
-  const margin = useMeans
-    ? `<p class="margin-caption">Home margin ${signedLine(forecast.marginMean, '-')}. Median margin ${signedWhole(forecast.marginMedian, '-')}. Home by 10+ ${pct(forecast.homeBy10)}. Home by 20+ ${pct(forecast.homeBy20)}. Away by 10+ ${pct(forecast.awayBy10)}. Away by 20+ ${pct(forecast.awayBy20)}.</p>`
-    : '';
-  return `<div class="scoreboard">
-    <div class="team-head away">${teamLogoMarkup(game.away)}<div class="head-id"><span class="side-role">Away</span><p class="abbr away">${escapeHtml(teamAbbr(game.away))}</p></div></div>
-    <div class="bar-slot">
-      <div class="winbar" role="img" aria-label="${label}">
-        <span class="seg seg-away" style="flex-grow: ${wins.away}"></span>
-        <span class="seg seg-tie" style="flex-grow: ${wins.tie}"></span>
-        <span class="seg seg-home" style="flex-grow: ${wins.home}"></span>
-      </div>
-    </div>
-    <div class="team-head home">${teamLogoMarkup(game.home)}<div class="head-id"><span class="side-role">Home</span><p class="abbr home">${escapeHtml(teamAbbr(game.home))}</p></div></div>
-    <p class="club-name away">${escapeHtml(teamTitle(game.away))}</p>
-    <p class="club-name home">${escapeHtml(teamTitle(game.home))}</p>
-    <p class="score away">${awayScore}</p>
-    <p class="score home">${homeScore}</p>
-    <p class="interval away">${score.away.band.p05}–${score.away.band.p95}</p>
-    <p class="interval home">${score.home.band.p05}–${score.home.band.p95}</p>
-    <p class="interval-caption">5th to 95th percentile</p>
-    <p class="percentile-caption">${caption}</p>
-    ${margin}
-    <p class="win-pct win-away">${awayPct}%</p>
-    <p class="tie-line">Tie ${tiePct}%</p>
-    <p class="win-pct win-home">${homePct}%</p>
-    <p class="win-caption">Win rate in 10,000 games</p>
-  </div>`;
+function scoreboard(game: SlateGame, score: Simulation, example: number): string {
+  const { forecast, wins } = score;
+  const total = wins.away + wins.home + wins.tie;
+  const team = (side: TeamSide, scores: number[], band: SimulatedTeam['band'], mean?: number) => ({
+    abbreviation: teamAbbr(side), name: teamTitle(side), logo: teamLogoMarkup(side), scores,
+    ...pointSummary(mean ?? scores.reduce((sum, n) => sum + n, 0) / scores.length, band.p05, band.p95),
+  });
+  return renderScoreboard({
+    away: team(game.away, score.awayTotals, score.away.band, forecast?.awayMean),
+    home: team(game.home, score.homeTotals, score.home.band, forecast?.homeMean),
+    homeWin: wins.home / total,
+    middle: score.overtimeShare === undefined ? 'Includes overtime' : `Overtime ${pct(score.overtimeShare)}`,
+    caption: 'Point ranges show the 5th to 95th percentiles. Wins include overtime.',
+    margin: forecast ? `Home margin ${signedLine(forecast.marginMean, '-')}. Median margin ${signedWhole(forecast.marginMedian, '-')}. Home by 10+ ${pct(forecast.homeBy10)}. Home by 20+ ${pct(forecast.homeBy20)}. Away by 10+ ${pct(forecast.awayBy10)}. Away by 20+ ${pct(forecast.awayBy20)}.` : '',
+    example,
+  });
 }
 
 function distributionPanel(score:Simulation):string{
@@ -415,7 +389,7 @@ function keyTiles(game: SlateGame, score: Simulation): string {
   </div>`;
 }
 
-/** The one-line forecast a game card shows once its published draws are in: projected score and win chance. */
+/** The one-line forecast a game card shows once its published draws are in: rounded team averages and win chance. */
 export function cardForecast(game: SlateGame, score: Simulation): string {
   const forecast = score.forecast;
   const wins = score.wins ?? { away: 0, tie: 0, home: 0 };
@@ -426,10 +400,10 @@ export function cardForecast(game: SlateGame, score: Simulation): string {
   const share = (homeFav ? wins.home : wins.away) / total;
   const away = Math.round(forecast.awayMean);
   const home = Math.round(forecast.homeMean);
-  return `<span><em>Projected</em>${escapeHtml(teamAbbr(game.away))} ${away} – ${home} ${escapeHtml(teamAbbr(game.home))}</span><span><em>Win chance</em>${escapeHtml(teamAbbr(favorite))} ${pct(share)}</span>`;
+  return `<span><em>Avg points</em>${escapeHtml(teamAbbr(game.away))} ${away} · ${escapeHtml(teamAbbr(game.home))} ${home}</span><span><em>Win chance</em>${escapeHtml(teamAbbr(favorite))} ${pct(share)}</span>`;
 }
 
-/** Home points minus away points for each draw, from the scores or from published counts. */
+/** Home points minus away points for each draw, from the paired scores. */
 export function marginsOf(score: Pick<Simulation, 'homeTotals' | 'awayTotals' | 'margins'>): number[] {
   if (score.margins?.length) return score.margins;
   if (!score.homeTotals?.length || !score.awayTotals?.length) return [];
@@ -454,6 +428,7 @@ export function renderBoxScore(
   now: Date,
   sort: SideSorts = DEFAULT_SIDE_SORTS,
   edits?: LineupNote,
+  example = 0,
 ): string {
   const shown = score;
   const expected = shown.away.players.some((player) => player.expectation);
@@ -477,11 +452,11 @@ export function renderBoxScore(
       ${viewToggles(toggles)}
       ${lineupBanner(edits)}
       <div data-block="box-score">
-      <section class="hero"><p class="where">${escapeHtml(placeLine(game))}</p>${scoreboard(game, shown, score.forecast)}</section>
+      <section class="hero"><p class="where">${escapeHtml(placeLine(game))}</p>${scoreboard(game, shown, example)}</section>
       <p class="status-row">
         <span class="tip">${escapeHtml(formatTip(game.start_time))}</span>
         <span class="status">${escapeHtml(statusLabel(game, now))}</span>
-        ${minutesMarkup(shown)}
+        ${shown.forecast ? '' : minutesMarkup(shown)}
       </p>
       ${keyTiles(game, score)}
       </div>

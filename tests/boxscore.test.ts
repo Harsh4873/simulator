@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { parseHTML } from 'linkedom';
+import { nextScoreExample } from '../src/scoreboard.ts';
+import { marginForecast } from '../src/simulate.ts';
 import { columnSums, nextBoxSort, orderPlayers, renderBoxScore, renderPlayerPanel } from '../src/boxscore.ts';
 import { nextPanelAthlete, typicalityBucket } from '../src/display.ts';
 import type { MarginalRead, Simulation, SimulatedPlayer } from '../src/simulate.ts';
@@ -268,13 +271,13 @@ test('stat toggles reorder each team and leave players who did not play at the b
   assert.ok(home.indexOf('data-athlete="8"') < home.indexOf('data-athlete="9"'));
 });
 
-test('the scoreboard shows the median-nearest game and its interval', () => {
+test('the scoreboard labels win chances, average points, ranges and a separate paired final', () => {
   const model = score(false);
   const html = renderBoxScore(game, null, model, now);
   assert.match(html, /Away Name/);
   assert.match(html, /Home Name/);
-  assert.match(html, /<p class="score away">26<\/p>/);
-  assert.match(html, /<p class="score home">11<\/p>/);
+  assert.match(html, /<p class="score away">25% <span class="score-label">Win chance</);
+  assert.match(html, /<p class="score home">75% <span class="score-label">Win chance</);
   assert.match(html, /<p class="where">At Home Name<\/p>/);
   assert.match(html, /class="side-role">Away</);
   assert.match(html, /class="side-role">Home</);
@@ -287,20 +290,20 @@ test('the scoreboard shows the median-nearest game and its interval', () => {
   assert.match(html, /preserveAspectRatio="xMidYMid meet"/);
   assert.match(html, /data-block-toggle="box-charts"/);
   assert.equal(html.includes('data-block-toggle="box-lines"'), false);
-  assert.match(html, /Nearest the median combined score/);
+  assert.match(html, /<strong>AWY 26–11 HOM<\/strong>/);
+  assert.doesNotMatch(html, /data-next-example/);
   assert.equal(html.includes('Explore simulations'), false);
   assert.equal(html.includes('95th percentile of 10,000 games'), false);
   assert.match(html, /5th to 95th percentile/);
-  assert.match(html, /<p class="interval away">80–140<\/p>/);
-  assert.match(html, /<p class="interval home">70–130<\/p>/);
+  assert.match(html, /<p class="interval away">80–140 points<\/p>/);
+  assert.match(html, /<p class="interval home">70–130 points<\/p>/);
   assert.equal(html.includes('One simulated game'), false);
   assert.equal(html.includes('Random draw'), false);
   assert.equal(html.includes('Median of 10,000 games'), false);
-  assert.match(html, /Away wins 25%\. Tie 0%\. Home wins 75%/);
-  assert.match(html, /Tie 0%/);
-  assert.match(html, /flex-grow: 2500/);
-  assert.match(html, /flex-grow: 0/);
-  assert.match(html, /flex-grow: 7500/);
+  assert.match(html, /AWY wins 25%\. HOM wins 75%/);
+  assert.doesNotMatch(html, /Tie 0%/);
+  assert.match(html, /flex-grow: 0\.25/);
+  assert.match(html, /flex-grow: 0\.75/);
   // Percentile tails and probability colors were removed: one draw's percentiles were not decision information.
   assert.equal(html.includes('team-pct'), false);
   const away = html.split('data-footer="away"')[1]?.split('</tr>')[0] ?? '';
@@ -344,6 +347,26 @@ test('the scoreboard shows the median-nearest game and its interval', () => {
   assert.equal(html.includes('This line is one random draw'), false);
 });
 
+test('identical NBA averages stay separate from the paired finals, including after the last example', () => {
+  const model = score(false);
+  model.awayTotals = [100, 110, 100, 110];
+  model.homeTotals = [110, 100, 110, 100];
+  model.combinedTotals = [210, 210, 210, 210];
+  model.wins = { away: 2, home: 2, tie: 0 };
+  model.forecast = marginForecast(model.awayTotals, model.homeTotals);
+  model.overtimeShare = 0.25;
+  const { document } = parseHTML(renderBoxScore(game, null, model, now, undefined, undefined, 3));
+  assert.deepEqual([...document.querySelectorAll('.win-pct')].map(el => el.textContent), ['105 avg points', '105 avg points']);
+  assert.equal(document.querySelector('.tie-line')?.textContent, 'Overtime 25%');
+  assert.deepEqual([...document.querySelectorAll('.common-finals li')].map(el => el.textContent), ['AWY 100–110 HOM 50%', 'AWY 110–100 HOM 50%']);
+  const example = document.querySelector<HTMLElement>('[data-score-example]')!;
+  assert.equal(example.querySelector('strong')?.textContent, 'AWY 110–100 HOM');
+  nextScoreExample(example, model.awayTotals, model.homeTotals);
+  assert.equal(example.querySelector('strong')?.textContent, 'AWY 100–110 HOM');
+  assert.equal(example.querySelector('span')?.textContent, 'Simulation 1 of 4');
+  assert.equal(example.querySelector('small')?.textContent, 'This score occurred in 50% of simulations');
+});
+
 test('the single high-total game view is gone; the board and panel show forecasts only', () => {
   const model = score(false);
   const html = renderBoxScore(game, null, model, now);
@@ -364,8 +387,8 @@ test('an empty abbreviation falls back to the team name', () => {
   const html = renderBoxScore(blank, null, score(false), now);
   assert.match(html, /class="abbr away">Away Name</);
   assert.match(html, /class="abbr home">Home Name</);
-  assert.match(html, /class="score away">26</);
-  assert.match(html, /class="score home">11</);
+  assert.match(html, /class="win-pct win-away">26 avg points</);
+  assert.match(html, /class="win-pct win-home">11 avg points</);
   assert.equal(html.includes('undefined'), false);
 });
 

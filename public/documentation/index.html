@@ -198,7 +198,7 @@ footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe
   <h2>Using it</h2>
   <ol class="steps">
     <li><b>Pick a sport.</b> The bar under the header switches between NBA, college basketball, NFL, NHL and esports.</li>
-    <li><b>Open a game.</b> Each card shows the projected score and win chance. Simulate plays the game on the page and opens its box score with the margin and total charts.</li>
+    <li><b>Open a game.</b> Select Simulate to see each team's win chance and scoring range. Next example shows one simulated final at a time and how often that exact score occurred.</li>
     <li><b>Tap a player.</b> The player sheet shows the expected line, its spread, and a checker that reads any line you type against the same 10,000 games.</li>
     <li><b>Change a lineup.</b> Lineups rules any player in or out for one game before you simulate. Your calls stay in your browser and never change the published card.</li>
     <li><b>Check the picks.</b> Picks lists the day's bets across leagues, where each one stands, yesterday's results and the full record.</li>
@@ -363,7 +363,9 @@ footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe
   </div>
   <dl class="kv">
     <dt>Seeded</dt><dd>Each game's random stream starts from an FNV-1a hash of its event id and card time, so the same card always draws the same games.</dd>
-    <dt>Pre-drawn</dt><dd>The deploy draws every game once and publishes the counts (about 120 KB a game), so a phone doesn't run 10,000 draws itself. The page checks hashes, seed and draw count and draws locally on any mismatch, or when you change a lineup.</dd>
+    <dt>Scoreboards</dt><dd>NBA, college basketball and NFL games show rounded average points and the 5th to 95th percentile range. Regular-season NFL games give ties their own probability. The NHL shows the 10th to 90th percentile range for goals.</dd>
+    <dt>Final scores</dt><dd>The three most common finals use both teams' scores from the same game. A score that occurs 19 times in 10,000 simulations has a frequency of 0.19%. Next example changes only the displayed result. The win chances, charts and player projections still use the full forecast.</dd>
+    <dt>Pre-drawn</dt><dd>Each NBA game comes with its paired scores and player stat counts. The page checks the data and runs the simulation locally if a check fails or you change a lineup.</dd>
     <dt>Game leaders</dt><dd>The chance a player has the most points, rebounds or assists in the whole game is the share of draws where their number is strictly highest across both teams. Ties are dead heats, not wins.</dd>
     <dt>Ranges</dt><dd>Player tables print the average only. An 80% band for one player's game is too wide to read as a projection, so it's drawn as the shaded middle of each histogram instead.</dd>
   </dl>

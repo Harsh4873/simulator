@@ -189,6 +189,8 @@ export interface Simulation {
   awayTotals: number[];
   homeTotals: number[];
   wins: WinCounts;
+  /** Fraction of all draws that went beyond regulation. Absent in earlier cached games. */
+  overtimeShare?: number;
   forecast?: MarginForecast;
   distributions?:{total:DistributionSummary;margin:DistributionSummary};
   away: SimulatedTeam;
@@ -197,7 +199,7 @@ export interface Simulation {
   playerDraws: Map<string, ToneSeries>;
   /** Most-points / rebounds / assists from the same joint draws. Absent on older published files. */
   leaders?: GameLeaders;
-  /** Home points minus away points per draw, for a simulation that arrived as published counts (no per-draw scores). */
+  /** Home points minus away points, restored in draw order for published games. */
   margins?: number[];
   /** Set on a simulation rebuilt from a published summary: it is not stored in the browser, which can fetch it again. */
   published?: true;
@@ -1086,10 +1088,12 @@ export function simulate(game: RateGame, baseSeed: number, iterations = ITERATIO
   const combinedTotals = new Array<number>(iterations);
 
   let relaxedMinuteCapDraws = 0;
+  let overtimeDraws = 0;
   for (let index = 0; index < iterations; index += 1) {
     if(index%250===0)progress?.(index);
     const draw = drawGame(game, mulberry32(iterationSeed(seed, index)));
     if (draw.relaxedMinuteCaps) relaxedMinuteCapDraws++;
+    if (draw.overtime) overtimeDraws++;
     const awayPts = teamPoints(draw.away);
     const homePts = teamPoints(draw.home);
     awayTotals[index] = awayPts;
@@ -1137,6 +1141,7 @@ export function simulate(game: RateGame, baseSeed: number, iterations = ITERATIO
     awayTotals: Array.from(awayTotals),
     homeTotals: Array.from(homeTotals),
     wins: winCounts(awayTotals, homeTotals),
+    overtimeShare: overtimeDraws / iterations,
     forecast,
     distributions:{total:summarizeDistribution(combinedTotals),margin:summarizeDistribution(homeTotals.map((v,i)=>v-awayTotals[i]))},
     away: chosen.away,

@@ -48,7 +48,8 @@ test('a game published with the card opens with no worker and no wait, in the bo
   const game = card.games[0];
   const seed = fnv1a(`${game.event_id}:${card.generated_at}`);
   const meta = { generated_at: card.generated_at, input_hash: card.input_hash ?? null, model_hash: null };
-  const published = JSON.stringify(summarizeSimulation(simulate(game, seed, ITERATIONS), { event_id: game.event_id, ...meta, seed }));
+  const result = simulate(game, seed, ITERATIONS);
+  const published = JSON.stringify(summarizeSimulation(result, { event_id: game.event_id, ...meta, seed }));
   const otherGame = card.games[1];
   const index = JSON.stringify(publishedIndex({ ...meta, iterations: ITERATIONS }, [game.event_id, otherGame.event_id]));
   const held = new Map<string, (response: Response) => void>();
@@ -106,6 +107,33 @@ test('a game published with the card opens with no worker and no wait, in the bo
     assert.equal(asked.length, 0, 'a superseded download never starts a fallback worker');
     assert.equal(document.querySelector('.sim-screen'), null);
     holdGames = false;
+
+    // The phone's published game retains the original paired finals and their frequencies.
+    click('#boxscore [data-back]');
+    click(`button[data-event="${game.event_id}"]`);
+    await wait(40);
+    const matchup = slate.games.find(g => g.event_id === game.event_id)!;
+    const header = document.querySelector('#boxscore .scoreboard')!;
+    const forecast = header.innerHTML;
+    assert.equal(header.querySelector('.score.home')?.textContent, `${Math.round(result.wins.home / 100)}% Win chance`);
+    assert.equal(header.querySelector('.win-away')?.textContent, `${Math.round(result.forecast!.awayMean)} avg points`);
+    assert.equal(header.querySelector('.tie-line')?.textContent, `Overtime ${Math.round(result.overtimeShare! * 100)}%`);
+    const line = document.querySelector<HTMLInputElement>('#boxscore [data-game-line="total"]')!;
+    line.value = '217.5';
+    for (let i = 0; i < 3; i++) {
+      if (i) click('[data-next-example]');
+      const example = document.querySelector('[data-score-example]')!;
+      const a = result.awayTotals[i], h = result.homeTotals[i];
+      const count = result.awayTotals.filter((x, j) => x === a && result.homeTotals[j] === h).length;
+      assert.equal(example.querySelector('span')?.textContent, `Simulation ${i + 1} of 10,000`);
+      assert.equal(example.querySelector('strong')?.textContent, `${matchup.away.abbreviation} ${a}–${h} ${matchup.home.abbreviation}`);
+      assert.equal(Number(example.querySelector('small')!.textContent!.match(/([.\d]+)%/)![1]), count / 100);
+    }
+    assert.equal(document.querySelector('#boxscore .scoreboard')!.innerHTML, forecast);
+    assert.equal(document.querySelector<HTMLInputElement>('#boxscore [data-game-line="total"]')!.value, '217.5');
+    assert.equal(document.querySelectorAll('#boxscore .common-finals li').length, 3);
+    assert.equal(asked.length, 0);
+    click('#boxscore [data-back]');
     loc.hash = '#projections';
     window.dispatchEvent(new window.Event('hashchange'));
     assert.equal(document.querySelector('#desk')?.getAttribute('data-mode'), 'projections');

@@ -74,6 +74,7 @@ test('a team opens with each game and its box score or sim lines', (t) => {
   assert.equal(searchEntries(entries, team.abbr)[0]?.key === team.key || searchEntries(entries, team.name)[0]?.key === team.key, true);
   const html = renderSearchResults(entries, { query: team.name, open: team.key });
   assert.match(html, /search-box/);
+  if (team.games.some(game => game.projTeam !== null && game.projOpp !== null)) assert.match(html, /Avg points<\/em>/);
   assert.match(html, /data-search-open/);
   assert.doesNotMatch(html, /\d\.\d/);
   assert.deepEqual(openTargetFor(entries, team.key, -1), { kind: 'sport', league: 'cbb' });

@@ -1,4 +1,5 @@
 import { bookLine, pct, whole } from '../format.ts';
+import { renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nhlHeadshotUrl, paletteStyle } from '../display.ts';
@@ -48,67 +49,22 @@ function logoMarkup(side: FeedSide): string {
 
 const percent = (share: number) => pct(share).replace('%', '');
 
-/** Count paired finals. The two team averages can coincide even when every game had a winner. */
-function commonFinals(game: NhlFeedGame, result: SimulatedGame): string {
-  const { awayScore, homeScore } = result.raw;
-  const counts = new Map<string, number>();
-  for (let i = 0; i < awayScore.length; i += 1) {
-    const score = `${awayScore[i]}–${homeScore[i]}`;
-    counts.set(score, (counts.get(score) ?? 0) + 1);
-  }
-  const away = escapeHtml(game.away.abbreviation);
-  const home = escapeHtml(game.home.abbreviation);
-  const rows = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([score, count]) =>
-    `<li>${away} <strong>${score}</strong> ${home} <span>${pct(count / awayScore.length)}</span></li>`,
-  );
-  return `<div class="nhl-finals"><h3>Most common finals in ${awayScore.length.toLocaleString('en-US')} simulations</h3><ol>${rows.join('')}</ol></div>`;
-}
-
-/** Both scores come from the same run. Browsing them leaves the full forecast and inputs alone. */
-export function nhlExample(game: NhlFeedGame, result: SimulatedGame, index: number): string {
-  const { awayScore, homeScore } = result.raw;
-  return `<span>Simulation ${(index + 1).toLocaleString('en-US')} of ${awayScore.length.toLocaleString('en-US')}</span>
-    <strong>${escapeHtml(game.away.abbreviation)} ${awayScore[index]}–${homeScore[index]} ${escapeHtml(game.home.abbreviation)}</strong>`;
-}
-
 function scoreboard(game: NhlFeedGame, box: NhlBoxResult): string {
-  const { result } = box;
-  const projection = result.projection;
-  const home = projection.home_win;
-  const away = 1 - home;
-  const regulation = projection.regulation;
-  const awayTeam = escapeHtml(game.away.abbreviation);
-  const homeTeam = escapeHtml(game.home.abbreviation);
-  const homePct = Math.round(home * 100);
-  const awayPct = 100 - homePct;
-  const label = `${awayTeam} wins ${awayPct}%. ${homeTeam} wins ${homePct}%.`;
-  const goals = (side: typeof projection.home_goals) => `${whole(side.p10)}–${whole(side.p90)} goals`;
-  return `<div class="scoreboard">
-    <div class="team-head away">${logoMarkup(game.away)}<div class="head-id"><span class="side-role">Away</span><p class="abbr away">${awayTeam}</p></div></div>
-    <div class="bar-slot">
-      <div class="winbar" role="img" aria-label="${label}">
-        <span class="seg seg-away" style="flex-grow: ${away}"></span>
-        <span class="seg seg-home" style="flex-grow: ${home}"></span>
-      </div>
-    </div>
-    <div class="team-head home">${logoMarkup(game.home)}<div class="head-id"><span class="side-role">Home</span><p class="abbr home">${homeTeam}</p></div></div>
-    <p class="club-name away">${escapeHtml(game.away.name)}</p>
-    <p class="club-name home">${escapeHtml(game.home.name)}</p>
-    <p class="score away">${awayPct}% <span class="nhl-score-label">Win chance</span></p>
-    <p class="score home">${homePct}% <span class="nhl-score-label">Win chance</span></p>
-    <p class="win-pct win-away">${goals(projection.away_goals)}</p>
-    <p class="tie-line">${game.sim?.plan?.postseason ? 'Playoff overtime' : 'Overtime'} ${pct(regulation.tie)}</p>
-    <p class="win-pct win-home">${goals(projection.home_goals)}</p>
-    <p class="interval away">${whole(projection.away_shots.mean)} avg shots</p>
-    <p class="interval home">${whole(projection.home_shots.mean)} avg shots</p>
-    <p class="interval-caption">Goal ranges show the 10th to 90th percentiles. ${game.sim?.plan?.postseason ? 'All playoff overtimes count.' : 'Wins include overtime and shootouts.'}</p>
-    <p class="margin-caption">After 60 minutes · ${awayTeam} leads ${pct(regulation.away)} · Tied ${pct(regulation.tie)} · ${homeTeam} leads ${pct(regulation.home)}</p>
-  </div>
-  <div class="nhl-example">
-    <div role="status" data-nhl-example>${nhlExample(game, result, 0)}</div>
-    <button class="ghost" type="button" data-nhl-next>Next example</button>
-  </div>
-  ${commonFinals(game, result)}`;
+  const { projection, raw } = box.result;
+  const { regulation } = projection;
+  const playoffs = game.sim?.plan?.postseason;
+  const team = (side: FeedSide, scores: Float64Array, goals: typeof projection.home_goals, shots: number) => ({
+    abbreviation: side.abbreviation, name: side.name, logo: logoMarkup(side), scores,
+    summary: `${whole(goals.p10)}–${whole(goals.p90)} goals`, detail: `${whole(shots)} avg shots`,
+  });
+  return renderScoreboard({
+    away: team(game.away, raw.awayScore, projection.away_goals, projection.away_shots.mean),
+    home: team(game.home, raw.homeScore, projection.home_goals, projection.home_shots.mean),
+    homeWin: projection.home_win,
+    middle: `${playoffs ? 'Playoff overtime' : 'Overtime'} ${pct(regulation.tie)}`,
+    caption: `Goal ranges show the 10th to 90th percentiles. ${playoffs ? 'All playoff overtimes count.' : 'Wins include overtime and shootouts.'}`,
+    margin: `After 60 minutes · ${game.away.abbreviation} leads ${pct(regulation.away)} · Tied ${pct(regulation.tie)} · ${game.home.abbreviation} leads ${pct(regulation.home)}`,
+  });
 }
 
 type SkaterKey = 'goals' | 'assists' | 'points' | 'shots' | 'blocks';

@@ -1,4 +1,5 @@
 import { bookLine, pct, signedWhole, whole } from '../format.ts';
+import { pointSummary, renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
@@ -56,41 +57,29 @@ export function sideShares(result: SimulatedGame, draws: number): { away: number
 }
 
 function scoreboard(game: FeedGame, result: SimulatedGame, draws: number): string {
-  const shares = sideShares(result, draws);
-  const away = sortedOf(result.raw.awayPoints);
-  const home = sortedOf(result.raw.homePoints);
-  const margins = result.raw.margins;
+  const { projection, raw } = result;
+  const { home, tie } = sideShares(result, draws);
+  const margins = raw.margins;
   const share = (test: (value: number) => boolean) => {
     let count = 0;
     for (const value of margins) if (test(value)) count += 1;
     return count / Math.max(1, margins.length);
   };
-  const projection = result.projection;
-  const label = `Away wins ${percent(shares.away)}%. Tie ${percent(shares.tie)}%. Home wins ${percent(shares.home)}%.`;
-  return `<div class="scoreboard">
-    <div class="team-head away">${logoMarkup(game.away)}<div class="head-id"><span class="side-role">Away</span><p class="abbr away">${escapeHtml(game.away.abbreviation)}</p></div></div>
-    <div class="bar-slot">
-      <div class="winbar" role="img" aria-label="${label}">
-        <span class="seg seg-away" style="flex-grow: ${shares.away}"></span>
-        <span class="seg seg-tie" style="flex-grow: ${shares.tie}"></span>
-        <span class="seg seg-home" style="flex-grow: ${shares.home}"></span>
-      </div>
-    </div>
-    <div class="team-head home">${logoMarkup(game.home)}<div class="head-id"><span class="side-role">Home</span><p class="abbr home">${escapeHtml(game.home.abbreviation)}</p></div></div>
-    <p class="club-name away">${escapeHtml(game.away.name)}</p>
-    <p class="club-name home">${escapeHtml(game.home.name)}</p>
-    <p class="score away">${Math.round(projection.away_points.mean)}</p>
-    <p class="score home">${Math.round(projection.home_points.mean)}</p>
-    <p class="interval away">${Math.round(quantile(away, 0.05))}–${Math.round(quantile(away, 0.95))}</p>
-    <p class="interval home">${Math.round(quantile(home, 0.05))}–${Math.round(quantile(home, 0.95))}</p>
-    <p class="interval-caption">5th to 95th percentile</p>
-    <p class="percentile-caption">Expected points from ${draws.toLocaleString('en-US')} games</p>
-    <p class="margin-caption">Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 7+ ${percent(share((value) => value >= 7))}%. Home by 14+ ${percent(share((value) => value >= 14))}%. Away by 7+ ${percent(share((value) => value <= -7))}%. Away by 14+ ${percent(share((value) => value <= -14))}%.</p>
-    <p class="win-pct win-away">${percent(shares.away)}%</p>
-    <p class="tie-line">Tie ${percent(shares.tie)}%</p>
-    <p class="win-pct win-home">${percent(shares.home)}%</p>
-    <p class="win-caption">Win chance, calibrated on earlier weeks</p>
-  </div>`;
+  const team = (side: FeedSide, scores: Float64Array, mean: number) => {
+    const sorted = sortedOf(scores);
+    return {
+      abbreviation: side.abbreviation, name: side.name, logo: logoMarkup(side), scores,
+      ...pointSummary(mean, quantile(sorted, 0.05), quantile(sorted, 0.95)),
+    };
+  };
+  return renderScoreboard({
+    away: team(game.away, raw.awayPoints, projection.away_points.mean),
+    home: team(game.home, raw.homePoints, projection.home_points.mean),
+    homeWin: home,
+    ...(game.sim?.plan?.postseason ? { middle: 'Playoff game' } : { tie }),
+    caption: 'Point ranges show the 5th to 95th percentiles. Win chances are calibrated on earlier weeks.',
+    margin: `Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 7+ ${percent(share((value) => value >= 7))}%. Home by 14+ ${percent(share((value) => value >= 14))}%. Away by 7+ ${percent(share((value) => value <= -7))}%. Away by 14+ ${percent(share((value) => value <= -14))}%.`,
+  });
 }
 
 export interface BoxLine {

@@ -133,7 +133,6 @@ test('the college basketball box score lays out the score, key numbers, charts, 
   const html = renderCbbBox(scheduled, playCbbGame(scheduled)!);
   assert.match(html, /<button type="button" data-cbb-back>Back to games<\/button>/);
   assert.match(html, /class="scoreboard"/);
-  assert.match(html, /Expected points from 10,000 games/);
   for (const block of ['cbb-box-score', 'cbb-box-charts', 'cbb-box-lines', 'cbb-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   const { document } = parseHTML(`<div id="root">${html}</div>`);
   assert.equal(document.querySelectorAll('.team-box').length, 2);
@@ -148,6 +147,37 @@ test('the college basketball box score lays out the score, key numbers, charts, 
   assert.match(finalHtml, /data-actual>Played 21</);
   assert.match(finalHtml, /data-actual>Played 34</);
   assert.match(finalHtml, /Did not play/);
+});
+
+test('college basketball shows win chances, mean points, 5th–95th ranges and exact final frequencies', () => {
+  const card = plannedCard(new Date('2026-12-05T18:00:00Z'));
+  const box = playCbbGame(card)!;
+  const { raw, projection } = box.result;
+  const { document } = parseHTML(renderCbbBox(card, box));
+  for (const side of ['away', 'home'] as const) {
+    const win = side === 'away' ? 1 - projection.home_win : projection.home_win;
+    const points = side === 'away' ? raw.awayPoints : raw.homePoints;
+    const mean = points.reduce((total, n) => total + n, 0) / points.length;
+    const sorted = points.slice().sort();
+    const tail = Math.round(points.length * 0.05);
+    assert.equal(document.querySelector(`.score.${side}`)?.textContent, `${Math.round(win * 100)}% Win chance`);
+    assert.equal(document.querySelector(`.win-${side}`)?.textContent, `${Math.round(mean)} avg points`);
+    assert.equal(document.querySelector(`.interval.${side}`)?.textContent, `${sorted[tail]}–${sorted[points.length - tail - 1]} points`);
+  }
+
+  const counts = new Map<string, number>();
+  raw.awayPoints.forEach((away, i) => {
+    const pair = `${away}–${raw.homePoints[i]}`;
+    counts.set(pair, (counts.get(pair) ?? 0) + 1);
+  });
+  const highest = [...counts.values()].sort((a, b) => b - a).slice(0, 3);
+  const finals = [...document.querySelectorAll('.common-finals li')];
+  const scores = finals.map(row => row.querySelector('strong')!.textContent!);
+  assert.equal(new Set(scores).size, 3);
+  assert.deepEqual(scores.map(score => counts.get(score)), highest);
+  // A score occurring a few dozen times in 10,000 needs hundredths of a percent.
+  const chances = highest.map(n => `${(100 * n / projection.draws).toFixed(2)}%`);
+  assert.deepEqual(finals.map(row => row.querySelector('span')?.textContent), chances);
 });
 
 test('a side seen in too few box scores shows no player lines', () => {
@@ -269,6 +299,15 @@ test('Simulate on a college basketball card opens its box score in place of the 
     assert.equal(box.querySelectorAll('.team-box').length, 2);
     assert.equal(document.querySelector('.sim-screen'), null, 'the clock closes once the draws are done');
     assert.equal((focused as Element | null)?.hasAttribute('data-cbb-back'), true);
+
+    const { awayPoints, homePoints } = playCbbGame(planned)!.result.raw;
+    const forecast = box.querySelector('.scoreboard')!.innerHTML;
+    for (let i = 0; i < 3; i += 1) {
+      if (i) box.querySelector<HTMLButtonElement>('[data-next-example]')!.click();
+      assert.equal(box.querySelector('[data-score-example] span')?.textContent, `Simulation ${i + 1} of 10,000`);
+      assert.equal(box.querySelector('[data-score-example] strong')?.textContent, `T1 ${awayPoints[i]}–${homePoints[i]} T0`);
+    }
+    assert.equal(box.querySelector('.scoreboard')!.innerHTML, forecast);
 
     const frame = document.querySelector<HTMLElement>('[data-region="player"]')!;
     const playerId = planned.sim!.plan!.home.players[0]!.id;

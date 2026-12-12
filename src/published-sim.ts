@@ -1,21 +1,14 @@
 import { valueAt, type PlayerSample } from './props.ts';
+import { fnv1a } from './rng.ts';
 import type { ScenarioView, Simulation, ToneSeries } from './simulate.ts';
 
 /**
  * One game's 10,000 draws, published by the deploy job so a phone does not have to run them.
  *
- * The summary holds every figure the simulation computes for itself (scores, means, ranges, the shown draw). The rest of
- * the page only ever asks one stat at a time how often it lands above, below or on a number, among the draws a player
- * played. Counts answer that exactly, so the per-draw arrays become the number of draws at each value. Draw order and
- * the pairing of two different stats are not kept, which is why a combined stat or a milestone is counted on its own.
+ * Each final preserves the two teams' scores in draw order. Player stats still use counts, so combined stats and
+ * milestones each need their own counts. A player's array index cannot be matched to a game's final.
  */
-export const PUBLISHED_SIM_SCHEMA = 1;
-
-/** Counts from a lowest value upward: `counts[i]` draws landed on `from + i`. */
-export interface OffsetCounts {
-  from: number;
-  counts: number[];
-}
+export const PUBLISHED_SIM_SCHEMA = 2;
 
 /** Draws a player played and, among them, how many landed on each value of each stat (index = value). */
 export interface PublishedPlayer {
@@ -49,16 +42,16 @@ export interface PublishedExpectation {
 }
 
 export interface PublishedSim extends PublishedExpectation {
-  schema_version: 1;
+  schema_version: typeof PUBLISHED_SIM_SCHEMA;
   summary: PublishedSummary;
-  /** Combined points, and home points minus away points. */
-  totals: OffsetCounts;
-  margins: OffsetCounts;
+  /** Base64 of alternating away and home points in draw order. */
+  scores: string;
+  scores_hash: number;
   players: Record<string, PublishedPlayer>;
 }
 
 export interface PublishedIndex extends Omit<PublishedExpectation, 'event_id' | 'seed'> {
-  schema_version: 1;
+  schema_version: typeof PUBLISHED_SIM_SCHEMA;
   events: string[];
 }
 
@@ -70,17 +63,56 @@ function tally(counts: number[], value: number): void {
   counts[value] += 1;
 }
 
-function offsetCounts(values: ArrayLike<number>): OffsetCounts {
-  if (!values.length) return { from: 0, counts: [] };
-  let low = Infinity;
-  let high = -Infinity;
-  for (let i = 0; i < values.length; i += 1) {
-    if (values[i] < low) low = values[i];
-    if (values[i] > high) high = values[i];
+/** Normally one byte per score. If any score exceeds 255, use two bytes per score, most significant first. */
+function encodeScores({ awayTotals, homeTotals, combinedTotals }: Simulation): string {
+  const draws = combinedTotals.length;
+  if (!draws || awayTotals.length !== draws || homeTotals.length !== draws) throw new Error('Mismatched NBA score arrays');
+  const wide = awayTotals.some((n) => n > 255) || homeTotals.some((n) => n > 255);
+  const valid = (n: number) => Number.isInteger(n) && n >= 0 && n <= 65535;
+  let bytes = '';
+  for (let i = 0; i < draws; i += 1) {
+    const away = awayTotals[i];
+    const home = homeTotals[i];
+    if (!valid(away) || !valid(home) || away === home || away + home !== combinedTotals[i]) throw new Error('Invalid NBA final');
+    bytes += wide ? String.fromCharCode(away >>> 8, away & 255, home >>> 8, home & 255) : String.fromCharCode(away, home);
   }
-  const counts = new Array<number>(high - low + 1).fill(0);
-  for (let i = 0; i < values.length; i += 1) counts[values[i] - low] += 1;
-  return { from: low, counts };
+  return btoa(bytes);
+}
+
+function decodeScores({ scores, scores_hash, iterations, summary }: PublishedSim) {
+  if (!Number.isInteger(iterations) || iterations < 1) return null;
+  if (summary.overtimeShare !== undefined && !(Number.isFinite(summary.overtimeShare) && summary.overtimeShare >= 0 && summary.overtimeShare <= 1)) return null;
+  if (!Number.isInteger(summary.index) || summary.index < 0 || summary.index >= iterations) return null;
+  if (typeof scores !== 'string' || fnv1a(scores) !== scores_hash) return null;
+  let bytes: string;
+  try {
+    bytes = atob(scores);
+  } catch {
+    return null;
+  }
+  const wide = bytes.length === iterations * 4;
+  if (!wide && bytes.length !== iterations * 2) return null;
+  const points = (index: number) => wide ? bytes.charCodeAt(2 * index) * 256 + bytes.charCodeAt(2 * index + 1) : bytes.charCodeAt(index);
+  const awayTotals: number[] = [];
+  const homeTotals: number[] = [];
+  const combinedTotals: number[] = [];
+  const margins: number[] = [];
+  let homeWins = 0;
+  for (let i = 0; i < iterations; i += 1) {
+    const away = points(2 * i);
+    const home = points(2 * i + 1);
+    if (home === away) return null;
+    if (home > away) homeWins += 1;
+    awayTotals.push(away);
+    homeTotals.push(home);
+    combinedTotals.push(away + home);
+    margins.push(home - away);
+  }
+  if (summary.wins.home !== homeWins || summary.wins.away !== iterations - homeWins || summary.wins.tie !== 0) return null;
+  if (summary.away.pts !== awayTotals[summary.index] || summary.home.pts !== homeTotals[summary.index]) return null;
+  const forecast = summary.forecast;
+  if (forecast && (forecast.awayMean !== sum(awayTotals) / iterations || forecast.homeMean !== sum(homeTotals) / iterations)) return null;
+  return { awayTotals, homeTotals, combinedTotals, margins };
 }
 
 export function summarizePlayer(series: PlayerSample): PublishedPlayer {
@@ -110,7 +142,8 @@ export function summarizePlayer(series: PlayerSample): PublishedPlayer {
 }
 
 export function summarizeSimulation(simulation: Simulation, meta: Omit<PublishedExpectation, 'iterations'>): PublishedSim {
-  const { playerDraws, combinedTotals, awayTotals, homeTotals } = simulation;
+  const { playerDraws, combinedTotals } = simulation;
+  const scores = encodeScores(simulation);
   const summary: Partial<Simulation> = { ...simulation };
   for (const key of ['playerDraws', 'combinedTotals', 'awayTotals', 'homeTotals', 'upside', 'margins', 'published'] as const) delete summary[key];
   const players: Record<string, PublishedPlayer> = {};
@@ -120,18 +153,10 @@ export function summarizeSimulation(simulation: Simulation, meta: Omit<Published
     ...meta,
     iterations: combinedTotals.length,
     summary: summary as PublishedSummary,
-    totals: offsetCounts(combinedTotals),
-    margins: offsetCounts(homeTotals.map((home, index) => home - awayTotals[index])),
+    scores,
+    scores_hash: fnv1a(scores),
     players,
   };
-}
-
-function expandOffset(hist: OffsetCounts): number[] {
-  const values: number[] = [];
-  hist.counts.forEach((count, index) => {
-    for (let k = 0; k < count; k += 1) values.push(hist.from + index);
-  });
-  return values;
 }
 
 /** Defines a property that computes itself once and is then an ordinary data property. */
@@ -176,6 +201,12 @@ export function createPublishedSample(row: PublishedPlayer, iterations: number):
 
 /** The simulation the page works with, rebuilt from a published summary. It is marked so it is never stored again. */
 export function hydrateSimulation(published: PublishedSim): Simulation {
+  const scores = decodeScores(published);
+  if (!scores) throw new Error('Invalid published NBA scores');
+  return rebuild(published, scores);
+}
+
+function rebuild(published: PublishedSim, scores: NonNullable<ReturnType<typeof decodeScores>>): Simulation {
   const playerDraws = new Map<string, ToneSeries>();
   for (const [athleteId, row] of Object.entries(published.players)) {
     playerDraws.set(athleteId, createPublishedSample(row, published.iterations) as unknown as ToneSeries);
@@ -193,10 +224,7 @@ export function hydrateSimulation(published: PublishedSim): Simulation {
   };
   return {
     ...summary,
-    combinedTotals: expandOffset(published.totals),
-    awayTotals: [],
-    homeTotals: [],
-    margins: expandOffset(published.margins),
+    ...scores,
     upside,
     playerDraws,
     published: true,
@@ -211,6 +239,11 @@ const sum = (values: readonly number[]) => values.reduce((total, value) => total
  * counts add up. Anything else returns null and the page draws its own games.
  */
 export function parsePublishedSim(text: string, expected: PublishedExpectation): PublishedSim | null {
+  return readPublishedSim(text, expected)?.file ?? null;
+}
+
+/** Keep the checked score arrays for the page to use without decoding them twice. */
+function readPublishedSim(text: string, expected: PublishedExpectation) {
   let value: unknown;
   try {
     value = JSON.parse(text) as unknown;
@@ -223,9 +256,8 @@ export function parsePublishedSim(text: string, expected: PublishedExpectation):
   if (file.seed !== expected.seed || file.iterations !== expected.iterations) return null;
   const summary = file.summary as Partial<PublishedSummary> | undefined;
   if (!summary || !summary.away || !summary.home || !Array.isArray(summary.away.players) || !Array.isArray(summary.home.players) || !summary.wins) return null;
-  for (const hist of [file.totals, file.margins]) {
-    if (!hist || !Number.isInteger(hist.from) || !wholeCounts(hist.counts) || sum(hist.counts) !== expected.iterations) return null;
-  }
+  const scores = decodeScores(file as PublishedSim);
+  if (!scores) return null;
   if (!file.players || typeof file.players !== 'object') return null;
   for (const row of Object.values(file.players)) {
     if (!row || !Number.isInteger(row.played) || row.played < 0 || row.played > expected.iterations) return null;
@@ -237,7 +269,7 @@ export function parsePublishedSim(text: string, expected: PublishedExpectation):
     // A played draw has at least one minute, so nothing is counted at zero.
     if (row.min.length && row.min[0] !== 0) return null;
   }
-  return file as PublishedSim;
+  return { file: file as PublishedSim, scores };
 }
 
 export function parsePublishedIndex(text: string, expected: Omit<PublishedExpectation, 'event_id' | 'seed'>): Set<string> {
@@ -257,8 +289,8 @@ export type DataGetter = (name: string) => Promise<string | null>;
 export async function fetchPublishedSimulation(get: DataGetter, expected: PublishedExpectation): Promise<Simulation | null> {
   try {
     const text = await get(`sims/${expected.event_id}.json`);
-    const file = text ? parsePublishedSim(text, expected) : null;
-    return file ? hydrateSimulation(file) : null;
+    const checked = text ? readPublishedSim(text, expected) : null;
+    return checked ? rebuild(checked.file, checked.scores) : null;
   } catch {
     return null;
   }

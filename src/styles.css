@@ -818,7 +818,7 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
 .score.away { color: color-mix(in srgb, var(--away, var(--text)) 30%, var(--text)); }
 .score.home { color: color-mix(in srgb, var(--home, var(--text)) 30%, var(--text)); }
 
-.nhl-score-label {
+.score-label {
   display: block;
   margin: 4px 0 8px;
   font-size: 0.75rem;
@@ -829,9 +829,9 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
   color: var(--muted);
 }
 
-.box-view[data-nhl-event] .win-pct { font-size: 1rem; }
+.scoreboard:has(.score-label) .win-pct { font-size: 1rem; }
 
-.nhl-example {
+.score-example {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -840,11 +840,13 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
   margin-top: 16px;
   text-align: center;
 }
-.nhl-example span { font-size: 0.8125rem; color: var(--muted); }
-.nhl-example strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-.nhl-example button { margin: 0; }
+.score-example span,
+.score-example small { font-size: 0.8125rem; color: var(--muted); }
+.score-example strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.score-example button { margin: 0; }
+.score-example [role="status"] { font-variant-numeric: tabular-nums; }
 
-.nhl-finals {
+.common-finals {
   margin-top: 14px;
   border-top: 1px solid var(--border);
   padding-top: 12px;
@@ -852,8 +854,8 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
   font-size: 0.8125rem;
 }
 
-.nhl-finals h3 { margin: 0; font-size: inherit; }
-.nhl-finals ol {
+.common-finals h3 { margin: 0; font-size: inherit; }
+.common-finals ol {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -864,8 +866,8 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.nhl-finals li { white-space: nowrap; }
-.nhl-finals span { margin-left: 4px; color: var(--muted); }
+.common-finals li { white-space: nowrap; }
+.common-finals span { margin-left: 4px; color: var(--muted); }
 
 .win-pct {
   font-family: var(--mono);
@@ -3165,6 +3167,9 @@ html[data-theme="light"] .choice-out input:checked + span { color: #ffffff; }
   .margin-caption { grid-column: 1 / -1; grid-row: 12; }
 
   .score { font-size: clamp(2.75rem, 14vw, 4.5rem); }
+  .score:has(.score-label) { font-size: clamp(2.25rem, 12vw, 4.5rem); }
+  .scoreboard:has(.score-label) .win-pct { font-size: clamp(0.8125rem, 3.9vw, 1rem); }
+  .scoreboard:has(.score-label) .abbr { overflow-wrap: anywhere; }
 
   .abbr { font-size: 1.375rem; }
 

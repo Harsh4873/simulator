@@ -66,7 +66,12 @@ for(const mode of ['populated','empty','unavailable'] as const)test(mode==='popu
   }
   click('button[data-event]');await flush();
   assert.ok((focused as Element|null)?.hasAttribute('data-back'));
+  click('[data-next-example]');
+  const example=document.querySelector('[data-score-example]')!.textContent;
+  assert.ok(example?.includes('Simulation 2 of 100'));
+  assert.ok(example?.includes(`${result.awayTotals[1]}–${result.homeTotals[1]}`));
   click('button[data-sort="pts"][data-side="away"]');assert.equal((focused as Element|null)?.getAttribute('data-sort'),'pts');
+  assert.equal(document.querySelector('[data-score-example]')!.textContent,example,'sorting keeps the selected simulation');
   const athlete=document.querySelector('button[data-athlete]')!.getAttribute('data-athlete')!;
   click(`button[data-athlete="${athlete}"]`);assert.equal((focused as Element|null)?.id,'forecast-tab');
   key('#forecast-tab','ArrowRight');assert.equal((focused as Element|null)?.id,'props-tab');
@@ -77,6 +82,7 @@ for(const mode of ['populated','empty','unavailable'] as const)test(mode==='popu
   click(`button[data-athlete="${athlete}"]`);click('[data-close]');assert.equal((focused as Element|null)?.getAttribute('data-athlete'),athlete);
   click('[data-back]');assert.ok((focused as Element|null)?.hasAttribute('data-event'));
   click('button[data-event]');await flush();assert.equal(workerCount,1); // Cache hit.
+  assert.equal(document.querySelector('[data-score-example] span')?.textContent,'Simulation 1 of 100');
   click('[data-back]');pending=true;
   const second=document.querySelectorAll<HTMLElement>('button[data-event]')[1];assert.ok(second);second.click();await flush();
   const screen=document.querySelector('.sim-screen');

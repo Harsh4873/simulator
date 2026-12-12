@@ -9,7 +9,7 @@ import { parseHTML } from 'linkedom';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { parseFeedSlate, renderFeedSlate, type FeedGame, type FeedSlate } from '../src/feed.ts';
 import { boxLine, playNflGame, renderNflBox, sideShares } from '../src/nfl/box.ts';
-import { IDENTITY_CALIBRATION, nflSeed, planGame, publishCalibration, publishPlan, readCalibration, simulateGame } from '../src/nfl/projection.ts';
+import { band as scoreBand, IDENTITY_CALIBRATION, nflSeed, planGame, publishCalibration, publishPlan, readCalibration, simulateGame } from '../src/nfl/projection.ts';
 import type { RateCard, Slate } from '../src/types.ts';
 import { season } from './helpers/nfl-season.ts';
 
@@ -89,8 +89,6 @@ test('the NFL box score lays out the score, key numbers, charts and a passing, r
   assert.match(html, /<button type="button" data-nfl-back>Back to games<\/button>/);
   assert.match(html, /<h2>DDD @ AAA<\/h2>/);
   assert.match(html, /class="scoreboard"/);
-  assert.match(html, /Expected points from 10,000 games/);
-  assert.match(html, /Win chance, calibrated on earlier weeks/);
   for (const block of ['nfl-box-score', 'nfl-box-charts', 'nfl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Passing<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Rushing<\/h3>/g) ?? []).length, 2);
@@ -103,6 +101,36 @@ test('the NFL box score lays out the score, key numbers, charts and a passing, r
   const finalHtml = renderNflBox(final, playNflGame(final)!, now);
   assert.match(finalHtml, /Final: DDD 17, AAA 27/);
   assert.match(finalHtml, /data-actual>Played 61</);
+});
+
+test('NFL win chances keep ties separate and common finals count paired scores, including ties', () => {
+  const now = new Date('2026-11-21T18:00:00Z');
+  const game = plannedGame(now);
+  const box = playNflGame(game)!;
+  const { raw, projection } = box.result;
+  raw.awayPoints = Float64Array.of(25, 25, 25, 25, 28, 28, 28, 21, 21, 7);
+  raw.homePoints = Float64Array.of(28, 28, 28, 28, 25, 25, 25, 21, 21, 35);
+  raw.margins = raw.homePoints.map((h, i) => h - raw.awayPoints[i]!);
+  raw.combined = raw.homePoints.map((h, i) => h + raw.awayPoints[i]!);
+  raw.wins = { away: 3, tie: 2, home: 5 };
+  raw.homeWin = 0.6;
+  projection.draws = raw.homePoints.length;
+  projection.home_win = 0.64; // Calibrated, with half credit for each tie.
+  projection.away_points = scoreBand(raw.awayPoints);
+  projection.home_points = scoreBand(raw.homePoints);
+  projection.margin = scoreBand(raw.margins);
+  projection.combined = scoreBand(raw.combined);
+  const { document } = parseHTML(renderNflBox(game, box, now));
+  assert.equal(document.querySelector('.score.away')?.textContent, '26% Win chance');
+  assert.equal(document.querySelector('.score.home')?.textContent, '54% Win chance');
+  assert.match(document.querySelector('.tie-line')?.textContent ?? '', /20%/);
+  assert.equal(document.querySelector('.win-away')?.textContent, '23 avg points');
+  assert.equal(document.querySelector('.win-home')?.textContent, '26 avg points');
+  assert.equal(document.querySelector('.interval.away')?.textContent, '13–28 points');
+  assert.equal(document.querySelector('.interval.home')?.textContent, '21–32 points');
+  const finals = [...document.querySelectorAll('.common-finals li')];
+  assert.deepEqual(finals.map(row => row.querySelector('strong')?.textContent), ['25–28', '28–25', '21–21']);
+  assert.deepEqual(finals.map(row => parseFloat(row.querySelector('span')!.textContent!)), [40, 30, 20]);
 });
 
 test('a card with a plan gets the Simulate button and leaves the player detail to the box score', () => {
@@ -154,7 +182,8 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     card.generated_at = now.toISOString();
     slate.generated_at = card.generated_at;
     delete card.model_hash;
-    const nfl = JSON.stringify(slateWith(plannedGame(now), now));
+    const planned = plannedGame(now);
+    const nfl = JSON.stringify(slateWith(planned, now));
     globals.fetch = async (url: string) => {
       const text = String(url);
       const body = text.endsWith('/nfl.json') ? nfl : text.endsWith('/slate.json') ? JSON.stringify(slate) : text.endsWith('/rate-card.json') ? JSON.stringify(card) : '';
@@ -179,6 +208,15 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     assert.match(box.innerHTML, /<h3 class="stat-group-label">Receiving<\/h3>/);
     assert.equal(document.querySelector('.sim-screen'), null, 'the clock closes once the draws are done');
     assert.equal((focused as Element | null)?.hasAttribute('data-nfl-back'), true);
+
+    const { awayPoints, homePoints } = playNflGame(planned)!.result.raw;
+    const forecast = box.querySelector('.scoreboard')!.innerHTML;
+    for (let i = 0; i < 3; i += 1) {
+      if (i) box.querySelector<HTMLButtonElement>('[data-next-example]')!.click();
+      assert.equal(box.querySelector('[data-score-example] span')?.textContent, `Simulation ${i + 1} of 10,000`);
+      assert.equal(box.querySelector('[data-score-example] strong')?.textContent, `DDD ${awayPoints[i]}–${homePoints[i]} AAA`);
+    }
+    assert.equal(box.querySelector('.scoreboard')!.innerHTML, forecast);
 
     // A player's name opens his sheet beside the box score, as an NBA name does.
     const frame = document.querySelector<HTMLElement>('[data-region="player"]')!;
