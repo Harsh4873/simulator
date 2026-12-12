@@ -35,8 +35,7 @@ test('started games cannot rewrite pregame history and successive model versions
 });
 
 test('a regulation goal missing from skater lines still counts in new summaries and historical cache reads', () => {
-  const g = nhlSeason(2, 9, 4).games[0]!;
-  g.periods = 3;
+  const g = nhlSeason(2, 9, 4).games.find(game => game.periods === 3 && game.home.score > game.away.score)!;
   g.home.score = g.home.goals + 1;
   const parsed = parseNhlSummary(summaryOf(g))!;
   assert.equal(parsed.home.goals, g.home.score);

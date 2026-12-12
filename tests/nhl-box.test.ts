@@ -11,7 +11,7 @@ import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { nhlBoxLine, nhlGameLineValues, playNhlGame, renderNhlBox } from '../src/nhl/box.ts';
 import { parseNhlSlate, renderNhlSlate, type NhlFeedGame, type NhlFeedSlate } from '../src/nhl/feed.ts';
 import { defaultNhlForm, findNhlPlayer, nhlChances, nhlMarketValues, renderNhlPlayerPanel } from '../src/nhl/panel.ts';
-import { IDENTITY_CALIBRATION, nhlSeed, planGame, publishCalibration, publishPlan, readCalibration, simulateGame, type NhlCalibration } from '../src/nhl/projection.ts';
+import { band, IDENTITY_CALIBRATION, nhlSeed, planGame, publishCalibration, publishPlan, readCalibration, simulateGame, type NhlCalibration } from '../src/nhl/projection.ts';
 import type { RateCard, Slate } from '../src/types.ts';
 import { nhlSeason } from './helpers/nhl-season.ts';
 
@@ -104,7 +104,8 @@ test('the NHL box score lays out the score, key numbers, charts, a line check an
   const html = renderNhlBox(scheduled, playNhlGame(scheduled)!, now);
   assert.match(html, /<button type="button" data-nhl-back>Back to games<\/button>/);
   assert.match(html, /class="scoreboard"/);
-  assert.match(html, /Expected goals from 10,000 games/);
+  assert.match(html, /Most common finals in 10,000 simulations/);
+  assert.match(html, /Wins include overtime and shootouts/);
   for (const block of ['nhl-box-score', 'nhl-box-charts', 'nhl-box-lines', 'nhl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Skaters<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Goalies<\/h3>/g) ?? []).length, 2);
@@ -115,6 +116,41 @@ test('the NHL box score lays out the score, key numbers, charts, a line check an
   const finalHtml = renderNhlBox(final, playNhlGame(final)!, now);
   assert.match(finalHtml, /Final\/OT: /);
   assert.match(finalHtml, /data-actual>Played 4</);
+});
+
+test('close NHL matchups show decimal averages and the actual paired finals, including when the averages match', () => {
+  const now = new Date('2026-12-05T18:00:00Z');
+  const game = plannedGame(now);
+  const box = playNhlGame(game)!;
+  const { projection, raw } = box.result;
+  const render = (away: number[], home: number[]) => {
+    raw.awayScore = Float64Array.from(away);
+    raw.homeScore = Float64Array.from(home);
+    raw.margins = raw.homeScore.map((h, i) => h - away[i]!);
+    raw.combined = raw.homeScore.map((h, i) => h + away[i]!);
+    projection.draws = home.length;
+    projection.home_win = raw.margins.filter(m => m > 0).length / home.length;
+    projection.home_goals = band(home);
+    projection.away_goals = band(away);
+    projection.margin = band(raw.margins);
+    projection.combined = band(raw.combined);
+    return parseHTML(renderNhlBox(game, box, now)).document;
+  };
+  const doc = render([2, 2, 2, 2, 3, 3, 3, 3, 3, 5], [3, 3, 3, 3, 2, 2, 2, 4, 4, 3]);
+  assert.equal(doc.querySelector('.score.away')!.textContent, '2.80 Avg goals');
+  assert.equal(doc.querySelector('.score.home')!.textContent, '2.90 Avg goals');
+  assert.equal(doc.querySelector('.win-home')!.textContent, '60% win');
+  const finals = [...doc.querySelectorAll('.nhl-finals li')].map(row => row.textContent);
+  const away = game.away.abbreviation;
+  const home = game.home.abbreviation;
+  assert.deepEqual(finals, [`${away} 2–3 ${home} 40.0%`, `${away} 3–2 ${home} 30.0%`, `${away} 3–4 ${home} 20.0%`]);
+  const tiles = [...doc.querySelectorAll('.tile-value')].map(value => value.textContent);
+  assert.deepEqual(tiles.slice(0, 3), ['90%', `${home} by 0.10`, '5.70']);
+  assert.match(doc.querySelector('.dist-panel')!.textContent!, /Home margin · Mean 0\.10/);
+
+  const even = render([2, 4], [4, 2]);
+  assert.equal(even.querySelectorAll('.tile-value')[1]!.textContent, 'Even');
+  assert.deepEqual([...even.querySelectorAll('.nhl-finals strong')].map(score => score.textContent), ['2–4', '4–2']);
 });
 
 test('the NHL player sheet reads a line against the draws, and a 0.5 goal line reads the card\'s calibrated chance', () => {
@@ -148,10 +184,17 @@ test('an NHL card with a plan gets the Simulate button; a broken plan fails the 
   assert.match(planned, /<div class="card-actions"><button type="button" data-nhl-simulate="n1">Simulate<\/button><\/div>/);
   assert.doesNotMatch(planned, /feed-proj-score/);
   const older = slateWith(plannedGame(now), now);
-  delete older.games[0]!.sim!.plan;
+  const legacy = older.games[0]!.sim!;
+  delete legacy.plan;
+  legacy.away_goals.mean = 2.9;
+  legacy.home_goals.mean = 3.1;
+  legacy.margin.mean = 0.2;
   const fallback = renderNhlSlate(parseNhlSlate(JSON.stringify(older))!, now);
   assert.doesNotMatch(fallback, /data-nhl-simulate/);
   assert.match(fallback, /feed-proj-score/);
+  assert.match(fallback, /Avg goals/);
+  assert.match(fallback, /2\.9 · \w+ 3\.1/);
+  assert.match(fallback, /by 0\.2/);
   const broken = JSON.parse(JSON.stringify(slateWith(plannedGame(now), now)));
   broken.games[0].sim.plan.home.skaters[0].shotShare = 1.5;
   assert.equal(parseNhlSlate(JSON.stringify(broken)), null);

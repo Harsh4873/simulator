@@ -818,6 +818,40 @@ html[data-theme="light"] .pill.tone-out { background: #fde8e7; color: #b42318; }
 .score.away { color: color-mix(in srgb, var(--away, var(--text)) 30%, var(--text)); }
 .score.home { color: color-mix(in srgb, var(--home, var(--text)) 30%, var(--text)); }
 
+.nhl-score-label {
+  display: block;
+  margin: 4px 0 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.nhl-finals {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+.nhl-finals h3 { margin: 0; font-size: inherit; }
+.nhl-finals ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.nhl-finals li { white-space: nowrap; }
+.nhl-finals span { margin-left: 4px; color: var(--muted); }
+
 .win-pct {
   font-family: var(--mono);
   font-size: 1.375rem;

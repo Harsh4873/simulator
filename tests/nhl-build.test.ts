@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { chicagoDate } from '../src/date.ts';
 import type { NhlBoxGame } from '../src/nhl/boxscore.ts';
 import { parseNhlCache } from '../src/nhl/boxscore.ts';
-import { parseNhlSlate } from '../src/nhl/feed.ts';
+import { parseNhlSlate, renderNhlSlate } from '../src/nhl/feed.ts';
 import { buildNhlSlate } from '../scripts/build-nhl-slate.ts';
 import { nhlSeason, summaryOf } from './helpers/nhl-season.ts';
 
@@ -99,6 +99,13 @@ test('the NHL build reads the season once, caches its box scores and publishes t
 
     assert.equal(slate.games.length, 2 + (byDay.get(lastDay)?.length ?? 0));
     assert.ok(slate.model.validation && slate.model.validation.games > 100);
+    assert.ok(slate.model.validation.overtime && slate.model.validation.one_goal);
+    const markup = renderNhlSlate(slate, now);
+    assert.match(markup, /tied after 60 minutes in [\d.]+% of simulations and [\d.]+% of actual games/);
+    assert.match(markup, /One goal separated the teams/);
+    const invalid = structuredClone(slate);
+    invalid.model.validation!.overtime!.projected = 1.2;
+    assert.equal(parseNhlSlate(JSON.stringify(invalid)), null);
     // Whether or not this random season passes the check, every card carries a forecast (a baseline one when it misses).
     const tonightCard = slate.games.find((game) => game.id === '900001')!;
     assert.ok(tonightCard.sim);

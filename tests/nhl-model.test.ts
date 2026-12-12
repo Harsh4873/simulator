@@ -5,11 +5,14 @@ import { datesBetween, nhlStatuses, parseNhlRoster } from '../src/nhl/espn.ts';
 import { parseNhlSlate, renderNhlSlate } from '../src/nhl/feed.ts';
 import {
   assistMixFor,
+  chooseSettings,
   crps,
   fitRatings,
+  finalMarginShares,
   DEFAULT_SETTINGS,
   goalieStarts,
   IDENTITY_CALIBRATION,
+  nhlSeed,
   planGame,
   pregamePlan,
   playChance,
@@ -240,8 +243,44 @@ test('held-out game scores and ranges are invariant to changed inputs from the f
     assert.equal(rescored[field], original[field], field);
   }
   assert.deepEqual(rescored.meanGoals, original.meanGoals);
+  assert.deepEqual(rescored.overtime, original.overtime);
   assert.equal(rescored.coverage.margin, original.coverage.margin);
   assert.equal(rescored.coverage.combined, original.coverage.combined);
+});
+
+test('overtime compares regulation ties to OT and shootout finishes in the same held-out games', () => {
+  const { games } = nhlSeason(2, 8, 8);
+  const history = games.slice(0, 4);
+  const heldOut = games.slice(4);
+  heldOut[0]!.home.abbr = 'NEW'; // No previous lineup, so this game cannot be replayed.
+  heldOut[3]!.periods = 4;
+  const played = heldOut.slice(1);
+  assert.deepEqual(played.map((game) => game.periods), [5, 3, 4]);
+  const draws = 200;
+  const walk = walkForward(games, draws, [0.1], 0.5);
+  assert.equal(walk.games, played.length);
+  assert.equal(walk.oneGoal.observed, 1, 'all three games finished one goal apart');
+
+  // With one day of history there are no earlier games to fit a calibration on.
+  const { settings } = chooseSettings(history, 2);
+  let tiedAtSixty = 0;
+  for (const game of played) {
+    const plan = pregamePlan(history, game, settings);
+    const sim = simulateGame(plan.home, plan.away, game.neutral, draws, nhlSeed(game.id));
+    tiedAtSixty += sim.projection.regulation.tie;
+    assert.ok(sim.raw.margins.every((margin) => margin !== 0));
+    assert.equal(sim.raw.margins.filter((margin) => margin > 0).length / draws, sim.raw.homeWin);
+  }
+  assert.deepEqual(walk.overtime, { projected: Number((tiedAtSixty / played.length).toFixed(3)), observed: 0.667 });
+});
+
+test('the NHL historical check rejects tied finals before scoring a winner', () => {
+  const { games } = nhlSeason(4, 3, 6);
+  const game = games.at(-1)!;
+  game.home.score = game.away.score;
+  assert.equal(parseNhlSummary(summaryOf(game)), null);
+  assert.throws(() => walkForward(games, 60, [0.1]), /Tied NHL final/);
+  assert.throws(() => finalMarginShares(Float64Array.of(2, 0, -1)), /Invalid simulated NHL final margin/);
 });
 
 test('CRPS rewards a sample centered on what happened', () => {

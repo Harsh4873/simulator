@@ -45,7 +45,8 @@ test('a player found by name opens with his games and lines', (t) => {
   const html = renderSearchResults(entries, { query: player.name, open: player.key });
   assert.match(html, /search-detail/);
   assert.match(html, /SOG|SV/);
-  assert.doesNotMatch(html, /\d\.\d/, 'no long decimals');
+  assert.match(html, /<em>Avg goals<\/em> \w+ \d+\.\d · \w+ \d+\.\d/);
+  assert.doesNotMatch(html, /Sim score|\d\.\d\d/);
 });
 
 test('a team opens with each game and its box score or sim lines', (t) => {

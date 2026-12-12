@@ -13,7 +13,7 @@ export function initialSearchState(): SearchState {
   return { query: '', open: null };
 }
 
-/** Sim means and recorded lines both print as whole numbers, like the rest of the site. */
+/** Player lines and high-scoring team projections print as whole numbers. */
 export function projText(value: number | null): string {
   return value === null ? '–' : whole(value);
 }
@@ -76,7 +76,11 @@ function result(game: SearchGame): string {
 function projectionLine(game: SearchGame): string {
   const parts: string[] = [];
   if (game.win !== null) parts.push(`<span><em>Win</em> ${percent(game.win)}</span>`);
-  if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Sim score</em> ${projText(game.projTeam)}–${projText(game.projOpp)}</span>`);
+  if (game.projTeam !== null && game.projOpp !== null) {
+    parts.push(game.league === 'nhl'
+      ? `<span><em>Avg goals</em> ${escapeHtml(game.team)} ${game.projTeam.toFixed(1)} · ${escapeHtml(game.opp)} ${game.projOpp.toFixed(1)}</span>`
+      : `<span><em>Sim score</em> ${projText(game.projTeam)}–${projText(game.projOpp)}</span>`);
+  }
   return parts.length ? `<p class="search-proj">${parts.join('')}</p>` : '';
 }
 

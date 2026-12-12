@@ -228,7 +228,7 @@ export function parseNhlSummary(payload: unknown): NhlBoxGame | null {
   };
   const home = side('home');
   const away = side('away');
-  if (!home || !away || !home.players.length || !away.players.length) return null;
+  if (!home || !away || home.score === away.score || !home.players.length || !away.players.length) return null;
   const split = new Map<string, Set<string>>();
   for (const team of [home, away]) {
     const goalies = team.players.filter((line) => line.position === 'G').map((line) => line.id);

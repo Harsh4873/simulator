@@ -1,5 +1,5 @@
 import { frozenFields, frozenTag } from '../feed-freeze.ts';
-import { bookLine } from '../format.ts';
+import { whole } from '../format.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
 import { paletteStyle } from '../display.ts';
 import {
@@ -130,6 +130,8 @@ export interface NhlFeedValidation {
   combined_mae: number;
   baseline_combined_mae?: number;
   mean_goals?: { projected: number; observed: number };
+  overtime?: { projected: number; observed: number };
+  one_goal?: { projected: number; observed: number };
   goal_brier: number;
   point_brier: number;
   coverage: Partial<Record<NhlFeedStat | 'margin' | 'combined', number>>;
@@ -414,11 +416,13 @@ function validationOf(value: unknown): NhlFeedValidation | null | undefined {
   if (!row || !Number.isInteger(row.games)) return undefined;
   for (const key of ['win_brier', 'baseline_brier', 'margin_mae', 'combined_mae', 'goal_brier', 'point_brier']) if (!finite(row[key])) return undefined;
   if (row.baseline_combined_mae !== undefined && (!finite(row.baseline_combined_mae) || row.baseline_combined_mae < 0)) return undefined;
-  let meanGoals: NhlFeedValidation['mean_goals'];
-  if (row.mean_goals !== undefined) {
-    const means = record(row.mean_goals);
-    if (!means || !finite(means.projected) || !finite(means.observed) || means.projected < 0 || means.observed < 0) return undefined;
-    meanGoals = { projected: means.projected, observed: means.observed };
+  const comparisons: Pick<NhlFeedValidation, 'mean_goals' | 'overtime' | 'one_goal'> = {};
+  for (const key of ['mean_goals', 'overtime', 'one_goal'] as const) {
+    if (row[key] === undefined) continue;
+    const pair = record(row[key]);
+    const max = key === 'mean_goals' ? Infinity : 1;
+    if (!pair || !within(pair.projected, 0, max) || !within(pair.observed, 0, max)) return undefined;
+    comparisons[key] = { projected: pair.projected, observed: pair.observed };
   }
   const day = (item: unknown) => item === null || (typeof item === 'string' && DAY.test(item));
   if (!day(row.from) || !day(row.through)) return undefined;
@@ -434,7 +438,7 @@ function validationOf(value: unknown): NhlFeedValidation | null | undefined {
     margin_mae: row.margin_mae as number,
     combined_mae: row.combined_mae as number,
     ...(row.baseline_combined_mae === undefined ? {} : { baseline_combined_mae: row.baseline_combined_mae as number }),
-    ...(meanGoals ? { mean_goals: meanGoals } : {}),
+    ...comparisons,
     goal_brier: row.goal_brier as number,
     point_brier: row.point_brier as number,
     coverage,
@@ -488,8 +492,7 @@ export function parseNhlSlate(source: string): NhlFeedSlate | null {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const oneDecimal = (value: number) => String(Math.round(value));
-const whole = (value: number) => String(Math.round(value));
+const oneDecimal = (value: number) => value.toFixed(1);
 
 function statusText(game: NhlFeedGame): string {
   const status = game.status === 'in_progress' ? 'In progress' : game.status.charAt(0).toUpperCase() + game.status.slice(1);
@@ -500,8 +503,8 @@ function statusText(game: NhlFeedGame): string {
 
 function signedMargin(sim: NhlFeedSim, game: NhlFeedGame): string {
   const mean = sim.margin.mean;
-  if (Math.abs(mean) < 0.15) return 'Even';
-  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${bookLine(Math.abs(mean))}`;
+  if (Math.abs(mean) < 0.05) return 'Even';
+  return `${mean > 0 ? game.home.abbreviation : game.away.abbreviation} by ${oneDecimal(Math.abs(mean))}`;
 }
 
 function actualLine(player: NhlFeedPlayer, stat: NhlFeedStat): string {
@@ -555,11 +558,11 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
   const home = escapeHtml(game.home.abbreviation);
   const regulation = sim.regulation;
   return `<div class="nfl-sim nhl-sim" data-sim>
-    <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${escapeHtml(oneDecimal(sim.away_goals.mean))} <span class="feed-proj-dash">–</span> ${escapeHtml(oneDecimal(sim.home_goals.mean))} ${home}</span></p>
+    <p class="feed-proj-score"><span class="feed-proj-label">Avg goals</span><span class="feed-proj-line">${away} ${oneDecimal(sim.away_goals.mean)} · ${home} ${oneDecimal(sim.home_goals.mean)}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${percent(sim.home_win)}</span></p>
-    <p class="feed-proj-range">After 60 minutes: ${away} ${percent(regulation.away)} · tied ${percent(regulation.tie)} · ${home} ${percent(regulation.home)}</p>
-    <p class="feed-proj-range">Total ${escapeHtml(bookLine(sim.combined.mean))} goals · shots ${away} ${escapeHtml(oneDecimal(sim.away_shots.mean))}, ${home} ${escapeHtml(oneDecimal(sim.home_shots.mean))}</p>
+    <p class="feed-proj-range">After 60 minutes · ${away} leads ${percent(regulation.away)} · Tied ${percent(regulation.tie)} · ${home} leads ${percent(regulation.home)}</p>
+    <p class="feed-proj-range">Avg total ${oneDecimal(sim.combined.mean)} goals · shots ${away} ${oneDecimal(sim.away_shots.mean)}, ${home} ${oneDecimal(sim.home_shots.mean)}</p>
     ${playersTable(game, sim)}
   </div>`;
 }
@@ -609,7 +612,12 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const validation = slate.model.validation;
   const means = validation?.mean_goals;
   const scoring = means ? ` Average goals per game were ${means.projected.toFixed(2)} projected and ${means.observed.toFixed(2)} observed.` : '';
+  const comparison = (label: string, pair: NhlFeedValidation['overtime']) => pair
+    ? `<p>${label} in ${(pair.projected * 100).toFixed(1)}% of simulations and ${(pair.observed * 100).toFixed(1)}% of actual games.</p>` : '';
   const check = validation?.baseline_combined_mae !== undefined
-    ? `<details class="method"><summary>How accurate is this?</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}. Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
+    ? `<details class="method"><summary>How accurate is this?</summary><p>${validation.games} games, ${escapeHtml(validation.from ?? '')} to ${escapeHtml(validation.through ?? '')}.</p>
+      ${comparison('Teams were tied after 60 minutes', validation.overtime)}
+      ${comparison('One goal separated the teams at the finish', validation.one_goal)}
+      <p>Winner Brier ${validation.win_brier.toFixed(3)} versus ${validation.baseline_brier.toFixed(3)} for the prior home-win rate. Total-goal mean absolute error ${validation.combined_mae.toFixed(2)} versus ${validation.baseline_combined_mae.toFixed(2)} for the prior league mean. Lower is better.${scoring} Rosters use prior appearances. Fitted parameters were frozen before the evaluation block. Fixed scoring rules were developed with this season’s games.</p></details>` : '';
   return `${stale}${head}${windowHtml || empty}${later}${check}`;
 }

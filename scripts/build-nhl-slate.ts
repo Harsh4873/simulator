@@ -47,7 +47,7 @@ const SIM_DRAWS = 10_000;
 /** A first run reads the season's scoreboards and box scores so far; later runs read only what finished since. */
 const SCOREBOARD_DAYS_PER_RUN = 300;
 const NEW_SUMMARIES_PER_RUN = 700;
-/** The simulation is shown only with this many walk-forward games behind it, and only while it beats home ice alone. */
+/** Until the historical check has enough games and beats home ice, show the baseline forecast. */
 const MIN_BOX_GAMES = 150;
 const MIN_CHECKED_GAMES = 100;
 /** Days after today whose games are listed beneath the window. */
@@ -156,7 +156,8 @@ async function fillCache(cache: NhlCache, finished: readonly { id: string; day: 
   await pool(missing, 4, async ({ id, day }) => {
     try {
       const game = parseNhlSummary(await getJson(`${SUMMARY}?event=${id}`));
-      if (!game || game.season !== cache.season) return;
+      if (!game) throw new Error('Incomplete NHL final');
+      if (game.season !== cache.season) return;
       cache.games.push(packGame(game, cache.names));
       added += 1;
     } catch (error) {
@@ -260,6 +261,8 @@ function publishedValidation(walk: WalkForwardResult): NhlFeedValidation {
     combined_mae: walk.combinedMae,
     baseline_combined_mae: walk.baselineCombinedMae,
     mean_goals: { projected: round3(walk.meanGoals.projected), observed: round3(walk.meanGoals.observed) },
+    overtime: walk.overtime,
+    one_goal: walk.oneGoal,
     goal_brier: walk.goalBrier,
     point_brier: walk.pointBrier,
     coverage: walk.coverage,

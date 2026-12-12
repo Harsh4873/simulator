@@ -322,7 +322,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(page.session.get('simulator.sport'), 'nhl');
     const nhlText = document.querySelector('#slate')?.textContent ?? '';
     assert.match(nhlText, /Toronto Maple Leafs/);
-    assert.match(nhlText, /BOS 3/);
+    assert.match(nhlText, /BOS 2\.9 · TOR 3\.2/);
     assert.match(nhlText, /After 60 minutes/);
     assert.match(nhlText, /Auston Example/);
     assert.match(nhlText, /Keeper Example/);

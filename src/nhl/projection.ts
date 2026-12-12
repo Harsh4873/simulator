@@ -600,6 +600,21 @@ export interface SimulatedGame {
   };
 }
 
+/** Mutually exclusive outcomes after overtime, including the deciding goal in a shootout. */
+export function finalMarginShares(margins: Float64Array) {
+  let homeByTwo = 0;
+  let awayByTwo = 0;
+  let oneGoal = 0;
+  for (const value of margins) {
+    if (value >= 2) homeByTwo += 1;
+    else if (value <= -2) awayByTwo += 1;
+    else if (Math.abs(value) === 1) oneGoal += 1;
+    else throw new Error(`Invalid simulated NHL final margin ${value}`);
+  }
+  const draws = Math.max(1, margins.length);
+  return { homeByTwo: homeByTwo / draws, awayByTwo: awayByTwo / draws, oneGoal: oneGoal / draws };
+}
+
 function quantile(sorted: Float64Array | number[], q: number): number {
   if (!sorted.length) return 0;
   const position = (sorted.length - 1) * q;
@@ -1085,6 +1100,8 @@ export interface WalkForwardResult {
   /** Brier of each side's chance to win by two or more, and the share of one-goal finishes, drawn and observed. */
   puckLineBrier: number;
   oneGoal: { projected: number; observed: number };
+  /** Share tied after regulation, including games decided by shootout. */
+  overtime: { projected: number; observed: number };
   coverage: Partial<Record<NhlStat | 'margin' | 'combined', number>>;
   playerRows: number;
   goalBrier: number;
@@ -1273,6 +1290,8 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
   const puckLines: ChanceRow[] = [];
   let projectedOneGoal = 0;
   let observedOneGoal = 0;
+  let projectedOvertime = 0;
+  let observedOvertime = 0;
   for (const { game, plan, baselineWin, baselineGoals } of plans) {
     const sim = simulateGame(plan.home, plan.away, game.neutral, draws, nhlSeed(game.id), calibration, assistsPerGoal, game.season_type === 3);
     const margin = game.home.score - game.away.score;
@@ -1285,17 +1304,11 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
     baselineTotalError += Math.abs(baselineGoals - total);
     projectedGoals += sim.projection.combined.mean;
     observedGoals += total;
-    let homeByTwo = 0;
-    let awayByTwo = 0;
-    let oneGoal = 0;
-    for (const value of sim.raw.margins) {
-      if (value >= 2) homeByTwo += 1;
-      else if (value <= -2) awayByTwo += 1;
-      else if (Math.abs(value) === 1) oneGoal += 1;
-    }
-    const drawCount = Math.max(1, sim.raw.margins.length);
-    puckLines.push({ p: homeByTwo / drawCount, y: Number(margin >= 2) }, { p: awayByTwo / drawCount, y: Number(margin <= -2) });
-    projectedOneGoal += oneGoal / drawCount;
+    projectedOvertime += sim.projection.regulation.tie;
+    observedOvertime += Number(game.periods > 3);
+    const { homeByTwo, awayByTwo, oneGoal } = finalMarginShares(sim.raw.margins);
+    puckLines.push({ p: homeByTwo, y: Number(margin >= 2) }, { p: awayByTwo, y: Number(margin <= -2) });
+    projectedOneGoal += oneGoal;
     observedOneGoal += Number(Math.abs(margin) === 1);
     if (tuneSigma) scoreSum += crps(sim.raw.margins, margin) + crps(sim.raw.combined, total);
     gameRows.push({ stat: 'margin', ...sim.projection.margin, actual: margin }, { stat: 'combined', ...sim.projection.combined, actual: total });
@@ -1312,7 +1325,10 @@ function collectChecks(plans: readonly ReplayPlan[], draws: number, calibration:
       points.push({ p: player.point, y: Number(line.goals + line.assists > 0) });
     }
   }
-  return { gameRows, players, wins, baselines, goals, assists, points, scoreSum, marginError, totalError, baselineTotalError, projectedGoals, observedGoals, puckLines, projectedOneGoal, observedOneGoal };
+  return {
+    gameRows, players, wins, baselines, goals, assists, points, scoreSum, marginError, totalError, baselineTotalError,
+    projectedGoals, observedGoals, puckLines, projectedOneGoal, observedOneGoal, projectedOvertime, observedOvertime,
+  };
 }
 
 function fitReplay(history: readonly NhlBoxGame[], draws: number, sigmas: readonly number[], firstFraction: number) {
@@ -1356,6 +1372,8 @@ function fitReplay(history: readonly NhlBoxGame[], draws: number, sigmas: readon
 /** Score one later block with settings, rate noise and calibration frozen on earlier dates. Refit for future slates separately. */
 export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: readonly number[] = [0.05, 0.15, 0.25], firstFraction = 0.25): WalkForwardResult {
   const ordered = games.filter((game) => game.season_type === 2 || game.season_type === 3).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  const tied = ordered.find((game) => game.home.score === game.away.score);
+  if (tied) throw new Error(`Tied NHL final for ${tied.id}`);
   let first = Math.max(Math.floor(ordered.length * firstFraction), ordered.length - MAX_CHECKED_GAMES);
   // Keep an entire game day on one side of the boundary.
   while (first > 0 && first < ordered.length && chicagoDate(new Date(ordered[first - 1]!.start_time)) === chicagoDate(new Date(ordered[first]!.start_time))) first += 1;
@@ -1389,6 +1407,7 @@ export function walkForward(games: readonly NhlBoxGame[], draws = 800, sigmas: r
     meanGoals: { projected: checks.projectedGoals / count, observed: checks.observedGoals / count },
     puckLineBrier: Number(brier(checks.puckLines).toFixed(4)),
     oneGoal: { projected: Number((checks.projectedOneGoal / Math.max(1, count)).toFixed(3)), observed: Number((checks.observedOneGoal / Math.max(1, count)).toFixed(3)) },
+    overtime: { projected: Number((checks.projectedOvertime / Math.max(1, count)).toFixed(3)), observed: Number((checks.observedOvertime / Math.max(1, count)).toFixed(3)) },
     coverage, mae,
     playerRows: checks.goals.length,
     goalBrier: Number(brier(checks.goals).toFixed(4)),
