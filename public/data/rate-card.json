@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T01:31:19Z",
+  "generated_at": "2026-12-14T02:30:56Z",
   "date": "2026-12-13",
   "iterations": 10000,
   "model_version": "possessions-v11",
@@ -10,9 +10,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-14T01:31:19Z",
-  "generator_sha": "c0173d0c117b5e76e284f7dabf33559b06588e6f",
-  "input_hash": "23e2db8bfcd8607f9d988626a179ca5602928e26ee3ad2fe71051000668ba482",
+  "source_cutoff": "2026-12-14T02:30:56Z",
+  "generator_sha": "c37df20234d2c6a28f28dd6c94b5aeb5954fd2a7",
+  "input_hash": "bcae4fa7cf72bafcc4ea557ae7072ea744ab3f273eff3b2c948963347b79d929",
   "model_hash": "88b9d45dd69bf20c5dac8918cbd22a9b08537c7e4edf3385db49a641ed5686d3",
   "columns": [
     "min",
@@ -125839,7 +125839,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1595
-      }
+      },
+      "frozen_at": "2026-12-14T01:31:19Z"
     }
   ],
   "coverage": [
