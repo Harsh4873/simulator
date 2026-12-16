@@ -240,6 +240,7 @@ test('settlement uses the frozen probability and records a missing historical po
   const file: LedgerFile = { schema_version: 1, date: '2026-11-16', source: 'live', rows: [row] };
   const legacy = buildRecord([file]);
   assert.equal(legacy.legacyRaw, 1);
+  assert.equal(legacy.gradedUncalibrated, 1);
   assert.equal(legacy.live.over.n, 0);
   assert.equal(legacy.replayed.over.n, 1);
   row.open.issued = { at: row.open.at, pOver: 0.41, side: 'under', mapId: 'a'.repeat(64), book: row.book };
@@ -247,7 +248,9 @@ test('settlement uses the frozen probability and records a missing historical po
   assert.equal(issued.side, 'under');
   assert.equal(issued.win, false);
   assert.equal(issued.calibrated, true);
-  assert.equal(buildRecord([file]).live.under.n, 1);
+  const record = buildRecord([file]);
+  assert.equal(record.live.under.n, 1);
+  assert.equal(record.gradedUncalibrated, 0);
 });
 
 test('a player-game stays on one side of a date split, and clusters count keys', () => {
@@ -330,7 +333,6 @@ test('each fitted map is non-decreasing, and isotonic collapses at least two inp
 
 test('listing reads the live tier, and a passing pooled tier does not list on its own', () => {
   const record = buildRecord(loadLedgers());
-  assert.equal(record.gradedUncalibrated, record.settled);
   assert.ok(record.tiersLive.length > 0);
   const lean = sampleLean();
   const pooledOnly = {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildPicks, serializePicks, type Draws } from '../scripts/build-picks.ts';
 import { validateArtifact } from '../scripts/validate-artifact.mjs';
@@ -557,12 +557,13 @@ test('a large model gap is not a lean when graded gaps of that side and size hav
   assert.match(renderPropResults(score, 'p', form, player), /data-verdict="lean"/);
 });
 
-test('buildRecord without a map counts every settled lean as uncalibrated and lists from the live tier', () => {
-  const files = readdirSync('data/pick-ledger')
-    .filter((name) => name.endsWith('.json'))
-    .sort()
-    .map((name) => parseLedger(readFileSync(`data/pick-ledger/${name}`, 'utf8')));
-  const record = buildRecord(files);
+test('buildRecord counts unmapped settled leans as uncalibrated and lists from the live tier', () => {
+  const record = buildRecord([file('2026-11-02', 'live', [
+    row('1', { p: 0.3, actual: 8 }),
+    row('2', { p: 0.7, actual: 14 }),
+    row('3', { p: 0.3, void: true }),
+  ])]);
+  assert.equal(record.settled, 2);
   assert.equal(record.gradedUncalibrated, record.settled);
   assert.ok(record.tiersLive.length > 0);
   const lean: Lean = {
