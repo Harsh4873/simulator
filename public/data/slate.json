@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T00:31:26Z",
+  "generated_at": "2026-12-16T01:18:26Z",
   "date": "2026-12-15",
   "timezone": "America/Chicago",
   "games": [
@@ -373,7 +373,7 @@
       "start_time": "2026-12-16T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "24",
@@ -398,17 +398,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-16T00:31:26Z",
-          "home_spread": 4.5,
-          "home_odds": -107,
-          "away_odds": -113
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910116",
@@ -446,10 +436,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-12-16T00:31:26Z",
+          "captured_at": "2026-12-16T01:18:26Z",
           "home_spread": 2.5,
-          "home_odds": -116,
-          "away_odds": -104
+          "home_odds": -111,
+          "away_odds": -109
         }
       ]
     }
