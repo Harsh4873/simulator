@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T01:48:32Z",
+  "generated_at": "2026-12-17T02:28:34Z",
   "date": "2026-12-16",
   "timezone": "America/Chicago",
   "games": [
@@ -109,8 +109,8 @@
       "start_time": "2026-12-17T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "12",
         "name": "LA Clippers",
@@ -142,8 +142,8 @@
       "start_time": "2026-12-17T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "21",
         "name": "Phoenix Suns",
@@ -175,8 +175,8 @@
       "start_time": "2026-12-17T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "9",
         "name": "Golden State Warriors",
@@ -501,11 +501,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-17T01:48:32Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-17T02:28:34Z",
           "home_spread": 1.5,
-          "home_odds": -116,
-          "away_odds": -104
+          "home_odds": -112,
+          "away_odds": -108
         }
       ]
     }
