@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T04:41:59Z",
+  "generated_at": "2026-12-17T05:45:45Z",
   "date": "2026-12-16",
   "timezone": "America/Chicago",
   "games": [
@@ -472,8 +472,8 @@
       "start_time": "2026-12-17T02:47:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "13",
         "name": "Los Angeles Lakers",
