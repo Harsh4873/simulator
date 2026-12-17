@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T01:01:28Z",
+  "generated_at": "2026-12-17T01:48:32Z",
   "date": "2026-12-16",
   "timezone": "America/Chicago",
   "games": [
@@ -307,7 +307,7 @@
       "start_time": "2026-12-17T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "26",
@@ -340,7 +340,7 @@
       "start_time": "2026-12-17T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "14",
@@ -373,7 +373,7 @@
       "start_time": "2026-12-17T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "18",
@@ -406,7 +406,7 @@
       "start_time": "2026-12-17T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "23",
@@ -439,7 +439,7 @@
       "start_time": "2026-12-17T01:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "15",
@@ -464,17 +464,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-17T01:01:28Z",
-          "home_spread": -16.5,
-          "home_odds": -108,
-          "away_odds": -111
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910129",
@@ -512,10 +502,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2026-12-17T01:01:28Z",
+          "captured_at": "2026-12-17T01:48:32Z",
           "home_spread": 1.5,
-          "home_odds": -121,
-          "away_odds": 100
+          "home_odds": -116,
+          "away_odds": -104
         }
       ]
     }
