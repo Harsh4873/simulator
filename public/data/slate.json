@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T04:01:08Z",
+  "generated_at": "2026-12-18T05:13:26Z",
   "date": "2026-12-17",
   "timezone": "America/Chicago",
   "games": [
@@ -505,8 +505,8 @@
       "start_time": "2026-12-18T02:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "1",
         "name": "Atlanta Hawks",
