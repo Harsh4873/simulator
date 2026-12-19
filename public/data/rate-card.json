@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T01:19:50Z",
+  "generated_at": "2026-12-19T03:35:05Z",
   "date": "2026-12-18",
   "iterations": 10000,
   "model_version": "possessions-v11",
@@ -11,9 +11,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-19T01:19:50Z",
-  "generator_sha": "728312cab7084cab2e73e542ce2465fd6564ea62",
-  "input_hash": "483b05c5b2a813d21933b7995862b0854dbc91d79a6c3098589ead4702be51b9",
+  "source_cutoff": "2026-12-19T03:35:05Z",
+  "generator_sha": "e47675c33c3ec03856c98bde2a34a3f92d8923d8",
+  "input_hash": "ffd6754e4f3f622a3997fb87bdceb5d442392490f5326b13504811bb5a360c0b",
   "model_hash": "88b9d45dd69bf20c5dac8918cbd22a9b08537c7e4edf3385db49a641ed5686d3",
   "columns": [
     "min",
