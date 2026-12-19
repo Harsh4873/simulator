@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T00:31:45Z",
+  "generated_at": "2026-12-19T01:19:50Z",
   "date": "2026-12-18",
   "iterations": 10000,
   "model_version": "possessions-v11",
@@ -11,9 +11,9 @@
     "residual_covariance",
     "travel"
   ],
-  "source_cutoff": "2026-12-19T00:31:45Z",
-  "generator_sha": "725de9e7a3e0899e8b5cab4e0e8858edff5788db",
-  "input_hash": "da805e33148ccf2dd11348db51c9efe40309f25c15682633f33e474ced5634a9",
+  "source_cutoff": "2026-12-19T01:19:50Z",
+  "generator_sha": "728312cab7084cab2e73e542ce2465fd6564ea62",
+  "input_hash": "483b05c5b2a813d21933b7995862b0854dbc91d79a6c3098589ead4702be51b9",
   "model_hash": "88b9d45dd69bf20c5dac8918cbd22a9b08537c7e4edf3385db49a641ed5686d3",
   "columns": [
     "min",
@@ -89898,7 +89898,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     },
     {
       "event_id": "401910140",
@@ -99043,7 +99044,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     },
     {
       "event_id": "401910141",
@@ -107990,7 +107992,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     },
     {
       "event_id": "401910142",
@@ -117135,7 +117138,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     },
     {
       "event_id": "401910143",
@@ -126082,7 +126086,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     },
     {
       "event_id": "401910144",
@@ -135227,7 +135232,8 @@
         "timezone_coefficient": null,
         "neutral": false,
         "training_games": 1630
-      }
+      },
+      "frozen_at": "2026-12-19T00:31:45Z"
     }
   ],
   "coverage": [
