@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T22:31:24Z",
+  "generated_at": "2026-12-19T23:11:58Z",
   "date": "2026-12-19",
   "timezone": "America/Chicago",
   "games": [
@@ -406,7 +406,7 @@
       "start_time": "2026-12-19T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "22",
@@ -431,17 +431,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-19T22:31:24Z",
-          "home_spread": 4.5,
-          "home_odds": -117,
-          "away_odds": -103
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910146",
@@ -478,11 +468,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-19T22:31:24Z",
-          "home_spread": -4.5,
-          "home_odds": -105,
-          "away_odds": -115
+          "book": "DraftKings",
+          "captured_at": "2026-12-19T23:11:58Z",
+          "home_spread": -3.5,
+          "home_odds": -115,
+          "away_odds": -105
         }
       ]
     },
@@ -521,8 +511,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-19T22:31:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-19T23:11:58Z",
           "home_spread": -6.5,
           "home_odds": -110,
           "away_odds": -110
@@ -564,8 +554,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-19T22:31:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-19T23:11:58Z",
           "home_spread": -7.5,
           "home_odds": -103,
           "away_odds": -118
