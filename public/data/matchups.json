@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T19:57:30Z",
-  "input_hash": "99855e8052d8c505bba05c8b5d6dcfab9b47147149880fe04502ab323f57c311",
+  "generated_at": "2026-12-21T20:19:21Z",
+  "input_hash": "84d9c8f66f59b036c6d5f0cf4d8b6fee5cc57bc4022f92f7779b09e747628aba",
   "model_hash": "88b9d45dd69bf20c5dac8918cbd22a9b08537c7e4edf3385db49a641ed5686d3",
   "model_version": "possessions-v11",
   "calibrated": false,
@@ -707,7 +707,7 @@
             "margin": -11,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -746,7 +746,7 @@
             "margin": 6,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -796,9 +796,9 @@
             "team_score": 124,
             "opponent_score": 100,
             "margin": 24,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -958,8 +958,8 @@
             "team_score": 110,
             "opponent_score": 121,
             "margin": -11,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip; comparable, rank distance 2"
           },
@@ -1023,8 +1023,8 @@
             "team_score": 104,
             "opponent_score": 116,
             "margin": -12,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "comparable, rank distance 2"
           },
@@ -1062,8 +1062,8 @@
             "team_score": 102,
             "opponent_score": 99,
             "margin": 3,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "comparable, rank distance 2"
           },
@@ -1103,8 +1103,8 @@
             "team_score": 104,
             "opponent_score": 131,
             "margin": -27,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -1235,8 +1235,8 @@
             "margin": 6,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
-            "why": "comparable, rank distance 3"
+            "opponent_rank": 24,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401910019",
@@ -1272,10 +1272,10 @@
             "team_score": 129,
             "opponent_score": 110,
             "margin": 19,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909300",
@@ -1371,8 +1371,8 @@
             "margin": -14,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_rank": 20,
+            "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
             "event_id": "401937115",
@@ -1384,7 +1384,7 @@
             "margin": 1,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip"
           },
           {
@@ -1434,10 +1434,10 @@
             "team_score": 112,
             "opponent_score": 105,
             "margin": 7,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "last 10 before tip; comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401909334",
@@ -1449,8 +1449,8 @@
             "margin": -13,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_rank": 20,
+            "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
             "event_id": "401909311",
@@ -1460,10 +1460,10 @@
             "team_score": 101,
             "opponent_score": 111,
             "margin": -10,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909973",
@@ -1672,8 +1672,8 @@
             "margin": -12,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 24,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909900",
@@ -1696,8 +1696,8 @@
             "team_score": 121,
             "opponent_score": 111,
             "margin": 10,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "comparable, rank distance 1"
           },
@@ -1709,10 +1709,10 @@
             "team_score": 125,
             "opponent_score": 121,
             "margin": 4,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 4"
           }
         ]
       }
@@ -1795,7 +1795,7 @@
             "margin": -13,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip"
           },
           {
@@ -1806,9 +1806,9 @@
             "team_score": 101,
             "opponent_score": 116,
             "margin": -15,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip"
           },
           {
@@ -1873,8 +1873,8 @@
             "margin": -2,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 5,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909993",
@@ -1925,8 +1925,8 @@
             "margin": -13,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 5,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909913",
@@ -1949,10 +1949,10 @@
             "team_score": 105,
             "opponent_score": 136,
             "margin": -31,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "comparable, rank distance 5"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "comparable, rank distance 4"
           }
         ]
       },
@@ -1990,9 +1990,9 @@
             "team_score": 106,
             "opponent_score": 113,
             "margin": -7,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -2055,8 +2055,8 @@
             "team_score": 125,
             "opponent_score": 121,
             "margin": 4,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -2180,7 +2180,7 @@
             "margin": -12,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -2191,8 +2191,8 @@
             "team_score": 113,
             "opponent_score": 102,
             "margin": 11,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -2204,8 +2204,8 @@
             "team_score": 116,
             "opponent_score": 110,
             "margin": 6,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip; comparable, rank distance 3"
           },
@@ -2217,9 +2217,9 @@
             "team_score": 123,
             "opponent_score": 104,
             "margin": 19,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip"
           },
           {
@@ -2232,8 +2232,8 @@
             "margin": -4,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_rank": 5,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401910082",
@@ -2243,9 +2243,9 @@
             "team_score": 111,
             "opponent_score": 119,
             "margin": -8,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -2256,9 +2256,9 @@
             "team_score": 109,
             "opponent_score": 101,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -2308,10 +2308,10 @@
             "team_score": 113,
             "opponent_score": 123,
             "margin": -10,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401910014",
@@ -2351,6 +2351,19 @@
             "opponent_net": 3.393,
             "opponent_rank": 8,
             "why": "comparable, rank distance 3"
+          },
+          {
+            "event_id": "401909291",
+            "date": "2026-11-06",
+            "opponent_id": "29",
+            "opponent": "MEM",
+            "team_score": 128,
+            "opponent_score": 97,
+            "margin": 31,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909891",
@@ -2403,7 +2416,7 @@
             "margin": 7,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip"
           },
           {
@@ -2414,9 +2427,9 @@
             "team_score": 106,
             "opponent_score": 124,
             "margin": -18,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip"
           },
           {
@@ -2455,7 +2468,7 @@
             "margin": 9,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -2479,10 +2492,10 @@
             "team_score": 100,
             "opponent_score": 105,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910056",
@@ -2494,8 +2507,8 @@
             "margin": 24,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "last 10 before tip; comparable, rank distance 3"
+            "opponent_rank": 10,
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401909330",
@@ -2589,8 +2602,8 @@
             "team_score": 106,
             "opponent_score": 93,
             "margin": 13,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -2602,8 +2615,8 @@
             "team_score": 117,
             "opponent_score": 113,
             "margin": 4,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -2641,9 +2654,9 @@
             "team_score": 109,
             "opponent_score": 91,
             "margin": 18,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -2667,8 +2680,8 @@
             "team_score": 120,
             "opponent_score": 109,
             "margin": 11,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -2706,8 +2719,8 @@
             "team_score": 123,
             "opponent_score": 107,
             "margin": 16,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "comparable, rank distance 5"
           },
@@ -2745,8 +2758,8 @@
             "team_score": 110,
             "opponent_score": 102,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "comparable, rank distance 2"
           }
@@ -2773,8 +2786,8 @@
             "team_score": 112,
             "opponent_score": 123,
             "margin": -11,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -2788,7 +2801,7 @@
             "margin": -1,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip"
           },
           {
@@ -2801,8 +2814,8 @@
             "margin": -8,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_rank": 5,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910103",
@@ -2812,8 +2825,8 @@
             "team_score": 122,
             "opponent_score": 110,
             "margin": 12,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -2825,9 +2838,9 @@
             "team_score": 116,
             "opponent_score": 121,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -2853,8 +2866,8 @@
             "margin": -6,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_rank": 5,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910067",
@@ -2864,8 +2877,8 @@
             "team_score": 113,
             "opponent_score": 105,
             "margin": 8,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -2929,10 +2942,10 @@
             "team_score": 111,
             "opponent_score": 142,
             "margin": -31,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909293",
@@ -2955,10 +2968,10 @@
             "team_score": 135,
             "opponent_score": 134,
             "margin": 1,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "comparable, rank distance 4"
           }
         ]
       }
@@ -2987,8 +3000,8 @@
             "team_score": 118,
             "opponent_score": 109,
             "margin": 9,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -3000,9 +3013,9 @@
             "team_score": 108,
             "opponent_score": 120,
             "margin": -12,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip"
           },
           {
@@ -3013,9 +3026,9 @@
             "team_score": 106,
             "opponent_score": 108,
             "margin": -2,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -3041,7 +3054,7 @@
             "margin": 17,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -3065,10 +3078,10 @@
             "team_score": 97,
             "opponent_score": 89,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910062",
@@ -3080,7 +3093,7 @@
             "margin": 13,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip"
           },
           {
@@ -3117,8 +3130,8 @@
             "team_score": 105,
             "opponent_score": 93,
             "margin": 12,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "comparable, rank distance 1"
           },
@@ -3132,8 +3145,8 @@
             "margin": -5,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "comparable, rank distance 5"
+            "opponent_rank": 5,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909088",
@@ -3171,8 +3184,8 @@
             "team_score": 144,
             "opponent_score": 129,
             "margin": 15,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -3184,8 +3197,8 @@
             "team_score": 119,
             "opponent_score": 114,
             "margin": 5,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip"
           },
@@ -3197,8 +3210,8 @@
             "team_score": 134,
             "opponent_score": 103,
             "margin": 31,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip"
           },
@@ -3210,9 +3223,9 @@
             "team_score": 115,
             "opponent_score": 105,
             "margin": 10,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -3223,8 +3236,8 @@
             "team_score": 94,
             "opponent_score": 84,
             "margin": 10,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip; comparable, rank distance 5"
           },
@@ -3236,10 +3249,10 @@
             "team_score": 111,
             "opponent_score": 97,
             "margin": 14,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401909452",
@@ -3264,7 +3277,7 @@
             "margin": 6,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -3277,8 +3290,8 @@
             "margin": 24,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "last 10 before tip"
+            "opponent_rank": 12,
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910052",
@@ -3288,23 +3301,23 @@
             "team_score": 105,
             "opponent_score": 126,
             "margin": -21,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
-            "event_id": "401909330",
-            "date": "2026-11-27",
-            "opponent_id": "1",
-            "opponent": "ATL",
-            "team_score": 86,
-            "opponent_score": 87,
-            "margin": -1,
+            "event_id": "401909989",
+            "date": "2026-11-15",
+            "opponent_id": "6",
+            "opponent": "DAL",
+            "team_score": 131,
+            "opponent_score": 94,
+            "margin": 37,
             "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "comparable, rank distance 4"
+            "opponent_net": 2.074,
+            "opponent_rank": 12,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909916",
@@ -3314,8 +3327,8 @@
             "team_score": 93,
             "opponent_score": 109,
             "margin": -16,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "comparable, rank distance 4"
           },
@@ -3329,8 +3342,8 @@
             "margin": 4,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "comparable, rank distance 2"
+            "opponent_rank": 10,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909088",
@@ -3372,8 +3385,8 @@
             "team_score": 112,
             "opponent_score": 115,
             "margin": -3,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -3398,9 +3411,9 @@
             "team_score": 129,
             "opponent_score": 135,
             "margin": -6,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -3411,8 +3424,8 @@
             "team_score": 116,
             "opponent_score": 106,
             "margin": 10,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -3426,7 +3439,7 @@
             "margin": 25,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip"
           },
           {
@@ -3437,8 +3450,8 @@
             "team_score": 120,
             "opponent_score": 119,
             "margin": 1,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -3450,8 +3463,8 @@
             "team_score": 110,
             "opponent_score": 114,
             "margin": -4,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip; comparable, rank distance 2"
           },
@@ -3489,8 +3502,8 @@
             "team_score": 129,
             "opponent_score": 110,
             "margin": 19,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -3502,8 +3515,8 @@
             "team_score": 94,
             "opponent_score": 115,
             "margin": -21,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 4"
           },
@@ -3515,8 +3528,8 @@
             "team_score": 138,
             "opponent_score": 87,
             "margin": 51,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 4"
           },
@@ -3556,10 +3569,10 @@
             "team_score": 113,
             "opponent_score": 119,
             "margin": -6,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "last 10 before tip; comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
             "event_id": "401910128",
@@ -3569,8 +3582,8 @@
             "team_score": 111,
             "opponent_score": 122,
             "margin": -11,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -3584,8 +3597,8 @@
             "margin": -15,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_rank": 12,
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910090",
@@ -3595,9 +3608,9 @@
             "team_score": 103,
             "opponent_score": 136,
             "margin": -33,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -3608,8 +3621,8 @@
             "team_score": 119,
             "opponent_score": 130,
             "margin": -11,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip; comparable, rank distance 3"
           },
@@ -3621,8 +3634,8 @@
             "team_score": 109,
             "opponent_score": 136,
             "margin": -27,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -3636,7 +3649,7 @@
             "margin": 11,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip"
           },
           {
@@ -3647,8 +3660,8 @@
             "team_score": 132,
             "opponent_score": 125,
             "margin": 7,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -3660,10 +3673,10 @@
             "team_score": 119,
             "opponent_score": 111,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401909327",
@@ -3686,8 +3699,8 @@
             "team_score": 116,
             "opponent_score": 111,
             "margin": 5,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "comparable, rank distance 3"
           },
@@ -3701,8 +3714,21 @@
             "margin": -3,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
-            "why": "comparable, rank distance 1"
+            "opponent_rank": 19,
+            "why": "comparable, rank distance 2"
+          },
+          {
+            "event_id": "401909992",
+            "date": "2026-11-15",
+            "opponent_id": "1",
+            "opponent": "ATL",
+            "team_score": 106,
+            "opponent_score": 113,
+            "margin": -7,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909297",
@@ -3725,8 +3751,8 @@
             "team_score": 107,
             "opponent_score": 121,
             "margin": -14,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "comparable, rank distance 3"
           }
@@ -3740,7 +3766,7 @@
         "team_id": "11",
         "games_before_tip": 27,
         "mean_margin": -0.148,
-        "rank": 15,
+        "rank": 16,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -3770,9 +3796,9 @@
             "team_score": 129,
             "opponent_score": 106,
             "margin": 23,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 15,
             "why": "last 10 before tip"
           },
           {
@@ -3783,8 +3809,8 @@
             "team_score": 122,
             "opponent_score": 108,
             "margin": 14,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip"
           },
@@ -3796,8 +3822,8 @@
             "team_score": 105,
             "opponent_score": 106,
             "margin": -1,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 2"
           },
@@ -3809,9 +3835,9 @@
             "team_score": 138,
             "opponent_score": 110,
             "margin": 28,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
           },
           {
@@ -3822,9 +3848,9 @@
             "team_score": 127,
             "opponent_score": 119,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -3835,8 +3861,8 @@
             "team_score": 124,
             "opponent_score": 107,
             "margin": 17,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -3863,7 +3889,7 @@
             "margin": -24,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -3874,9 +3900,9 @@
             "team_score": 125,
             "opponent_score": 120,
             "margin": 5,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
             "why": "last 10 before tip"
           },
           {
@@ -3887,8 +3913,8 @@
             "team_score": 114,
             "opponent_score": 101,
             "margin": 13,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "comparable, rank distance 2"
           },
@@ -3900,10 +3926,10 @@
             "team_score": 90,
             "opponent_score": 98,
             "margin": -8,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909872",
@@ -3913,8 +3939,8 @@
             "team_score": 102,
             "opponent_score": 110,
             "margin": -8,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "comparable, rank distance 1"
           },
@@ -3926,10 +3952,10 @@
             "team_score": 136,
             "opponent_score": 109,
             "margin": 27,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909839",
@@ -3939,8 +3965,8 @@
             "team_score": 123,
             "opponent_score": 120,
             "margin": 3,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 3"
           }
@@ -3967,10 +3993,10 @@
             "team_score": 106,
             "opponent_score": 117,
             "margin": -11,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401910118",
@@ -3982,7 +4008,7 @@
             "margin": -23,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -3993,8 +4019,8 @@
             "team_score": 106,
             "opponent_score": 111,
             "margin": -5,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -4006,8 +4032,8 @@
             "team_score": 113,
             "opponent_score": 127,
             "margin": -14,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -4045,10 +4071,10 @@
             "team_score": 104,
             "opponent_score": 94,
             "margin": 10,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401910059",
@@ -4058,10 +4084,10 @@
             "team_score": 103,
             "opponent_score": 105,
             "margin": -2,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 15,
+            "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
             "event_id": "401909335",
@@ -4071,8 +4097,8 @@
             "team_score": 104,
             "opponent_score": 105,
             "margin": -1,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -4084,9 +4110,9 @@
             "team_score": 97,
             "opponent_score": 115,
             "margin": -18,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -4099,8 +4125,8 @@
             "margin": -10,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "comparable, rank distance 2"
+            "opponent_rank": 12,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909304",
@@ -4110,10 +4136,10 @@
             "team_score": 113,
             "opponent_score": 112,
             "margin": 1,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909962",
@@ -4123,23 +4149,10 @@
             "team_score": 110,
             "opponent_score": 133,
             "margin": -23,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 5"
-          },
-          {
-            "event_id": "401909935",
-            "date": "2026-11-04",
-            "opponent_id": "14",
-            "opponent": "MIA",
-            "team_score": 116,
-            "opponent_score": 117,
-            "margin": -1,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909920",
@@ -4149,10 +4162,36 @@
             "team_score": 118,
             "opponent_score": 125,
             "margin": -7,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
+            "why": "comparable, rank distance 2"
+          },
+          {
+            "event_id": "401909905",
+            "date": "2026-11-01",
+            "opponent_id": "9",
+            "opponent": "GS",
+            "team_score": 112,
+            "opponent_score": 124,
+            "margin": -12,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 15,
             "why": "comparable, rank distance 1"
+          },
+          {
+            "event_id": "401909865",
+            "date": "2026-10-25",
+            "opponent_id": "25",
+            "opponent": "OKC",
+            "team_score": 101,
+            "opponent_score": 108,
+            "margin": -7,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "comparable, rank distance 5"
           }
         ]
       }
@@ -4164,7 +4203,7 @@
         "team_id": "20",
         "games_before_tip": 28,
         "mean_margin": -0.893,
-        "rank": 18,
+        "rank": 19,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -4183,7 +4222,7 @@
             "margin": 3,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip"
           },
           {
@@ -4196,7 +4235,7 @@
             "margin": -32,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -4209,7 +4248,7 @@
             "margin": -18,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -4220,8 +4259,8 @@
             "team_score": 93,
             "opponent_score": 110,
             "margin": -17,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip"
           },
@@ -4233,9 +4272,9 @@
             "team_score": 98,
             "opponent_score": 107,
             "margin": -9,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -4248,7 +4287,7 @@
             "margin": 16,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
@@ -4259,9 +4298,9 @@
             "team_score": 103,
             "opponent_score": 97,
             "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -4272,8 +4311,8 @@
             "team_score": 93,
             "opponent_score": 131,
             "margin": -38,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -4285,8 +4324,8 @@
             "team_score": 111,
             "opponent_score": 87,
             "margin": 24,
-            "opponent_games": 27,
-            "opponent_net": -0.148,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
             "opponent_rank": 15,
             "why": "last 10 before tip"
           },
@@ -4298,10 +4337,23 @@
             "team_score": 111,
             "opponent_score": 104,
             "margin": 7,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
+          },
+          {
+            "event_id": "401910023",
+            "date": "2026-11-21",
+            "opponent_id": "15",
+            "opponent": "MIL",
+            "team_score": 132,
+            "opponent_score": 129,
+            "margin": 3,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
+            "opponent_rank": 29,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909997",
@@ -4311,9 +4363,9 @@
             "team_score": 135,
             "opponent_score": 123,
             "margin": 12,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "comparable, rank distance 1"
           },
           {
@@ -4327,7 +4379,7 @@
             "opponent_games": 28,
             "opponent_net": -4.179,
             "opponent_rank": 22,
-            "why": "comparable, rank distance 1"
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909289",
@@ -4337,10 +4389,10 @@
             "team_score": 95,
             "opponent_score": 119,
             "margin": -24,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
-            "why": "comparable, rank distance 2"
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909912",
@@ -4353,7 +4405,7 @@
             "opponent_games": 28,
             "opponent_net": -4.179,
             "opponent_rank": 22,
-            "why": "comparable, rank distance 1"
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909897",
@@ -4365,21 +4417,21 @@
             "margin": 5,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "comparable, rank distance 0"
           },
           {
-            "event_id": "401909093",
-            "date": "2026-10-22",
-            "opponent_id": "5",
-            "opponent": "CLE",
-            "team_score": 114,
-            "opponent_score": 106,
-            "margin": 8,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
-            "opponent_rank": 21,
-            "why": "comparable, rank distance 2"
+            "event_id": "401909855",
+            "date": "2026-10-24",
+            "opponent_id": "15",
+            "opponent": "MIL",
+            "team_score": 127,
+            "opponent_score": 116,
+            "margin": 11,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
+            "opponent_rank": 29,
+            "why": "comparable, rank distance 5"
           }
         ]
       },
@@ -4387,7 +4439,7 @@
         "team_id": "30",
         "games_before_tip": 27,
         "mean_margin": -5.111,
-        "rank": 23,
+        "rank": 24,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -4417,9 +4469,9 @@
             "team_score": 121,
             "opponent_score": 109,
             "margin": 12,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
             "why": "last 10 before tip"
           },
           {
@@ -4430,8 +4482,8 @@
             "team_score": 109,
             "opponent_score": 86,
             "margin": 23,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip"
           },
@@ -4443,10 +4495,10 @@
             "team_score": 110,
             "opponent_score": 99,
             "margin": 11,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910091",
@@ -4456,8 +4508,8 @@
             "team_score": 96,
             "opponent_score": 90,
             "margin": 6,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip"
           },
@@ -4471,7 +4523,7 @@
             "margin": -11,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip"
           },
           {
@@ -4482,10 +4534,10 @@
             "team_score": 111,
             "opponent_score": 117,
             "margin": -6,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910078",
@@ -4495,8 +4547,8 @@
             "team_score": 99,
             "opponent_score": 105,
             "margin": -6,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
+            "opponent_games": 30,
+            "opponent_net": 9.333,
             "opponent_rank": 1,
             "why": "last 10 before tip"
           },
@@ -4508,8 +4560,8 @@
             "team_score": 115,
             "opponent_score": 103,
             "margin": 12,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip"
           },
@@ -4521,10 +4573,10 @@
             "team_score": 116,
             "opponent_score": 118,
             "margin": -2,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "last 10 before tip"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401909318",
@@ -4537,7 +4589,7 @@
             "opponent_games": 28,
             "opponent_net": -4.179,
             "opponent_rank": 22,
-            "why": "comparable, rank distance 4"
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909979",
@@ -4547,10 +4599,10 @@
             "team_score": 96,
             "opponent_score": 101,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 1"
           },
           {
             "event_id": "401909953",
@@ -4560,10 +4612,23 @@
             "team_score": 124,
             "opponent_score": 112,
             "margin": 12,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
-            "why": "comparable, rank distance 3"
+            "why": "comparable, rank distance 2"
+          },
+          {
+            "event_id": "401909925",
+            "date": "2026-11-04",
+            "opponent_id": "17",
+            "opponent": "BKN",
+            "team_score": 104,
+            "opponent_score": 114,
+            "margin": -10,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909897",
@@ -4575,7 +4640,7 @@
             "margin": -5,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "comparable, rank distance 0"
           }
         ]
@@ -4588,7 +4653,7 @@
         "team_id": "18",
         "games_before_tip": 28,
         "mean_margin": 2.786,
-        "rank": 9,
+        "rank": 10,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -4605,8 +4670,8 @@
             "team_score": 105,
             "opponent_score": 108,
             "margin": -3,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 5"
           },
@@ -4618,8 +4683,8 @@
             "team_score": 114,
             "opponent_score": 113,
             "margin": 1,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -4631,8 +4696,8 @@
             "team_score": 113,
             "opponent_score": 107,
             "margin": 6,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -4644,9 +4709,9 @@
             "team_score": 98,
             "opponent_score": 104,
             "margin": -6,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
           },
           {
@@ -4659,8 +4724,8 @@
             "margin": 11,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_rank": 24,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401937099",
@@ -4670,8 +4735,8 @@
             "team_score": 112,
             "opponent_score": 115,
             "margin": -3,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 5"
           },
@@ -4683,8 +4748,8 @@
             "team_score": 103,
             "opponent_score": 114,
             "margin": -11,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "last 10 before tip"
           },
@@ -4709,9 +4774,9 @@
             "team_score": 108,
             "opponent_score": 132,
             "margin": -24,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -4722,9 +4787,9 @@
             "team_score": 105,
             "opponent_score": 108,
             "margin": -3,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
           },
           {
@@ -4735,8 +4800,8 @@
             "team_score": 121,
             "opponent_score": 102,
             "margin": 19,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "comparable, rank distance 0"
           },
@@ -4748,8 +4813,8 @@
             "team_score": 107,
             "opponent_score": 115,
             "margin": -8,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "comparable, rank distance 0"
           },
@@ -4761,8 +4826,8 @@
             "team_score": 109,
             "opponent_score": 97,
             "margin": 12,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "comparable, rank distance 0"
           }
@@ -4770,17 +4835,30 @@
       },
       "home": {
         "team_id": "5",
-        "games_before_tip": 28,
-        "mean_margin": -2.536,
+        "games_before_tip": 29,
+        "mean_margin": -2.31,
         "rank": 21,
         "form": {
-          "tag": "margin-collapse",
+          "tag": "no-tag",
           "games": 10,
-          "mean_margin": -9.7,
-          "losses": 8,
+          "mean_margin": -7.4,
+          "losses": 7,
           "close_losses_to_strong": 2
         },
         "rows": [
+          {
+            "event_id": "401910152",
+            "date": "2026-12-20",
+            "opponent_id": "26",
+            "opponent": "UTAH",
+            "team_score": 119,
+            "opponent_score": 115,
+            "margin": 4,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
+            "opponent_rank": 27,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910138",
             "date": "2026-12-18",
@@ -4789,10 +4867,10 @@
             "team_score": 109,
             "opponent_score": 118,
             "margin": -9,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910121",
@@ -4804,7 +4882,7 @@
             "margin": 18,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -4815,8 +4893,8 @@
             "team_score": 113,
             "opponent_score": 117,
             "margin": -4,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -4828,9 +4906,9 @@
             "team_score": 106,
             "opponent_score": 116,
             "margin": -10,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
@@ -4841,9 +4919,9 @@
             "team_score": 89,
             "opponent_score": 139,
             "margin": -50,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -4856,7 +4934,7 @@
             "margin": -13,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -4880,10 +4958,10 @@
             "team_score": 107,
             "opponent_score": 124,
             "margin": -17,
-            "opponent_games": 27,
-            "opponent_net": -0.148,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
             "opponent_rank": 15,
-            "why": "last 10 before tip"
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910054",
@@ -4893,9 +4971,9 @@
             "team_score": 119,
             "opponent_score": 124,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -4908,8 +4986,21 @@
             "margin": -19,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "last 10 before tip; comparable, rank distance 0"
+            "opponent_rank": 10,
+            "why": "comparable, rank distance 0"
+          },
+          {
+            "event_id": "401909307",
+            "date": "2026-11-20",
+            "opponent_id": "11",
+            "opponent": "IND",
+            "team_score": 128,
+            "opponent_score": 119,
+            "margin": 9,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
+            "opponent_rank": 15,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401910007",
@@ -4919,9 +5010,9 @@
             "team_score": 121,
             "opponent_score": 124,
             "margin": -3,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "comparable, rank distance 4"
           },
           {
@@ -4934,34 +5025,8 @@
             "margin": 10,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "comparable, rank distance 4"
-          },
-          {
-            "event_id": "401909298",
-            "date": "2026-11-13",
-            "opponent_id": "14",
-            "opponent": "MIA",
-            "team_score": 121,
-            "opponent_score": 133,
-            "margin": -12,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "comparable, rank distance 1"
-          },
-          {
-            "event_id": "401909967",
-            "date": "2026-11-11",
-            "opponent_id": "18",
-            "opponent": "NY",
-            "team_score": 115,
-            "opponent_score": 107,
-            "margin": 8,
-            "opponent_games": 28,
-            "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "comparable, rank distance 0"
+            "opponent_rank": 12,
+            "why": "comparable, rank distance 2"
           }
         ]
       }
@@ -4971,17 +5036,30 @@
       "verdict": "NO BET",
       "away": {
         "team_id": "23",
-        "games_before_tip": 26,
-        "mean_margin": -11.346,
+        "games_before_tip": 27,
+        "mean_margin": -11.37,
         "rank": 30,
         "form": {
           "tag": "margin-collapse",
           "games": 10,
-          "mean_margin": -9.8,
+          "mean_margin": -9.4,
           "losses": 8,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910153",
+            "date": "2026-12-20",
+            "opponent_id": "14",
+            "opponent": "MIA",
+            "team_score": 107,
+            "opponent_score": 119,
+            "margin": -12,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910143",
             "date": "2026-12-18",
@@ -4990,8 +5068,8 @@
             "team_score": 123,
             "opponent_score": 112,
             "margin": 11,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -5003,10 +5081,10 @@
             "team_score": 102,
             "opponent_score": 113,
             "margin": -11,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401910103",
@@ -5016,8 +5094,8 @@
             "team_score": 110,
             "opponent_score": 122,
             "margin": -12,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -5044,7 +5122,7 @@
             "margin": -13,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
+            "opponent_rank": 20,
             "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
@@ -5055,10 +5133,10 @@
             "team_score": 101,
             "opponent_score": 116,
             "margin": -15,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
             "event_id": "401910067",
@@ -5068,8 +5146,8 @@
             "team_score": 105,
             "opponent_score": 113,
             "margin": -8,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -5094,23 +5172,10 @@
             "team_score": 110,
             "opponent_score": 129,
             "margin": -19,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip; comparable, rank distance 1"
-          },
-          {
-            "event_id": "401910045",
-            "date": "2026-11-23",
-            "opponent_id": "24",
-            "opponent": "SA",
-            "team_score": 107,
-            "opponent_score": 123,
-            "margin": -16,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
-            "opponent_rank": 2,
-            "why": "last 10 before tip"
           },
           {
             "event_id": "401910018",
@@ -5120,23 +5185,10 @@
             "team_score": 107,
             "opponent_score": 128,
             "margin": -21,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 4"
-          },
-          {
-            "event_id": "401909993",
-            "date": "2026-11-15",
-            "opponent_id": "25",
-            "opponent": "OKC",
-            "team_score": 103,
-            "opponent_score": 125,
-            "margin": -22,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 1"
           },
           {
             "event_id": "401909964",
@@ -5148,7 +5200,7 @@
             "margin": -7,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "comparable, rank distance 0"
           },
           {
@@ -5161,8 +5213,8 @@
             "margin": 15,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "comparable, rank distance 3"
+            "opponent_rank": 12,
+            "why": "comparable, rank distance 5"
           }
         ]
       },
@@ -5170,7 +5222,7 @@
         "team_id": "19",
         "games_before_tip": 27,
         "mean_margin": -0.296,
-        "rank": 16,
+        "rank": 17,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -5187,9 +5239,9 @@
             "team_score": 91,
             "opponent_score": 99,
             "margin": -8,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -5200,9 +5252,9 @@
             "team_score": 101,
             "opponent_score": 97,
             "margin": 4,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -5213,8 +5265,8 @@
             "team_score": 112,
             "opponent_score": 130,
             "margin": -18,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -5228,7 +5280,7 @@
             "margin": 32,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -5241,7 +5293,7 @@
             "margin": 18,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -5265,8 +5317,8 @@
             "team_score": 118,
             "opponent_score": 105,
             "margin": 13,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -5280,7 +5332,7 @@
             "margin": 8,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip"
           },
           {
@@ -5291,8 +5343,8 @@
             "team_score": 108,
             "opponent_score": 101,
             "margin": 7,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip"
           },
@@ -5304,8 +5356,8 @@
             "team_score": 116,
             "opponent_score": 91,
             "margin": 25,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -5317,8 +5369,8 @@
             "team_score": 96,
             "opponent_score": 116,
             "margin": -20,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "comparable, rank distance 4"
           },
@@ -5330,8 +5382,8 @@
             "team_score": 107,
             "opponent_score": 99,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "comparable, rank distance 1"
           },
@@ -5343,8 +5395,8 @@
             "team_score": 123,
             "opponent_score": 108,
             "margin": 15,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "comparable, rank distance 3"
           },
@@ -5356,8 +5408,8 @@
             "team_score": 107,
             "opponent_score": 100,
             "margin": 7,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "comparable, rank distance 0"
           },
@@ -5369,8 +5421,8 @@
             "team_score": 94,
             "opponent_score": 103,
             "margin": -9,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "comparable, rank distance 4"
           }
@@ -5403,7 +5455,7 @@
             "margin": 11,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -5414,8 +5466,8 @@
             "team_score": 108,
             "opponent_score": 100,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": -0.148,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
             "opponent_rank": 15,
             "why": "last 10 before tip"
           },
@@ -5429,8 +5481,8 @@
             "margin": -9,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_rank": 20,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910097",
@@ -5440,9 +5492,9 @@
             "team_score": 114,
             "opponent_score": 121,
             "margin": -7,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -5455,7 +5507,7 @@
             "margin": -34,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip"
           },
           {
@@ -5466,9 +5518,9 @@
             "team_score": 88,
             "opponent_score": 102,
             "margin": -14,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -5479,10 +5531,10 @@
             "team_score": 118,
             "opponent_score": 109,
             "margin": 9,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
-            "why": "last 10 before tip; comparable, rank distance 3"
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401910074",
@@ -5505,10 +5557,10 @@
             "team_score": 112,
             "opponent_score": 109,
             "margin": 3,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
-            "why": "last 10 before tip; comparable, rank distance 1"
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401909336",
@@ -5518,23 +5570,23 @@
             "team_score": 116,
             "opponent_score": 94,
             "margin": 22,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
-            "event_id": "401910020",
-            "date": "2026-11-19",
-            "opponent_id": "15",
-            "opponent": "MIL",
-            "team_score": 124,
-            "opponent_score": 114,
-            "margin": 10,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
-            "opponent_rank": 29,
-            "why": "comparable, rank distance 5"
+            "event_id": "401910037",
+            "date": "2026-11-23",
+            "opponent_id": "20",
+            "opponent": "PHI",
+            "team_score": 128,
+            "opponent_score": 111,
+            "margin": 17,
+            "opponent_games": 28,
+            "opponent_net": -0.893,
+            "opponent_rank": 19,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909932",
@@ -5544,10 +5596,10 @@
             "team_score": 132,
             "opponent_score": 119,
             "margin": 13,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909918",
@@ -5559,8 +5611,8 @@
             "margin": 8,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
-            "why": "comparable, rank distance 5"
+            "opponent_rank": 20,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909896",
@@ -5570,26 +5622,39 @@
             "team_score": 112,
             "opponent_score": 90,
             "margin": 22,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
-            "why": "comparable, rank distance 3"
+            "why": "comparable, rank distance 4"
           }
         ]
       },
       "home": {
         "team_id": "17",
-        "games_before_tip": 27,
-        "mean_margin": -5.407,
-        "rank": 24,
+        "games_before_tip": 28,
+        "mean_margin": -5.107,
+        "rank": 23,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": -0.8,
-          "losses": 5,
+          "mean_margin": 1.9,
+          "losses": 4,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910149",
+            "date": "2026-12-20",
+            "opponent_id": "27",
+            "opponent": "WSH",
+            "team_score": 105,
+            "opponent_score": 102,
+            "margin": 3,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
+            "opponent_rank": 26,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910137",
             "date": "2026-12-18",
@@ -5600,7 +5665,7 @@
             "margin": -4,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -5613,8 +5678,8 @@
             "margin": -6,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_rank": 12,
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401910105",
@@ -5624,8 +5689,8 @@
             "team_score": 108,
             "opponent_score": 106,
             "margin": 2,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -5637,8 +5702,8 @@
             "team_score": 105,
             "opponent_score": 115,
             "margin": -10,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
+            "opponent_games": 30,
+            "opponent_net": 9.333,
             "opponent_rank": 1,
             "why": "last 10 before tip"
           },
@@ -5650,8 +5715,8 @@
             "team_score": 121,
             "opponent_score": 116,
             "margin": 5,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -5676,10 +5741,10 @@
             "team_score": 119,
             "opponent_score": 111,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910063",
@@ -5689,10 +5754,10 @@
             "team_score": 101,
             "opponent_score": 109,
             "margin": -8,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910047",
@@ -5704,20 +5769,7 @@
             "margin": 2,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
-            "why": "last 10 before tip"
-          },
-          {
-            "event_id": "401909329",
-            "date": "2026-11-27",
-            "opponent_id": "28",
-            "opponent": "TOR",
-            "team_score": 100,
-            "opponent_score": 124,
-            "margin": -24,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
-            "opponent_rank": 14,
+            "opponent_rank": 24,
             "why": "last 10 before tip"
           },
           {
@@ -5741,10 +5793,10 @@
             "team_score": 110,
             "opponent_score": 129,
             "margin": -19,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909948",
@@ -5756,8 +5808,8 @@
             "margin": -37,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
-            "why": "comparable, rank distance 5"
+            "opponent_rank": 12,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909939",
@@ -5767,10 +5819,10 @@
             "team_score": 121,
             "opponent_score": 124,
             "margin": -3,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "comparable, rank distance 5"
           }
         ]
       }
@@ -5801,7 +5853,7 @@
             "margin": -21,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
@@ -5812,8 +5864,8 @@
             "team_score": 111,
             "opponent_score": 107,
             "margin": 4,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -5825,8 +5877,8 @@
             "team_score": 131,
             "opponent_score": 96,
             "margin": 35,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -5838,9 +5890,9 @@
             "team_score": 120,
             "opponent_score": 125,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip; comparable, rank distance 0"
           },
           {
@@ -5851,8 +5903,8 @@
             "team_score": 115,
             "opponent_score": 107,
             "margin": 8,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -5866,7 +5918,7 @@
             "margin": 5,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
+            "opponent_rank": 17,
             "why": "last 10 before tip"
           },
           {
@@ -5877,9 +5929,9 @@
             "team_score": 91,
             "opponent_score": 118,
             "margin": -27,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -5890,8 +5942,8 @@
             "team_score": 104,
             "opponent_score": 116,
             "margin": -12,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -5905,7 +5957,7 @@
             "margin": 6,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -5916,10 +5968,23 @@
             "team_score": 108,
             "opponent_score": 107,
             "margin": 1,
-            "opponent_games": 27,
-            "opponent_net": -0.148,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
             "opponent_rank": 15,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "why": "last 10 before tip"
+          },
+          {
+            "event_id": "401909984",
+            "date": "2026-11-14",
+            "opponent_id": "16",
+            "opponent": "MIN",
+            "team_score": 117,
+            "opponent_score": 106,
+            "margin": 11,
+            "opponent_games": 29,
+            "opponent_net": 7.517,
+            "opponent_rank": 4,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909299",
@@ -5929,10 +5994,10 @@
             "team_score": 125,
             "opponent_score": 117,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909926",
@@ -5944,7 +6009,7 @@
             "margin": -30,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "comparable, rank distance 1"
           },
           {
@@ -5957,7 +6022,7 @@
             "margin": -6,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "comparable, rank distance 1"
           },
           {
@@ -5968,26 +6033,39 @@
             "team_score": 92,
             "opponent_score": 135,
             "margin": -43,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
-            "why": "comparable, rank distance 4"
+            "why": "comparable, rank distance 5"
           }
         ]
       },
       "home": {
         "team_id": "14",
-        "games_before_tip": 27,
-        "mean_margin": 2.481,
-        "rank": 10,
+        "games_before_tip": 28,
+        "mean_margin": 2.821,
+        "rank": 9,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": 5.4,
+          "mean_margin": 6.3,
           "losses": 2,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910153",
+            "date": "2026-12-20",
+            "opponent_id": "23",
+            "opponent": "SAC",
+            "team_score": 119,
+            "opponent_score": 107,
+            "margin": 12,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
+            "opponent_rank": 30,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910134",
             "date": "2026-12-18",
@@ -5996,8 +6074,8 @@
             "team_score": 117,
             "opponent_score": 106,
             "margin": 11,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip"
           },
@@ -6009,9 +6087,9 @@
             "team_score": 106,
             "opponent_score": 113,
             "margin": -7,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -6037,7 +6115,7 @@
             "margin": 6,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip"
           },
           {
@@ -6048,8 +6126,8 @@
             "team_score": 139,
             "opponent_score": 89,
             "margin": 50,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -6061,8 +6139,8 @@
             "team_score": 110,
             "opponent_score": 138,
             "margin": -28,
-            "opponent_games": 27,
-            "opponent_net": -0.148,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
             "opponent_rank": 15,
             "why": "last 10 before tip"
           },
@@ -6074,8 +6152,8 @@
             "team_score": 125,
             "opponent_score": 121,
             "margin": 4,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -6087,9 +6165,9 @@
             "team_score": 105,
             "opponent_score": 100,
             "margin": 5,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -6100,23 +6178,10 @@
             "team_score": 124,
             "opponent_score": 119,
             "margin": 5,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip; comparable, rank distance 1"
-          },
-          {
-            "event_id": "401909326",
-            "date": "2026-11-27",
-            "opponent_id": "18",
-            "opponent": "NY",
-            "team_score": 108,
-            "opponent_score": 105,
-            "margin": 3,
-            "opponent_games": 28,
-            "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "last 10 before tip"
           },
           {
             "event_id": "401909317",
@@ -6128,8 +6193,8 @@
             "margin": -7,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 19,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909298",
@@ -6139,8 +6204,8 @@
             "team_score": 133,
             "opponent_score": 121,
             "margin": 12,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "comparable, rank distance 1"
           },
@@ -6152,23 +6217,23 @@
             "team_score": 115,
             "opponent_score": 109,
             "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "comparable, rank distance 5"
           },
           {
-            "event_id": "401909937",
-            "date": "2026-11-05",
-            "opponent_id": "9",
-            "opponent": "GS",
-            "team_score": 100,
-            "opponent_score": 120,
-            "margin": -20,
+            "event_id": "401909853",
+            "date": "2026-10-24",
+            "opponent_id": "30",
+            "opponent": "CHA",
+            "team_score": 110,
+            "opponent_score": 115,
+            "margin": -5,
             "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "comparable, rank distance 5"
+            "opponent_net": -5.111,
+            "opponent_rank": 24,
+            "why": "comparable, rank distance 2"
           }
         ]
       }
@@ -6178,17 +6243,30 @@
       "verdict": "NO BET",
       "away": {
         "team_id": "21",
-        "games_before_tip": 27,
-        "mean_margin": -1.222,
-        "rank": 20,
+        "games_before_tip": 28,
+        "mean_margin": -0.857,
+        "rank": 18,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": -1.2,
-          "losses": 6,
+          "mean_margin": 0.1,
+          "losses": 5,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910151",
+            "date": "2026-12-20",
+            "opponent_id": "29",
+            "opponent": "MEM",
+            "team_score": 105,
+            "opponent_score": 96,
+            "margin": 9,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "last 10 before tip; comparable, rank distance 2"
+          },
           {
             "event_id": "401910141",
             "date": "2026-12-18",
@@ -6197,8 +6275,8 @@
             "team_score": 119,
             "opponent_score": 113,
             "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "last 10 before tip"
           },
@@ -6210,8 +6288,8 @@
             "team_score": 120,
             "opponent_score": 108,
             "margin": 12,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip; comparable, rank distance 3"
           },
@@ -6223,9 +6301,9 @@
             "team_score": 124,
             "opponent_score": 106,
             "margin": 18,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -6249,9 +6327,9 @@
             "team_score": 104,
             "opponent_score": 123,
             "margin": -19,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
             "why": "last 10 before tip"
           },
           {
@@ -6262,8 +6340,8 @@
             "team_score": 110,
             "opponent_score": 121,
             "margin": -11,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -6275,8 +6353,8 @@
             "team_score": 116,
             "opponent_score": 101,
             "margin": 15,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6288,8 +6366,8 @@
             "team_score": 94,
             "opponent_score": 104,
             "margin": -10,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip"
           },
@@ -6301,22 +6379,9 @@
             "team_score": 105,
             "opponent_score": 112,
             "margin": -7,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
-            "why": "last 10 before tip"
-          },
-          {
-            "event_id": "401909332",
-            "date": "2026-11-27",
-            "opponent_id": "6",
-            "opponent": "DAL",
-            "team_score": 109,
-            "opponent_score": 113,
-            "margin": -4,
-            "opponent_games": 27,
-            "opponent_net": 2.074,
-            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -6327,8 +6392,8 @@
             "team_score": 104,
             "opponent_score": 116,
             "margin": -12,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "comparable, rank distance 1"
           },
@@ -6342,8 +6407,8 @@
             "margin": -8,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "comparable, rank distance 2"
+            "opponent_rank": 5,
+            "why": "comparable, rank distance 1"
           },
           {
             "event_id": "401909958",
@@ -6353,8 +6418,8 @@
             "team_score": 96,
             "opponent_score": 122,
             "margin": -26,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "comparable, rank distance 2"
           },
@@ -6366,23 +6431,10 @@
             "team_score": 102,
             "opponent_score": 99,
             "margin": 3,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "comparable, rank distance 1"
-          },
-          {
-            "event_id": "401909932",
-            "date": "2026-11-04",
-            "opponent_id": "22",
-            "opponent": "POR",
-            "team_score": 119,
-            "opponent_score": 132,
-            "margin": -13,
-            "opponent_games": 28,
-            "opponent_net": 3.393,
-            "opponent_rank": 8,
-            "why": "comparable, rank distance 4"
           }
         ]
       },
@@ -6409,7 +6461,7 @@
             "margin": -15,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip"
           },
           {
@@ -6422,7 +6474,7 @@
             "margin": -3,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip"
           },
           {
@@ -6433,8 +6485,8 @@
             "team_score": 119,
             "opponent_score": 115,
             "margin": 4,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -6446,9 +6498,9 @@
             "team_score": 131,
             "opponent_score": 119,
             "margin": 12,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip; comparable, rank distance 0"
           },
           {
@@ -6459,8 +6511,8 @@
             "team_score": 106,
             "opponent_score": 109,
             "margin": -3,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6472,8 +6524,8 @@
             "team_score": 105,
             "opponent_score": 104,
             "margin": 1,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip"
           },
@@ -6485,8 +6537,8 @@
             "team_score": 124,
             "opponent_score": 122,
             "margin": 2,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip"
           },
@@ -6511,8 +6563,8 @@
             "team_score": 116,
             "opponent_score": 98,
             "margin": 18,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6524,9 +6576,9 @@
             "team_score": 109,
             "opponent_score": 114,
             "margin": -5,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -6537,10 +6589,10 @@
             "team_score": 142,
             "opponent_score": 116,
             "margin": 26,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 4"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909984",
@@ -6553,20 +6605,7 @@
             "opponent_games": 28,
             "opponent_net": -4.179,
             "opponent_rank": 22,
-            "why": "comparable, rank distance 2"
-          },
-          {
-            "event_id": "401909293",
-            "date": "2026-11-06",
-            "opponent_id": "3",
-            "opponent": "NO",
-            "team_score": 115,
-            "opponent_score": 109,
-            "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
-            "opponent_rank": 25,
-            "why": "comparable, rank distance 5"
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909888",
@@ -6576,10 +6615,10 @@
             "team_score": 114,
             "opponent_score": 119,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909869",
@@ -6589,10 +6628,23 @@
             "team_score": 125,
             "opponent_score": 127,
             "margin": -2,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
-            "why": "comparable, rank distance 1"
+            "why": "comparable, rank distance 3"
+          },
+          {
+            "event_id": "401909864",
+            "date": "2026-10-25",
+            "opponent_id": "28",
+            "opponent": "TOR",
+            "team_score": 117,
+            "opponent_score": 94,
+            "margin": 23,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
+            "opponent_rank": 14,
+            "why": "comparable, rank distance 4"
           },
           {
             "event_id": "401909845",
@@ -6604,8 +6656,8 @@
             "margin": 22,
             "opponent_games": 27,
             "opponent_net": -0.296,
-            "opponent_rank": 16,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 17,
+            "why": "comparable, rank distance 1"
           }
         ]
       }
@@ -6615,17 +6667,30 @@
       "verdict": "NO BET",
       "away": {
         "team_id": "29",
-        "games_before_tip": 29,
-        "mean_margin": 6.069,
-        "rank": 5,
+        "games_before_tip": 30,
+        "mean_margin": 5.567,
+        "rank": 6,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": -0.2,
-          "losses": 5,
+          "mean_margin": -1.6,
+          "losses": 6,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910151",
+            "date": "2026-12-20",
+            "opponent_id": "21",
+            "opponent": "PHX",
+            "team_score": 96,
+            "opponent_score": 105,
+            "margin": -9,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910140",
             "date": "2026-12-18",
@@ -6634,8 +6699,8 @@
             "team_score": 104,
             "opponent_score": 131,
             "margin": -27,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -6647,9 +6712,9 @@
             "team_score": 113,
             "opponent_score": 106,
             "margin": 7,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
           },
           {
@@ -6660,9 +6725,9 @@
             "team_score": 135,
             "opponent_score": 129,
             "margin": 6,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
@@ -6673,8 +6738,8 @@
             "team_score": 136,
             "opponent_score": 103,
             "margin": 33,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
@@ -6686,8 +6751,8 @@
             "team_score": 91,
             "opponent_score": 109,
             "margin": -18,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -6712,8 +6777,8 @@
             "team_score": 89,
             "opponent_score": 97,
             "margin": -8,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip"
           },
@@ -6727,7 +6792,7 @@
             "margin": -6,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -6740,20 +6805,7 @@
             "margin": -8,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "last 10 before tip"
-          },
-          {
-            "event_id": "401909331",
-            "date": "2026-11-27",
-            "opponent_id": "16",
-            "opponent": "MIN",
-            "team_score": 114,
-            "opponent_score": 109,
-            "margin": 5,
-            "opponent_games": 29,
-            "opponent_net": 7.517,
-            "opponent_rank": 4,
+            "opponent_rank": 5,
             "why": "last 10 before tip"
           },
           {
@@ -6764,8 +6816,8 @@
             "team_score": 115,
             "opponent_score": 97,
             "margin": 18,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "comparable, rank distance 3"
           },
@@ -6779,8 +6831,8 @@
             "margin": 6,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
-            "why": "comparable, rank distance 2"
+            "opponent_rank": 24,
+            "why": "comparable, rank distance 1"
           },
           {
             "event_id": "401910007",
@@ -6790,8 +6842,8 @@
             "team_score": 124,
             "opponent_score": 121,
             "margin": 3,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "comparable, rank distance 4"
           },
@@ -6803,8 +6855,8 @@
             "team_score": 136,
             "opponent_score": 120,
             "margin": 16,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "comparable, rank distance 1"
           },
@@ -6816,10 +6868,10 @@
             "team_score": 129,
             "opponent_score": 110,
             "margin": 19,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
-            "why": "comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909300",
@@ -6829,39 +6881,52 @@
             "team_score": 142,
             "opponent_score": 111,
             "margin": 31,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 0"
           },
           {
-            "event_id": "401909914",
-            "date": "2026-11-02",
-            "opponent_id": "3",
-            "opponent": "NO",
-            "team_score": 134,
-            "opponent_score": 135,
-            "margin": -1,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
-            "opponent_rank": 25,
-            "why": "comparable, rank distance 0"
+            "event_id": "401909970",
+            "date": "2026-11-11",
+            "opponent_id": "7",
+            "opponent": "DEN",
+            "team_score": 118,
+            "opponent_score": 123,
+            "margin": -5,
+            "opponent_games": 26,
+            "opponent_net": -0.962,
+            "opponent_rank": 20,
+            "why": "comparable, rank distance 5"
           }
         ]
       },
       "home": {
         "team_id": "3",
-        "games_before_tip": 29,
-        "mean_margin": -5.724,
+        "games_before_tip": 30,
+        "mean_margin": -5.967,
         "rank": 25,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": -1.4,
-          "losses": 7,
+          "mean_margin": -2.8,
+          "losses": 8,
           "close_losses_to_strong": 2
         },
         "rows": [
+          {
+            "event_id": "401910155",
+            "date": "2026-12-20",
+            "opponent_id": "24",
+            "opponent": "SA",
+            "team_score": 96,
+            "opponent_score": 109,
+            "margin": -13,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
+            "opponent_rank": 2,
+            "why": "last 10 before tip; comparable, rank distance 4"
+          },
           {
             "event_id": "401910143",
             "date": "2026-12-18",
@@ -6870,8 +6935,8 @@
             "team_score": 112,
             "opponent_score": 123,
             "margin": -11,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6885,7 +6950,7 @@
             "margin": -1,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
@@ -6898,7 +6963,7 @@
             "margin": -8,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -6909,8 +6974,8 @@
             "team_score": 122,
             "opponent_score": 110,
             "margin": 12,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6922,9 +6987,9 @@
             "team_score": 116,
             "opponent_score": 121,
             "margin": -5,
-            "opponent_games": 27,
-            "opponent_net": -5.407,
-            "opponent_rank": 24,
+            "opponent_games": 28,
+            "opponent_net": -5.107,
+            "opponent_rank": 23,
             "why": "last 10 before tip"
           },
           {
@@ -6935,9 +7000,9 @@
             "team_score": 119,
             "opponent_score": 120,
             "margin": -1,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
@@ -6950,7 +7015,7 @@
             "margin": -6,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
           {
@@ -6961,8 +7026,8 @@
             "team_score": 113,
             "opponent_score": 105,
             "margin": 8,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip"
           },
@@ -6977,20 +7042,7 @@
             "opponent_games": 28,
             "opponent_net": 3.393,
             "opponent_rank": 8,
-            "why": "last 10 before tip; comparable, rank distance 3"
-          },
-          {
-            "event_id": "401909335",
-            "date": "2026-11-27",
-            "opponent_id": "12",
-            "opponent": "LAC",
-            "team_score": 105,
-            "opponent_score": 104,
-            "margin": 1,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
-            "opponent_rank": 28,
-            "why": "last 10 before tip"
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401910027",
@@ -7000,10 +7052,23 @@
             "team_score": 91,
             "opponent_score": 114,
             "margin": -23,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
-            "why": "comparable, rank distance 3"
+            "why": "comparable, rank distance 4"
+          },
+          {
+            "event_id": "401909310",
+            "date": "2026-11-20",
+            "opponent_id": "25",
+            "opponent": "OKC",
+            "team_score": 120,
+            "opponent_score": 126,
+            "margin": -6,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401910013",
@@ -7013,35 +7078,9 @@
             "team_score": 109,
             "opponent_score": 122,
             "margin": -13,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
-            "why": "comparable, rank distance 2"
-          },
-          {
-            "event_id": "401909300",
-            "date": "2026-11-13",
-            "opponent_id": "29",
-            "opponent": "MEM",
-            "team_score": 111,
-            "opponent_score": 142,
-            "margin": -31,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "comparable, rank distance 0"
-          },
-          {
-            "event_id": "401909293",
-            "date": "2026-11-06",
-            "opponent_id": "16",
-            "opponent": "MIN",
-            "team_score": 109,
-            "opponent_score": 115,
-            "margin": -6,
-            "opponent_games": 29,
-            "opponent_net": 7.517,
-            "opponent_rank": 4,
             "why": "comparable, rank distance 1"
           }
         ]
@@ -7052,8 +7091,8 @@
       "verdict": "NO BET",
       "away": {
         "team_id": "15",
-        "games_before_tip": 29,
-        "mean_margin": -10.483,
+        "games_before_tip": 30,
+        "mean_margin": -10.633,
         "rank": 29,
         "form": {
           "tag": "margin-collapse",
@@ -7064,6 +7103,19 @@
         },
         "rows": [
           {
+            "event_id": "401910157",
+            "date": "2026-12-20",
+            "opponent_id": "9",
+            "opponent": "GS",
+            "team_score": 101,
+            "opponent_score": 116,
+            "margin": -15,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
+            "why": "last 10 before tip"
+          },
+          {
             "event_id": "401910141",
             "date": "2026-12-18",
             "opponent_id": "21",
@@ -7071,9 +7123,9 @@
             "team_score": 113,
             "opponent_score": 119,
             "margin": -6,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "last 10 before tip"
           },
           {
@@ -7084,8 +7136,8 @@
             "team_score": 111,
             "opponent_score": 122,
             "margin": -11,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -7099,7 +7151,7 @@
             "margin": -15,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip"
           },
           {
@@ -7110,10 +7162,10 @@
             "team_score": 103,
             "opponent_score": 136,
             "margin": -33,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "last 10 before tip; comparable, rank distance 3"
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401937112",
@@ -7123,8 +7175,8 @@
             "team_score": 119,
             "opponent_score": 130,
             "margin": -11,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -7136,8 +7188,8 @@
             "team_score": 109,
             "opponent_score": 136,
             "margin": -27,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -7151,7 +7203,7 @@
             "margin": 11,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
+            "opponent_rank": 10,
             "why": "last 10 before tip"
           },
           {
@@ -7162,8 +7214,8 @@
             "team_score": 132,
             "opponent_score": 125,
             "margin": 7,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip; comparable, rank distance 0"
           },
@@ -7175,9 +7227,9 @@
             "team_score": 119,
             "opponent_score": 111,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
             "why": "last 10 before tip"
           },
           {
@@ -7188,10 +7240,10 @@
             "team_score": 98,
             "opponent_score": 113,
             "margin": -15,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909971",
@@ -7203,8 +7255,8 @@
             "margin": -11,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
-            "why": "comparable, rank distance 4"
+            "opponent_rank": 5,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909949",
@@ -7214,8 +7266,8 @@
             "team_score": 97,
             "opponent_score": 117,
             "margin": -20,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
+            "opponent_games": 30,
+            "opponent_net": 9.333,
             "opponent_rank": 1,
             "why": "comparable, rank distance 1"
           },
@@ -7227,8 +7279,8 @@
             "team_score": 102,
             "opponent_score": 109,
             "margin": -7,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
+            "opponent_games": 30,
+            "opponent_net": 9.333,
             "opponent_rank": 1,
             "why": "comparable, rank distance 1"
           },
@@ -7249,17 +7301,30 @@
       },
       "home": {
         "team_id": "24",
-        "games_before_tip": 30,
-        "mean_margin": 9.167,
+        "games_before_tip": 31,
+        "mean_margin": 9.29,
         "rank": 2,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": 5.8,
+          "mean_margin": 5,
           "losses": 3,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910155",
+            "date": "2026-12-20",
+            "opponent_id": "3",
+            "opponent": "NO",
+            "team_score": 109,
+            "opponent_score": 96,
+            "margin": 13,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
+            "opponent_rank": 25,
+            "why": "last 10 before tip; comparable, rank distance 4"
+          },
           {
             "event_id": "401910144",
             "date": "2026-12-18",
@@ -7281,8 +7346,8 @@
             "team_score": 106,
             "opponent_score": 93,
             "margin": 13,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -7294,8 +7359,8 @@
             "team_score": 117,
             "opponent_score": 113,
             "margin": 4,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -7307,8 +7372,8 @@
             "team_score": 111,
             "opponent_score": 106,
             "margin": 5,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -7320,8 +7385,8 @@
             "team_score": 84,
             "opponent_score": 94,
             "margin": -10,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
+            "opponent_games": 30,
+            "opponent_net": 9.333,
             "opponent_rank": 1,
             "why": "last 10 before tip"
           },
@@ -7333,9 +7398,9 @@
             "team_score": 109,
             "opponent_score": 91,
             "margin": 18,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -7348,7 +7413,7 @@
             "margin": 7,
             "opponent_games": 27,
             "opponent_net": 2.074,
-            "opponent_rank": 13,
+            "opponent_rank": 12,
             "why": "last 10 before tip"
           },
           {
@@ -7359,8 +7424,8 @@
             "team_score": 120,
             "opponent_score": 109,
             "margin": 11,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -7372,23 +7437,10 @@
             "team_score": 125,
             "opponent_score": 132,
             "margin": -7,
-            "opponent_games": 29,
-            "opponent_net": -10.483,
+            "opponent_games": 30,
+            "opponent_net": -10.633,
             "opponent_rank": 29,
             "why": "last 10 before tip; comparable, rank distance 0"
-          },
-          {
-            "event_id": "401910052",
-            "date": "2026-11-29",
-            "opponent_id": "2",
-            "opponent": "BOS",
-            "team_score": 126,
-            "opponent_score": 105,
-            "margin": 21,
-            "opponent_games": 29,
-            "opponent_net": 9.552,
-            "opponent_rank": 1,
-            "why": "last 10 before tip"
           },
           {
             "event_id": "401910045",
@@ -7398,8 +7450,8 @@
             "team_score": 123,
             "opponent_score": 107,
             "margin": 16,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "comparable, rank distance 1"
           },
@@ -7411,8 +7463,8 @@
             "team_score": 114,
             "opponent_score": 91,
             "margin": 23,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 4"
           },
@@ -7424,8 +7476,8 @@
             "team_score": 124,
             "opponent_score": 112,
             "margin": 12,
-            "opponent_games": 26,
-            "opponent_net": -6.769,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
             "opponent_rank": 28,
             "why": "comparable, rank distance 1"
           },
@@ -7437,8 +7489,8 @@
             "team_score": 110,
             "opponent_score": 102,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "comparable, rank distance 2"
           },
@@ -7450,23 +7502,10 @@
             "team_score": 124,
             "opponent_score": 109,
             "margin": 15,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "comparable, rank distance 1"
-          },
-          {
-            "event_id": "401909917",
-            "date": "2026-11-02",
-            "opponent_id": "26",
-            "opponent": "UTAH",
-            "team_score": 119,
-            "opponent_score": 97,
-            "margin": 22,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
-            "opponent_rank": 27,
-            "why": "comparable, rank distance 2"
           }
         ]
       }
@@ -7476,17 +7515,30 @@
       "verdict": "NO BET",
       "away": {
         "team_id": "11",
-        "games_before_tip": 27,
-        "mean_margin": -0.148,
+        "games_before_tip": 28,
+        "mean_margin": 0.143,
         "rank": 15,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": 6.1,
+          "mean_margin": 6.4,
           "losses": 4,
           "close_losses_to_strong": 0
         },
         "rows": [
+          {
+            "event_id": "401910158",
+            "date": "2026-12-20",
+            "opponent_id": "12",
+            "opponent": "LAC",
+            "team_score": 132,
+            "opponent_score": 124,
+            "margin": 8,
+            "opponent_games": 27,
+            "opponent_net": -6.815,
+            "opponent_rank": 28,
+            "why": "last 10 before tip"
+          },
           {
             "event_id": "401910130",
             "date": "2026-12-17",
@@ -7498,7 +7550,7 @@
             "opponent_games": 28,
             "opponent_net": 3.393,
             "opponent_rank": 8,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "why": "last 10 before tip; comparable, rank distance 3"
           },
           {
             "event_id": "401910120",
@@ -7508,9 +7560,9 @@
             "team_score": 129,
             "opponent_score": 106,
             "margin": 23,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
@@ -7521,10 +7573,10 @@
             "team_score": 122,
             "opponent_score": 108,
             "margin": 14,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
-            "why": "last 10 before tip; comparable, rank distance 1"
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401937109",
@@ -7534,8 +7586,8 @@
             "team_score": 105,
             "opponent_score": 106,
             "margin": -1,
-            "opponent_games": 28,
-            "opponent_net": -6.5,
+            "opponent_games": 29,
+            "opponent_net": -6.379,
             "opponent_rank": 26,
             "why": "last 10 before tip"
           },
@@ -7547,9 +7599,9 @@
             "team_score": 138,
             "opponent_score": 110,
             "margin": 28,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
@@ -7560,10 +7612,10 @@
             "team_score": 127,
             "opponent_score": 119,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "last 10 before tip; comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "last 10 before tip"
           },
           {
             "event_id": "401910068",
@@ -7573,8 +7625,8 @@
             "team_score": 124,
             "opponent_score": 107,
             "margin": 17,
-            "opponent_games": 28,
-            "opponent_net": -2.536,
+            "opponent_games": 29,
+            "opponent_net": -2.31,
             "opponent_rank": 21,
             "why": "last 10 before tip"
           },
@@ -7601,20 +7653,7 @@
             "margin": -24,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
-            "why": "last 10 before tip"
-          },
-          {
-            "event_id": "401910038",
-            "date": "2026-11-23",
-            "opponent_id": "25",
-            "opponent": "OKC",
-            "team_score": 125,
-            "opponent_score": 120,
-            "margin": 5,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -7627,8 +7666,8 @@
             "margin": -7,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "comparable, rank distance 3"
+            "opponent_rank": 10,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401910008",
@@ -7638,10 +7677,10 @@
             "team_score": 104,
             "opponent_score": 119,
             "margin": -15,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
-            "why": "comparable, rank distance 3"
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909296",
@@ -7653,8 +7692,8 @@
             "margin": 2,
             "opponent_games": 28,
             "opponent_net": 2.786,
-            "opponent_rank": 9,
-            "why": "comparable, rank distance 3"
+            "opponent_rank": 10,
+            "why": "comparable, rank distance 5"
           },
           {
             "event_id": "401909927",
@@ -7664,10 +7703,23 @@
             "team_score": 107,
             "opponent_score": 103,
             "margin": 4,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "comparable, rank distance 1"
+          },
+          {
+            "event_id": "401909282",
+            "date": "2026-10-30",
+            "opponent_id": "14",
+            "opponent": "MIA",
+            "team_score": 125,
+            "opponent_score": 145,
+            "margin": -20,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
+            "why": "comparable, rank distance 4"
           }
         ]
       },
@@ -7675,7 +7727,7 @@
         "team_id": "13",
         "games_before_tip": 28,
         "mean_margin": 5.821,
-        "rank": 6,
+        "rank": 5,
         "form": {
           "tag": "close-losses-to-strong",
           "games": 10,
@@ -7694,8 +7746,8 @@
             "margin": 8,
             "opponent_games": 26,
             "opponent_net": -0.962,
-            "opponent_rank": 19,
-            "why": "last 10 before tip; comparable, rank distance 4"
+            "opponent_rank": 20,
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401910142",
@@ -7731,8 +7783,8 @@
             "team_score": 111,
             "opponent_score": 103,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -7744,8 +7796,8 @@
             "team_score": 119,
             "opponent_score": 120,
             "margin": -1,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip"
           },
@@ -7757,10 +7809,10 @@
             "team_score": 117,
             "opponent_score": 113,
             "margin": 4,
-            "opponent_games": 27,
-            "opponent_net": 2.296,
-            "opponent_rank": 12,
-            "why": "last 10 before tip; comparable, rank distance 3"
+            "opponent_games": 28,
+            "opponent_net": 2.571,
+            "opponent_rank": 11,
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401910081",
@@ -7770,8 +7822,8 @@
             "team_score": 129,
             "opponent_score": 123,
             "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "last 10 before tip"
           },
@@ -7783,8 +7835,8 @@
             "team_score": 105,
             "opponent_score": 110,
             "margin": -5,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -7796,9 +7848,9 @@
             "team_score": 103,
             "opponent_score": 95,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
+            "opponent_games": 30,
+            "opponent_net": 5.567,
+            "opponent_rank": 6,
             "why": "last 10 before tip"
           },
           {
@@ -7809,8 +7861,8 @@
             "team_score": 96,
             "opponent_score": 99,
             "margin": -3,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -7822,10 +7874,10 @@
             "team_score": 131,
             "opponent_score": 123,
             "margin": 8,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "comparable, rank distance 3"
           },
           {
             "event_id": "401909952",
@@ -7835,23 +7887,10 @@
             "team_score": 124,
             "opponent_score": 114,
             "margin": 10,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
-            "why": "comparable, rank distance 4"
-          },
-          {
-            "event_id": "401909921",
-            "date": "2026-11-02",
-            "opponent_id": "14",
-            "opponent": "MIA",
-            "team_score": 138,
-            "opponent_score": 117,
-            "margin": 21,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
-            "why": "comparable, rank distance 5"
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
+            "why": "comparable, rank distance 2"
           },
           {
             "event_id": "401909906",
@@ -7861,8 +7900,8 @@
             "team_score": 131,
             "opponent_score": 125,
             "margin": 6,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "comparable, rank distance 1"
           },
@@ -7874,10 +7913,10 @@
             "team_score": 95,
             "opponent_score": 112,
             "margin": -17,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
+            "why": "comparable, rank distance 1"
           },
           {
             "event_id": "401909092",
@@ -7887,10 +7926,10 @@
             "team_score": 127,
             "opponent_score": 105,
             "margin": 22,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
+            "why": "comparable, rank distance 1"
           }
         ]
       }
@@ -7902,7 +7941,7 @@
         "team_id": "7",
         "games_before_tip": 26,
         "mean_margin": -0.962,
-        "rank": 19,
+        "rank": 20,
         "form": {
           "tag": "no-tag",
           "games": 10,
@@ -7921,7 +7960,7 @@
             "margin": -8,
             "opponent_games": 28,
             "opponent_net": 5.821,
-            "opponent_rank": 6,
+            "opponent_rank": 5,
             "why": "last 10 before tip"
           },
           {
@@ -7932,9 +7971,9 @@
             "team_score": 115,
             "opponent_score": 122,
             "margin": -7,
-            "opponent_games": 27,
-            "opponent_net": 2.37,
-            "opponent_rank": 11,
+            "opponent_games": 28,
+            "opponent_net": 1.929,
+            "opponent_rank": 13,
             "why": "last 10 before tip"
           },
           {
@@ -7958,8 +7997,8 @@
             "team_score": 137,
             "opponent_score": 123,
             "margin": 14,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -7971,9 +8010,9 @@
             "team_score": 117,
             "opponent_score": 142,
             "margin": -25,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
             "why": "last 10 before tip"
           },
           {
@@ -7984,8 +8023,8 @@
             "team_score": 115,
             "opponent_score": 102,
             "margin": 13,
-            "opponent_games": 26,
-            "opponent_net": -11.346,
+            "opponent_games": 27,
+            "opponent_net": -11.37,
             "opponent_rank": 30,
             "why": "last 10 before tip; comparable, rank distance 2"
           },
@@ -7999,7 +8038,7 @@
             "margin": -16,
             "opponent_games": 28,
             "opponent_net": -0.893,
-            "opponent_rank": 18,
+            "opponent_rank": 19,
             "why": "last 10 before tip"
           },
           {
@@ -8010,8 +8049,8 @@
             "team_score": 99,
             "opponent_score": 112,
             "margin": -13,
-            "opponent_games": 27,
-            "opponent_net": 4,
+            "opponent_games": 28,
+            "opponent_net": 3.75,
             "opponent_rank": 7,
             "why": "last 10 before tip"
           },
@@ -8023,8 +8062,8 @@
             "team_score": 105,
             "opponent_score": 118,
             "margin": -13,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
+            "opponent_games": 28,
+            "opponent_net": 0.393,
             "opponent_rank": 14,
             "why": "last 10 before tip"
           },
@@ -8036,8 +8075,8 @@
             "team_score": 120,
             "opponent_score": 107,
             "margin": 13,
-            "opponent_games": 29,
-            "opponent_net": -6.69,
+            "opponent_games": 30,
+            "opponent_net": -6.6,
             "opponent_rank": 27,
             "why": "last 10 before tip; comparable, rank distance 1"
           },
@@ -8049,8 +8088,8 @@
             "team_score": 116,
             "opponent_score": 108,
             "margin": 8,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 3"
           },
@@ -8062,8 +8101,8 @@
             "team_score": 104,
             "opponent_score": 91,
             "margin": 13,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 3"
           },
@@ -8075,8 +8114,8 @@
             "team_score": 141,
             "opponent_score": 135,
             "margin": 6,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
             "why": "comparable, rank distance 3"
           }
@@ -8084,17 +8123,30 @@
       },
       "home": {
         "team_id": "12",
-        "games_before_tip": 26,
-        "mean_margin": -6.769,
+        "games_before_tip": 27,
+        "mean_margin": -6.815,
         "rank": 28,
         "form": {
           "tag": "no-tag",
           "games": 10,
-          "mean_margin": -6.7,
+          "mean_margin": -5.7,
           "losses": 9,
           "close_losses_to_strong": 3
         },
         "rows": [
+          {
+            "event_id": "401910158",
+            "date": "2026-12-20",
+            "opponent_id": "11",
+            "opponent": "IND",
+            "team_score": 124,
+            "opponent_score": 132,
+            "margin": -8,
+            "opponent_games": 28,
+            "opponent_net": 0.143,
+            "opponent_rank": 15,
+            "why": "last 10 before tip; comparable, rank distance 5"
+          },
           {
             "event_id": "401910134",
             "date": "2026-12-18",
@@ -8103,9 +8155,9 @@
             "team_score": 106,
             "opponent_score": 117,
             "margin": -11,
-            "opponent_games": 27,
-            "opponent_net": 2.481,
-            "opponent_rank": 10,
+            "opponent_games": 28,
+            "opponent_net": 2.821,
+            "opponent_rank": 9,
             "why": "last 10 before tip"
           },
           {
@@ -8118,7 +8170,7 @@
             "margin": -23,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
@@ -8129,8 +8181,8 @@
             "team_score": 106,
             "opponent_score": 111,
             "margin": -5,
-            "opponent_games": 30,
-            "opponent_net": 9.167,
+            "opponent_games": 31,
+            "opponent_net": 9.29,
             "opponent_rank": 2,
             "why": "last 10 before tip"
           },
@@ -8142,8 +8194,8 @@
             "team_score": 113,
             "opponent_score": 127,
             "margin": -14,
-            "opponent_games": 28,
-            "opponent_net": 8.964,
+            "opponent_games": 29,
+            "opponent_net": 8.586,
             "opponent_rank": 3,
             "why": "last 10 before tip"
           },
@@ -8181,10 +8233,10 @@
             "team_score": 104,
             "opponent_score": 94,
             "margin": 10,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "last 10 before tip; comparable, rank distance 1"
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
+            "why": "last 10 before tip; comparable, rank distance 2"
           },
           {
             "event_id": "401910059",
@@ -8194,10 +8246,10 @@
             "team_score": 103,
             "opponent_score": 105,
             "margin": -2,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
-            "why": "last 10 before tip; comparable, rank distance 2"
+            "opponent_games": 28,
+            "opponent_net": 0,
+            "opponent_rank": 16,
+            "why": "last 10 before tip; comparable, rank distance 4"
           },
           {
             "event_id": "401909335",
@@ -8207,23 +8259,10 @@
             "team_score": 104,
             "opponent_score": 105,
             "margin": -1,
-            "opponent_games": 29,
-            "opponent_net": -5.724,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
             "opponent_rank": 25,
-            "why": "last 10 before tip"
-          },
-          {
-            "event_id": "401909321",
-            "date": "2026-11-25",
-            "opponent_id": "29",
-            "opponent": "MEM",
-            "team_score": 97,
-            "opponent_score": 115,
-            "margin": -18,
-            "opponent_games": 29,
-            "opponent_net": 6.069,
-            "opponent_rank": 5,
-            "why": "last 10 before tip"
+            "why": "last 10 before tip; comparable, rank distance 5"
           },
           {
             "event_id": "401909987",
@@ -8235,7 +8274,7 @@
             "margin": 8,
             "opponent_games": 27,
             "opponent_net": -5.111,
-            "opponent_rank": 23,
+            "opponent_rank": 24,
             "why": "comparable, rank distance 4"
           },
           {
@@ -8246,36 +8285,23 @@
             "team_score": 110,
             "opponent_score": 133,
             "margin": -23,
-            "opponent_games": 27,
-            "opponent_net": -1.222,
-            "opponent_rank": 20,
-            "why": "comparable, rank distance 1"
-          },
-          {
-            "event_id": "401909920",
-            "date": "2026-11-02",
-            "opponent_id": "28",
-            "opponent": "TOR",
-            "team_score": 118,
-            "opponent_score": 125,
-            "margin": -7,
-            "opponent_games": 27,
-            "opponent_net": 0.333,
-            "opponent_rank": 14,
-            "why": "comparable, rank distance 5"
-          },
-          {
-            "event_id": "401909905",
-            "date": "2026-11-01",
-            "opponent_id": "9",
-            "opponent": "GS",
-            "team_score": 112,
-            "opponent_score": 124,
-            "margin": -12,
-            "opponent_games": 27,
-            "opponent_net": -0.556,
-            "opponent_rank": 17,
+            "opponent_games": 28,
+            "opponent_net": -0.857,
+            "opponent_rank": 18,
             "why": "comparable, rank distance 2"
+          },
+          {
+            "event_id": "401909950",
+            "date": "2026-11-08",
+            "opponent_id": "3",
+            "opponent": "NO",
+            "team_score": 139,
+            "opponent_score": 123,
+            "margin": 16,
+            "opponent_games": 30,
+            "opponent_net": -5.967,
+            "opponent_rank": 25,
+            "why": "comparable, rank distance 5"
           }
         ]
       }
