@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T01:18:08Z",
+  "generated_at": "2026-12-21T01:32:54Z",
   "date": "2026-12-20",
   "timezone": "America/Chicago",
   "games": [
@@ -274,8 +274,8 @@
       "start_time": "2026-12-20T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "23",
         "name": "Sacramento Kings",
@@ -468,11 +468,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-21T01:18:08Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-21T01:32:54Z",
           "home_spread": 4.5,
-          "home_odds": -110,
-          "away_odds": -110
+          "home_odds": -107,
+          "away_odds": -113
         }
       ]
     }
