@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T03:04:58Z",
+  "generated_at": "2026-12-22T05:23:38Z",
   "date": "2026-12-21",
   "timezone": "America/Chicago",
   "games": [
@@ -472,8 +472,8 @@
       "start_time": "2026-12-22T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "4",
         "name": "Chicago Bulls",
@@ -505,8 +505,8 @@
       "start_time": "2026-12-22T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "21",
         "name": "Phoenix Suns",
@@ -538,8 +538,8 @@
       "start_time": "2026-12-22T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "29",
         "name": "Memphis Grizzlies",
@@ -571,8 +571,8 @@
       "start_time": "2026-12-22T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "15",
         "name": "Milwaukee Bucks",
@@ -604,7 +604,7 @@
       "start_time": "2026-12-22T03:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "11",
@@ -637,7 +637,7 @@
       "start_time": "2026-12-22T03:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "7",
@@ -662,17 +662,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-22T03:04:58Z",
-          "home_spread": 10.5,
-          "home_odds": -112,
-          "away_odds": -108
-        }
-      ]
+      "spread_caption": null
     }
   ]
 }
