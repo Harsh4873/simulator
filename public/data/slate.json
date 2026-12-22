@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T02:39:41Z",
+  "generated_at": "2026-12-22T03:04:58Z",
   "date": "2026-12-21",
   "timezone": "America/Chicago",
   "games": [
@@ -439,8 +439,8 @@
       "start_time": "2026-12-22T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "22",
         "name": "Portland Trail Blazers",
@@ -629,17 +629,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-22T02:39:41Z",
-          "home_spread": -10.5,
-          "home_odds": -106,
-          "away_odds": -114
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910168",
@@ -676,8 +666,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-22T02:39:41Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-22T03:04:58Z",
           "home_spread": 10.5,
           "home_odds": -112,
           "away_odds": -108
