@@ -1,25 +1,10 @@
 /* Search page: every league's players and teams from the loaded cards. */
-.search-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 0;
-  padding: 7px 12px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--border-strong);
-}
-.search-toggle svg { width: 16px; height: 16px; }
-.search-toggle:hover { border-color: var(--muted); box-shadow: none; }
-.search-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
 .search-view { display: grid; gap: 16px; }
 .search-bar input {
   width: 100%;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--card);
   color: var(--text);
   padding: 14px 16px;
@@ -40,7 +25,7 @@
   gap: 10px;
   padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--card);
   color: var(--text);
   text-align: left;
@@ -57,10 +42,8 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.6875rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .search-detail {
@@ -85,14 +68,14 @@
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--card-2);
   min-width: 0;
 }
 .search-game-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .search-game-head h3 { margin: 0; font-size: 1rem; }
 .search-game-state { display: inline-flex; align-items: center; gap: 8px; }
-.search-score { font-family: var(--mono); font-weight: 800; }
+.search-score { font-family: var(--mono); font-weight: 700; }
 .search-score[data-result="W"] { color: var(--accent); }
 .search-score[data-result="L"] { color: var(--danger); }
 .search-comp { color: var(--muted); font-size: 0.8125rem; }
@@ -104,7 +87,7 @@
 .search-table.search-box { width: 100%; }
 .search-view .search-table th,
 .search-view .search-table td { padding: 6px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); background: none; }
-.search-table thead th { color: var(--muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; }
+.search-table thead th { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
 .search-table td { font-family: var(--mono); font-weight: 700; }
 .search-view .search-table thead th:first-child,
 .search-view .search-table tbody th:first-child { position: static; text-align: left; background: none; font-weight: 600; }
@@ -118,12 +101,10 @@
   .search-results[data-has-detail="true"] .search-hits { display: none; }
   .search-back { display: inline-flex; justify-self: start; margin: 0; }
   .search-bar input { font-size: 16px; }
-  .search-toggle span { display: none; }
 }
 html[data-layout="phone"] .search-results[data-has-detail="true"] { grid-template-columns: minmax(0, 1fr); }
 html[data-layout="phone"] .search-results[data-has-detail="true"] .search-hits { display: none; }
 html[data-layout="phone"] .search-back { display: inline-flex; justify-self: start; margin: 0; }
-html[data-layout="phone"] .search-toggle span { display: none; }
 
 /* The phone layout stacks tables into cards; these stay real tables that scroll sideways. */
 .search-view .search-table thead { display: table-header-group; }

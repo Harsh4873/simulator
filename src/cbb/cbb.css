@@ -2,7 +2,7 @@
 
 .cbb-rank {
   font-size: 0.6875rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
   vertical-align: 0.15em;
 }
@@ -47,18 +47,12 @@
   color: var(--muted);
 }
 
-.cbb-mid { display: block; font-weight: 800; }
-
-.cbb-range {
-  display: block;
-  font-size: 0.6875rem;
-  color: var(--muted);
-}
+.cbb-mid { display: block; font-weight: 700; }
 
 .cbb-actual {
   display: block;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--accent);
 }
 

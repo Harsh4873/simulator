@@ -1,5 +1,4 @@
 // Descriptive report for the board. Every verdict is NO BET. The page renders the file and does not sample a game.
-import './matchups.css';
 import { chicagoDate, formatTip } from './date.ts';
 import type { CompletedEvent } from './parse-summary.ts';
 import {
