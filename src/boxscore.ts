@@ -446,7 +446,7 @@ export function renderBoxScore(
   return `<div class="box-view" data-event="${escapeHtml(eventId)}" style="${paletteStyle(game.away, game.home)}">
       <div class="toolbar">
         <button type="button" data-back>Back to slate</button>
-        <div class="toolbar-title"><h2>${escapeHtml(teamAbbr(game.away))} @ ${escapeHtml(teamAbbr(game.home))}</h2><p class="toolbar-sub">${escapeHtml(`Away ${awayName} · Home ${homeName} · ${placeLine(game)} · ${formatTip(game.start_time)}`)}</p></div>
+        <div class="toolbar-title"><h2>${escapeHtml(teamAbbr(game.away))} @ ${escapeHtml(teamAbbr(game.home))}</h2><p class="toolbar-sub">${escapeHtml(`${awayName} at ${homeName} · ${formatTip(game.start_time)}`)}</p></div>
         <button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Edit lineups</button>
       </div>
       ${viewToggles(toggles)}

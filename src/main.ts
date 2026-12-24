@@ -989,7 +989,7 @@ function paintSimClock(screen: HTMLElement, progress: number): void {
 function openSimClock(game: { away: { abbreviation: string; name: string }; home: { abbreviation: string; name: string } }): HTMLElement {
   const away = game.away.abbreviation.trim() || game.away.name.trim();
   const home = game.home.abbreviation.trim() || game.home.name.trim();
-  const title = `Away ${away} at Home ${home}`;
+  const title = `${away} at ${home}`;
   const screen = document.createElement('div');
   screen.className = 'sim-screen';
   screen.setAttribute('role', 'dialog');

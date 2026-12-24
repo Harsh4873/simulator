@@ -3965,6 +3965,19 @@ html[data-layout="phone"] tbody td:is([data-col], [data-label]) > * {
   text-align: right;
 }
 
+/* A player's ten numbers stack into a single column on a phone, which turns one box score into
+   a page several screens long. Two columns per player halves it without hiding anything. */
+html[data-layout="phone"] .team-box tbody tr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+html[data-layout="phone"] .team-box tbody th,
+html[data-layout="phone"] .team-box tbody th:first-child { grid-column: 1 / -1; }
+html[data-layout="phone"] .team-box tbody td { border-bottom: 0; padding: 5px 8px; }
+
 @media (max-width: 800px) {
   .game-strip { flex-wrap: wrap; overflow-x: visible; }
   .projection-controls .market-pills { flex-wrap: wrap; overflow-x: visible; }
@@ -4038,6 +4051,19 @@ html[data-layout="phone"] tbody td:is([data-col], [data-label]) > * {
     justify-self: end;
     text-align: right;
   }
+
+  /* A player's ten numbers stack into a single column on a phone, which turns one box score into
+     a page several screens long. Two columns per player halves it without hiding anything. */
+  .team-box tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .team-box tbody th,
+  .team-box tbody th:first-child { grid-column: 1 / -1; }
+  .team-box tbody td { border-bottom: 0; padding: 5px 8px; }
 }
 
 .daily-picks {

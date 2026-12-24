@@ -283,7 +283,7 @@ test('the scoreboard labels win chances, average points, ranges and a separate p
   assert.match(html, /class="side-role">Home</);
   assert.match(html, /Away · Away Name/);
   assert.match(html, /Home · Home Name/);
-  assert.match(html, /Away Away Name · Home Home Name · At Home Name/);
+  assert.match(html, /Away Name at Home Name · /);
   assert.equal((html.match(/<svg class="hist"/g) ?? []).length, 2);
   assert.match(html, /Home margin/);
   assert.equal(html.includes('preserveAspectRatio="none"'), false);
