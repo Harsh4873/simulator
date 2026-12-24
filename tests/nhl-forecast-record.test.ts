@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { parseNhlSlate } from '../src/nhl/feed.ts';
 import { captureNhlForecasts, nhlForwardScores } from '../src/nhl/forecast-record.ts';
+import { plannedGame, slateWith } from './helpers/nhl-planned.ts';
 import { nhlSeason, summaryOf } from './helpers/nhl-season.ts';
 import { packGame, parseNhlSummary, unpackGame } from '../src/nhl/boxscore.ts';
 
 test('started games cannot rewrite pregame history and successive model versions settle independently', () => {
-  const slate = parseNhlSlate(readFileSync('public/data/nhl.json', 'utf8'))!;
-  const template = [...slate.games, ...(slate.later ?? [])].find(g => g.sim && g.projection)!;
+  // Built here, not read from the published file: the NHL has days off, and an empty slate must not fail the refresh.
+  const now = new Date('2026-12-06T15:00:00Z');
+  const template = {...plannedGame(now), projection: {kind: 'game' as const, away_win: .4, home_win: .6, summary: 'Home by 0.6'}};
+  const slate = slateWith(template, now);
   const fixture = nhlSeason(2, 9, 4).games[0]!;
   const tip = '2026-12-06T23:00:00Z';
   const scheduled = {...template, id: fixture.id, status: 'scheduled' as const, frozen_at: undefined, rebuilt: undefined,

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
-import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import { parseCbbCache, serializeCbbCache, type CbbCache, type CbbResult } from '../src/cbb/cache.ts';
 import { parseCbbRoster, parseCbbScoreboard, parseCbbSummary, parseMajorTeams } from '../src/cbb/espn.ts';
 import {
@@ -18,9 +17,10 @@ import {
   DEFAULT_CALIBRATION,
   DEFAULT_PLAY_RATES,
 } from '../src/cbb/model.ts';
-import { parseCbbSlate, renderCbbSlate, type CbbSlate } from '../src/cbb/slate.ts';
+import { parseCbbSlate, renderCbbSlate } from '../src/cbb/slate.ts';
 import { cbbBasis, publishedBand, seasonDays } from '../scripts/build-cbb-slate.ts';
 import { cbbSeason as season } from './helpers/cbb-season.ts';
+import { slateFile } from './helpers/cbb-slate.ts';
 
 const summary = JSON.parse(readFileSync('tests/fixtures/cbb-summary.json', 'utf8')) as Record<string, unknown>;
 const scoreboard = JSON.parse(readFileSync('tests/fixtures/cbb-scoreboard.json', 'utf8')) as Record<string, unknown>;
@@ -283,45 +283,6 @@ test('published bands are whole numbers widened outward', () => {
   assert.deepEqual(adjust({ mean: 10, p10: 6, p50: 10, p90: 14 }, 1.1, 1), { mean: 11, p10: 6.6000000000000005, p50: 11, p90: 15.400000000000002 });
   assert.equal(DEFAULT_CALIBRATION.temperature, 1);
 });
-
-function slateFile(now: Date): CbbSlate {
-  const today = chicagoDate(now);
-  const yesterday = shiftChicagoDate(today, -1);
-  const side = (id: string, name: string, abbreviation: string, conference: string | null) => ({ id, name: `${name} Mascots`, short_name: name, abbreviation, score: null, logo_url: null, color: '#112233', alternate_color: null, record: '5-2', rank: null, conference });
-  const band = (p50: number) => ({ mean: p50, p10: Math.max(0, p50 - 4), p50, p90: p50 + 5 });
-  const stats = { min: band(31), pts: band(15), reb: band(6), ast: band(3), tpm: band(2), pra: band(24) };
-  return {
-    sport: 'cbb',
-    source: 'ESPN',
-    generated_at: now.toISOString(),
-    timezone: 'America/Chicago',
-    dates: [yesterday, today],
-    conferences: ['ACC', 'Big East', 'Big Ten', 'Big 12', 'SEC'],
-    games: [{
-      id: '9001',
-      start_time: new Date(now.getTime() + 3_600_000).toISOString(),
-      status: 'scheduled',
-      venue: 'Allen Fieldhouse',
-      neutral_site: false,
-      conference_game: true,
-      away: side('2', 'Auburn', 'AUB', 'SEC'),
-      home: { ...side('3', 'Kansas', 'KU', 'Big 12'), rank: 7 },
-      sim: {
-        draws: 10000,
-        away_points: band(70),
-        home_points: band(76),
-        margin: { mean: 6, p10: -8, p50: 6, p90: 20 },
-        combined: band(146),
-        home_win: 0.68,
-        players: [{ id: '55', name: 'Jay Guard', side: 'home', position: 'G', play: 0.95, stats }],
-      },
-      note: 'Simulated from results before this game.',
-    }],
-    later: [],
-    ratings: [{ id: '3', abbreviation: 'KU', name: 'Kansas', conference: 'Big 12', record: '5-2', games: 7, offense: 9.1, defense: -6.2, net: 15.3 }],
-    model: { fitted: true, name: 'cbb-sim-v1', note: 'Each game is played 10,000 times.', validation: { games: 300, from: '2026-11-17', through: today, win_brier: 0.17, base_brier: 0.24, margin_mae: 8.9, combined_mae: 12.1, player_rows: 5000, coverage: { margin: 0.8, pts: 0.79 }, mae: { pts: 3.9 } } },
-  };
-}
 
 test('the published slate validates, rejects market fields, and renders team and player projections', () => {
   const now = new Date();

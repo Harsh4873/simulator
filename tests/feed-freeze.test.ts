@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { freezeStarted } from '../src/feed-freeze.ts';
 import { parseNhlSlate } from '../src/nhl/feed.ts';
 import { parseCbbSlate } from '../src/cbb/slate.ts';
-
-const nhl = parseNhlSlate(readFileSync('public/data/nhl.json', 'utf8'))!;
-const cbb = parseCbbSlate(readFileSync('public/data/cbb.json', 'utf8'))!;
+import { slateFile } from './helpers/cbb-slate.ts';
+import { plannedGame, slateWith } from './helpers/nhl-planned.ts';
 
 test('a started NHL game keeps its pre-start forecast and takes only the new results', () => {
-  const next = nhl.games.find((g) => g.status === 'final' && g.sim)!;
+  // Built here, not read from the published file: the NHL has days off, and an empty slate must not fail the refresh.
+  const now = new Date('2026-12-05T18:00:00Z');
+  const next = plannedGame(now, 'final');
+  const nhl = slateWith(next, now);
   const before = new Date(Date.parse(next.start_time) - 3600_000).toISOString();
   const shown = structuredClone(next);
   shown.status = 'scheduled';
@@ -34,13 +35,10 @@ test('a started NHL game keeps its pre-start forecast and takes only the new res
 });
 
 test('a started game first seen after its start is marked rebuilt, and upcoming games are untouched', () => {
-  // The published slate late at night has no game still to start, and early in the day none started: fill the
-  // missing one from the other so the check does not depend on the hour the refresh runs.
-  const anyGame = cbb.games[0]!;
-  const started = cbb.games.find((g) => g.status !== 'scheduled') ?? { ...anyGame, status: 'final' as const };
-  const { frozen_at: _frozen, rebuilt: _rebuilt, ...unfrozen } = anyGame;
-  const upcoming = cbb.games.find((g) => g.status === 'scheduled') ??
-    { ...unfrozen, id: `${anyGame.id}9`, status: 'scheduled' as const, start_time: new Date(Date.now() + 86_400_000).toISOString() };
+  const now = new Date('2026-12-05T18:00:00Z');
+  const cbb = slateFile(now);
+  const upcoming = cbb.games[0]!;
+  const started = { ...upcoming, id: '9002', status: 'final' as const, start_time: new Date(now.getTime() - 7_200_000).toISOString() };
   const late = { ...cbb, generated_at: new Date(Date.parse(started.start_time) + 60_000).toISOString(), games: [{ ...started, status: 'scheduled' as const, frozen_at: undefined, rebuilt: undefined }] };
   const [rebuilt, same] = freezeStarted([started, upcoming], late, ['sim', 'note']);
   assert.equal(rebuilt!.rebuilt, true);
