@@ -29,8 +29,11 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
-    "linkedom": "0.18.14",
+    "linkedom": "0.18.15",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
+  },
+  "overrides": {
+    "domutils": "^4.1.2"
   }
 }
