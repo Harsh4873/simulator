@@ -1,108 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T05:58:45Z",
-  "date": "2026-12-23",
+  "generated_at": "2026-12-24T19:55:40Z",
+  "date": "2026-12-24",
   "timezone": "America/Chicago",
   "games": [
-    {
-      "event_id": "401910169",
-      "date": "2026-12-22",
-      "start_time": "2026-12-23T00:00:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "28",
-        "name": "Toronto Raptors",
-        "abbreviation": "TOR",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/tor.png",
-        "color": "#d91244",
-        "alternate_color": "#000000"
-      },
-      "home": {
-        "team_id": "27",
-        "name": "Washington Wizards",
-        "abbreviation": "WSH",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png",
-        "color": "#e31837",
-        "alternate_color": "#002b5c"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "1823",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
-    {
-      "event_id": "401910170",
-      "date": "2026-12-22",
-      "start_time": "2026-12-23T01:00:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "8",
-        "name": "Detroit Pistons",
-        "abbreviation": "DET",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png",
-        "color": "#1d428a",
-        "alternate_color": "#c8102e"
-      },
-      "home": {
-        "team_id": "25",
-        "name": "Oklahoma City Thunder",
-        "abbreviation": "OKC",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png",
-        "color": "#007ac1",
-        "alternate_color": "#ef3b24"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "2559",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
-    {
-      "event_id": "401910171",
-      "date": "2026-12-22",
-      "start_time": "2026-12-23T03:30:00Z",
-      "season": 2027,
-      "season_type": "regular",
-      "status_state": "post",
-      "completed": true,
-      "away": {
-        "team_id": "6",
-        "name": "Dallas Mavericks",
-        "abbreviation": "DAL",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/dal.png",
-        "color": "#0064b1",
-        "alternate_color": "#bbc4ca"
-      },
-      "home": {
-        "team_id": "9",
-        "name": "Golden State Warriors",
-        "abbreviation": "GS",
-        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/gs.png",
-        "color": "#fdb927",
-        "alternate_color": "#1d428a"
-      },
-      "neutral_site": false,
-      "venue": {
-        "id": "6270",
-        "latitude": null,
-        "longitude": null,
-        "timezone": null
-      },
-      "spread_caption": null
-    },
     {
       "event_id": "401910172",
       "date": "2026-12-23",
@@ -571,8 +472,8 @@
       "start_time": "2026-12-24T03:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "9",
         "name": "Golden State Warriors",
