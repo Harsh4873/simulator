@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T17:06:24Z",
+  "generated_at": "2026-12-25T17:48:40Z",
   "date": "2026-12-25",
   "timezone": "America/Chicago",
   "games": [
@@ -10,7 +10,7 @@
       "start_time": "2026-12-25T17:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "24",
@@ -72,8 +72,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-25T17:06:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-25T17:48:40Z",
           "home_spread": -6.5,
           "home_odds": -110,
           "away_odds": -110
@@ -115,8 +115,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-25T17:06:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-25T17:48:40Z",
           "home_spread": -1.5,
           "home_odds": 100,
           "away_odds": -122
@@ -158,8 +158,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-25T17:06:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-25T17:48:40Z",
           "home_spread": -4.5,
           "home_odds": -111,
           "away_odds": -109
@@ -201,8 +201,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-25T17:06:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-25T17:48:40Z",
           "home_spread": 4.5,
           "home_odds": -110,
           "away_odds": -110
