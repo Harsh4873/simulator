@@ -47,6 +47,16 @@ test('the Picks page shows every league with its record, filters by league, and 
   assert.match(renderPicksPage(null, morning, 'all', true), /Loading picks/);
 });
 
+test('the Picks page says when nothing posted today has earned a bet', () => {
+  const intro = (picks: PostedDailyPick[]) => {
+    const file = dailyFile(new Map([[day.date, { ...day, picks }], [past.date, past]]), [past.date, day.date], morning);
+    return parseHTML(renderPicksPage(file, morning, 'all')).document.querySelector('.picks-intro p')?.textContent ?? '';
+  };
+  assert.match(intro([spread, nhl]), /None has a record good enough to bet on yet\.$/);
+  assert.doesNotMatch(intro([spread, { ...nhl, grade: 'LEAN' }]), /good enough/);
+  assert.doesNotMatch(intro([]), /good enough/);
+});
+
 test('the Picks tab counts the open picks, and game cards know which games have one', () => {
   assert.equal(openPickCount(file, morning), 2);
   assert.equal(openPickCount(file, new Date('2026-11-26T00:30:00Z')), 1);

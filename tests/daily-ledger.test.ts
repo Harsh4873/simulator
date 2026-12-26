@@ -105,6 +105,9 @@ test('the record counts every posted pick by category, and graded picks are neve
   assert.equal(dailyRecord([{ ...emptyDay(date), picks: [spreadPick()] }]).prop.from, null);
   assert.equal(record.all.picks, 3);
   assert.equal(record.from, date);
+  // A pick written down after its game started never counts, and the mark survives the file.
+  const late: DailyLedgerDay = { ...emptyDay(date), picks: [spreadPick({ added_late: true, result: { outcome: 'win', actual: 2, units: 0.8696, settled_at: '2026-11-26T05:00:00Z' } })] };
+  assert.deepEqual(dailyRecord([parseDailyDay(serializeDailyDay(late))!]), dailyRecord([]));
 });
 
 test('a ledger day round-trips one pick a line, and malformed picks or files are refused', () => {

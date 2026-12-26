@@ -115,7 +115,9 @@ test('a game published with the card opens with no worker and no wait, in the bo
     const matchup = slate.games.find(g => g.event_id === game.event_id)!;
     const header = document.querySelector('#boxscore .scoreboard')!;
     const forecast = header.innerHTML;
-    assert.equal(header.querySelector('.score.home')?.textContent, `${Math.round(result.wins.home / 100)}% Win chance`);
+    // The page rounds the favorite and gives the other side the rest, so an underdog at 47.50% reads 47%, not 48%.
+    const homeWins = result.wins.home >= result.wins.away ? Math.round(result.wins.home / 100) : 100 - Math.round(result.wins.away / 100);
+    assert.equal(header.querySelector('.score.home')?.textContent, `${homeWins}% Win chance`);
     assert.equal(header.querySelector('.win-away')?.textContent, `${Math.round(result.forecast!.awayMean)} avg points`);
     assert.equal(header.querySelector('.tie-line')?.textContent, `Overtime ${Math.round(result.overtimeShare! * 100)}%`);
     const line = document.querySelector<HTMLInputElement>('#boxscore [data-game-line="total"]')!;

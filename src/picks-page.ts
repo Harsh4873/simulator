@@ -68,12 +68,15 @@ function cards(picks: readonly DailyPanelPick[]): string {
 }
 
 export function renderPicksPage(file: DailyFile | null, now: Date, league: PicksLeague, loading = false): string {
-  const intro = '<header class="picks-intro"><h2>Picks</h2><p>Everything the simulator would bet today, and how all of its picks have done.</p></header>';
+  const today = chicagoDate(now);
+  const posted = file?.picks.filter((pick) => pick.date === today) ?? [];
+  // Only a bet or a lean has a live record of beating its price. The other grades are posted to be followed.
+  const unproven = posted.length > 0 && !posted.some((pick) => pick.grade === 'BET' || pick.grade === 'LEAN');
+  const intro = `<header class="picks-intro"><h2>Picks</h2><p>The simulator’s side of today’s games, and how all of its picks have done.${unproven ? ' They’re here to be tracked. None has a record good enough to bet on yet.' : ''}</p></header>`;
   if (!file) {
     const text = loading ? 'Loading picks…' : 'The picks didn’t load. Try again in a minute.';
     return `<section class="picks-view">${intro}<p class="picks-empty" role="status">${text}</p></section>`;
   }
-  const today = chicagoDate(now);
   const yesterday = shiftChicagoDate(today, -1);
   const all = withState(file, now);
   const mine = all.filter((pick) => league === 'all' || LEAGUE_OF[pick.category] === league);

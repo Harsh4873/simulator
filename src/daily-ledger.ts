@@ -51,6 +51,8 @@ export interface PostedDailyPick extends DailyOffer {
   posted_at: string;
   settle: DailySettle;
   result?: DailyResult;
+  /** Written down after its game had started, so it stays on its day and out of the record. */
+  added_late?: true;
 }
 
 export interface DailyLedgerDay {
@@ -264,6 +266,7 @@ export function dailyRecord(days: Iterable<DailyLedgerDay>): DailyRecord {
   const record: DailyRecord = { all: emptyLine(), prop: emptyLine(), spread: emptyLine(), nfl_spread: emptyLine(), nhl_spread: emptyLine(), cbb_spread: emptyLine(), nhl_prop: emptyLine(), from: null };
   for (const day of days) {
     for (const pick of day.picks) {
+      if (pick.added_late) continue;
       if (!record.from || pick.date < record.from) record.from = pick.date;
       for (const line of [record.all, record[pick.category]]) {
         if (!line.from || pick.date < line.from) line.from = pick.date;
