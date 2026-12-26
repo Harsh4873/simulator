@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:36:10Z",
+  "generated_at": "2026-12-26T01:21:24Z",
   "date": "2026-12-25",
   "timezone": "America/Chicago",
   "games": [
@@ -76,8 +76,8 @@
       "start_time": "2026-12-25T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "20",
         "name": "Philadelphia 76ers",
@@ -109,7 +109,7 @@
       "start_time": "2026-12-26T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "25",
@@ -134,17 +134,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-26T00:36:10Z",
-          "home_spread": -4.5,
-          "home_odds": -106,
-          "away_odds": -114
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401909101",
@@ -181,8 +171,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-26T00:36:10Z",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T01:21:24Z",
           "home_spread": 4.5,
           "home_odds": -110,
           "away_odds": -110
