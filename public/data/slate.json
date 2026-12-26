@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T05:46:26Z",
-  "date": "2026-12-25",
+  "generated_at": "2026-12-26T06:09:52Z",
+  "date": "2026-12-26",
   "timezone": "America/Chicago",
   "games": [
     {
@@ -142,8 +142,8 @@
       "start_time": "2026-12-26T03:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "7",
         "name": "Denver Nuggets",
@@ -168,6 +168,350 @@
         "timezone": null
       },
       "spread_caption": null
+    },
+    {
+      "event_id": "401910187",
+      "date": "2026-12-26",
+      "start_time": "2026-12-26T18:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "22",
+        "name": "Portland Trail Blazers",
+        "abbreviation": "POR",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/por.png",
+        "color": "#e03a3e",
+        "alternate_color": "#000000"
+      },
+      "home": {
+        "team_id": "27",
+        "name": "Washington Wizards",
+        "abbreviation": "WSH",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png",
+        "color": "#e31837",
+        "alternate_color": "#002b5c"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "1823",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": 5.5,
+          "home_odds": -108,
+          "away_odds": -112
+        }
+      ]
+    },
+    {
+      "event_id": "401910188",
+      "date": "2026-12-26",
+      "start_time": "2026-12-26T20:30:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "30",
+        "name": "Charlotte Hornets",
+        "abbreviation": "CHA",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cha.png",
+        "color": "#008ca8",
+        "alternate_color": "#1d1060"
+      },
+      "home": {
+        "team_id": "1",
+        "name": "Atlanta Hawks",
+        "abbreviation": "ATL",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/atl.png",
+        "color": "#c8102e",
+        "alternate_color": "#fdb927"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "1827",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": -5.5,
+          "home_odds": -103,
+          "away_odds": -117
+        }
+      ]
+    },
+    {
+      "event_id": "401910189",
+      "date": "2026-12-26",
+      "start_time": "2026-12-26T22:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "11",
+        "name": "Indiana Pacers",
+        "abbreviation": "IND",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ind.png",
+        "color": "#0c2340",
+        "alternate_color": "#ffd520"
+      },
+      "home": {
+        "team_id": "26",
+        "name": "Utah Jazz",
+        "abbreviation": "UTAH",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/utah.png",
+        "color": "#4e008e",
+        "alternate_color": "#79a3dc"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "3093",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": 3.5,
+          "home_odds": -117,
+          "away_odds": -103
+        }
+      ]
+    },
+    {
+      "event_id": "401910190",
+      "date": "2026-12-26",
+      "start_time": "2026-12-26T23:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "3",
+        "name": "New Orleans Pelicans",
+        "abbreviation": "NO",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/no.png",
+        "color": "#0a2240",
+        "alternate_color": "#b4975a"
+      },
+      "home": {
+        "team_id": "17",
+        "name": "Brooklyn Nets",
+        "abbreviation": "BKN",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bkn.png",
+        "color": "#000000",
+        "alternate_color": "#ffffff"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "3559",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": -2.5,
+          "home_odds": -106,
+          "away_odds": -115
+        }
+      ]
+    },
+    {
+      "event_id": "401910191",
+      "date": "2026-12-26",
+      "start_time": "2026-12-27T00:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "28",
+        "name": "Toronto Raptors",
+        "abbreviation": "TOR",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/tor.png",
+        "color": "#d91244",
+        "alternate_color": "#000000"
+      },
+      "home": {
+        "team_id": "19",
+        "name": "Orlando Magic",
+        "abbreviation": "ORL",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png",
+        "color": "#0150b5",
+        "alternate_color": "#9ca0a3"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "3432",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": -3.5,
+          "home_odds": -110,
+          "away_odds": -110
+        }
+      ]
+    },
+    {
+      "event_id": "401910192",
+      "date": "2026-12-26",
+      "start_time": "2026-12-27T01:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "8",
+        "name": "Detroit Pistons",
+        "abbreviation": "DET",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png",
+        "color": "#1d428a",
+        "alternate_color": "#c8102e"
+      },
+      "home": {
+        "team_id": "4",
+        "name": "Chicago Bulls",
+        "abbreviation": "CHI",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/chi.png",
+        "color": "#ce1141",
+        "alternate_color": "#000000"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "1847",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": 3.5,
+          "home_odds": -106,
+          "away_odds": -114
+        }
+      ]
+    },
+    {
+      "event_id": "401910193",
+      "date": "2026-12-26",
+      "start_time": "2026-12-27T01:00:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "21",
+        "name": "Phoenix Suns",
+        "abbreviation": "PHX",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phx.png",
+        "color": "#29127a",
+        "alternate_color": "#e56020"
+      },
+      "home": {
+        "team_id": "6",
+        "name": "Dallas Mavericks",
+        "abbreviation": "DAL",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/dal.png",
+        "color": "#0064b1",
+        "alternate_color": "#bbc4ca"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "516",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": -3.5,
+          "home_odds": -108,
+          "away_odds": -112
+        }
+      ]
+    },
+    {
+      "event_id": "401910194",
+      "date": "2026-12-26",
+      "start_time": "2026-12-27T03:30:00Z",
+      "season": 2027,
+      "season_type": "regular",
+      "status_state": "pre",
+      "completed": false,
+      "away": {
+        "team_id": "29",
+        "name": "Memphis Grizzlies",
+        "abbreviation": "MEM",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mem.png",
+        "color": "#5d76a9",
+        "alternate_color": "#12173f"
+      },
+      "home": {
+        "team_id": "12",
+        "name": "LA Clippers",
+        "abbreviation": "LAC",
+        "logo_url": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lac.png",
+        "color": "#12173f",
+        "alternate_color": "#c8102e"
+      },
+      "neutral_site": false,
+      "venue": {
+        "id": "10642",
+        "latitude": null,
+        "longitude": null,
+        "timezone": null
+      },
+      "spread_caption": null,
+      "spread_quotes": [
+        {
+          "source": "ESPN scoreboard",
+          "book": "Draft Kings",
+          "captured_at": "2026-12-26T06:09:52Z",
+          "home_spread": 8.5,
+          "home_odds": -108,
+          "away_odds": -112
+        }
+      ]
     }
   ]
 }
