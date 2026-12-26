@@ -258,11 +258,11 @@ test('stat toggles reorder each team and leave players who did not play at the b
     away: { key: 'min', direction: 'desc' },
     home: { key: 'pts', direction: 'desc' },
   });
-  assert.match(html, /aria-label="Sort Away Name"/);
-  assert.match(html, /aria-label="Sort Home Name"/);
   const away = html.split('<section class="team-box" data-side="away">')[1]?.split('<section class="team-box" data-side="home">')[0] ?? '';
   const home = html.split('<section class="team-box" data-side="home">')[1] ?? '';
-  assert.match(away, /data-sort="min" aria-pressed="true"/);
+  assert.match(away, /<h2>Away Name<\/h2>/);
+  assert.match(home, /<h2>Home Name<\/h2>/);
+  assert.match(away, /<th aria-sort="descending"><button type="button" class="sort-toggle" data-side="away" data-sort="min" aria-pressed="true"/);
   assert.match(home, /data-sort="pts" aria-pressed="true"/);
   assert.match(away, /data-sort="pts" aria-pressed="false"/);
   assert.equal(away.includes('data-side="home"'), false);
@@ -278,23 +278,21 @@ test('the scoreboard labels win chances, average points, ranges and a separate p
   assert.match(html, /Home Name/);
   assert.match(html, /<p class="score away">25% <span class="score-label">Win chance</);
   assert.match(html, /<p class="score home">75% <span class="score-label">Win chance</);
-  assert.match(html, /<p class="where">At Home Name<\/p>/);
+  assert.match(html, /<h2>Away Name at Home Name<\/h2>\s*<p class="toolbar-sub">/);
   assert.match(html, /class="side-role">Away</);
   assert.match(html, /class="side-role">Home</);
-  assert.match(html, /Away · Away Name/);
-  assert.match(html, /Home · Home Name/);
-  assert.match(html, /Away Name at Home Name · /);
   assert.equal((html.match(/<svg class="hist"/g) ?? []).length, 2);
   assert.match(html, /Home margin/);
   assert.equal(html.includes('preserveAspectRatio="none"'), false);
   assert.match(html, /preserveAspectRatio="xMidYMid meet"/);
-  assert.match(html, /data-block-toggle="box-charts"/);
+  assert.match(html, /data-block="box-charts"/);
+  assert.doesNotMatch(html, /data-block-toggle/);
   assert.equal(html.includes('data-block-toggle="box-lines"'), false);
   assert.match(html, /<strong>AWY 26–11 HOM<\/strong>/);
   assert.doesNotMatch(html, /data-next-example/);
   assert.equal(html.includes('Explore simulations'), false);
   assert.equal(html.includes('95th percentile of 10,000 games'), false);
-  assert.match(html, /5th to 95th percentile/);
+  assert.match(html, /The point ranges cover the middle 90% of the simulated games\./);
   assert.match(html, /<p class="interval away">80–140 points<\/p>/);
   assert.match(html, /<p class="interval home">70–130 points<\/p>/);
   assert.equal(html.includes('One simulated game'), false);
@@ -331,7 +329,7 @@ test('the scoreboard labels win chances, average points, ranges and a separate p
   assert.equal(html.includes('data-block="box-notes"'), false);
   assert.equal(html.includes('This box score is the simulated game nearest the median combined score.'), false);
   assert.equal(html.includes('The minutes column totals team-minutes'), false);
-  assert.match(html, /240 team-minutes · 5 × 48/);
+  assert.match(html, /240 team-minutes, 5 × 48/);
   assert.equal(html.includes('not a five-man lineup'), false);
   assert.equal(html.includes('265 minutes'), false);
   assert.equal(html.includes('265 team-minutes'), false);
@@ -364,7 +362,7 @@ test('identical NBA averages stay separate from the paired finals, including aft
   nextScoreExample(example, model.awayTotals, model.homeTotals);
   assert.equal(example.querySelector('strong')?.textContent, 'AWY 100–110 HOM');
   assert.equal(example.querySelector('span')?.textContent, 'Simulation 1 of 4');
-  assert.equal(example.querySelector('small')?.textContent, 'This score occurred in 50% of simulations');
+  assert.equal(example.querySelector('small')?.textContent, 'This score came up in 50% of them');
 });
 
 test('the single high-total game view is gone; the board and panel show forecasts only', () => {
@@ -396,9 +394,9 @@ test('OT is labeled only on an overtime draw', () => {
   const regulation = renderBoxScore(game, null, score(false), now);
   const overtime = renderBoxScore(game, null, score(true), now);
   assert.equal(regulation.includes('>OT<'), false);
-  assert.match(regulation, /240 team-minutes · 5 × 48/);
+  assert.match(regulation, /240 team-minutes, 5 × 48/);
   assert.match(overtime, />OT</);
-  assert.match(overtime, /265 team-minutes · 5 × 53/);
+  assert.match(overtime, /265 team-minutes, 5 × 53/);
   assert.equal(regulation.includes('265 minutes'), false);
   assert.equal(overtime.includes('265 minutes'), false);
   assert.equal(regulation.includes('265 team-minutes'), false);
@@ -422,11 +420,10 @@ test('the panel opens, swaps, and closes from the player button', () => {
   assert.match(open, /Regular Player/);
   assert.match(open, /<dt>PTS<\/dt><dd>17<\/dd>/);
   assert.match(open, /Away Name/);
-  assert.match(open, /Away · Away Name at Home Name/);
-  assert.match(open, /data-block-toggle="panel-line"/);
+  assert.match(open, /<p class="who-team">Away Name at Home Name<\/p>/);
+  assert.match(open, /data-block="panel-line"/);
   assert.match(open, /Minutes: 32\./);
   assert.match(open, /PG/);
-  assert.match(open, /Guard/);
   assert.equal(open.includes('<a '), false);
   assert.equal(open.includes('title='), false);
   const swapped = renderPlayerPanel(game, card, model, '9');
@@ -441,13 +438,12 @@ test('the panel opens, swaps, and closes from the player button', () => {
   assert.match(open, /<img referrerpolicy="no-referrer" class="headshot" alt="Regular Player" src="https:\/\/a\.espncdn\.com\/i\/headshots\/nba\/players\/full\/1\.png"/);
 });
 
-test('a missing photo shows a monogram and says the photo is not in the data', () => {
+test('a missing photo shows a monogram', () => {
   const model = score(false);
   model.away.players[1] = player({ athlete_id: 'player-x', name: 'Ghost Player' });
   const bare = renderPlayerPanel(game, { event_id: '1', players: [] }, model, 'player-x');
   assert.equal(bare.includes('<img'), false);
   assert.match(bare, /class="mono">G</);
-  assert.match(bare, /Photo is not in the data\./);
   assert.equal(bare.includes('<a '), false);
   assert.equal(bare.includes('title='), false);
 });
@@ -522,7 +518,6 @@ test('missing optional fields do not throw', () => {
   assert.match(html, /Regular Player/);
   assert.match(html, /<dt>PTS<\/dt><dd>17<\/dd>/);
   assert.match(html, /Injury status is not in the data\./);
-  assert.match(html, /Position is not in the data\./);
   assert.match(html, /Projected minutes: not in the data</);
   assert.match(html, /Field-goal attempts per minute: not in the data/);
   assert.equal(html.includes('Team volume shock'), false);
@@ -533,20 +528,15 @@ test('missing optional fields do not throw', () => {
   assert.match(missing, /Regular Player/);
 });
 
-test('the layout keeps its win-bar colors and drops the removed probability-color scale', () => {
+test('the bars and charts take each team’s own color, and motion stops for people who ask for less', () => {
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  for (const hex of ['#4da6ff', '#5a7085', '#00e5a0']) {
-    assert.ok(css.includes(hex), hex);
+  for (const side of ['away', 'home']) {
+    assert.match(css, new RegExp(`\\.seg-${side} \\{ background: var\\(--${side}, `));
+    assert.match(css, new RegExp(`\\.hist \\.bar\\.${side === 'away' ? 'low' : 'high'} \\{ fill: var\\(--${side}, `));
   }
   assert.equal(css.includes('[data-colors="on"]'), false);
   assert.equal(css.includes('.scenario-choice'), false);
-  assert.match(css, /\.seg-away \{ background: #4da6ff; \}/);
-  assert.match(css, /90rem/);
-  assert.match(css, /4\.5rem/);
-  assert.match(css, /22rem/);
-  assert.match(css, /grid-template-columns:\s*minmax\(0, 1fr\) 22rem/);
   assert.match(css, /max-width:\s*800px/);
-  assert.match(css, /150ms/);
-  assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.equal(css.includes('880px'), false);
+  assert.match(css, /prefers-reduced-motion:\s*no-preference/);
+  assert.equal(/transition|animation/.test(css.replace(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*?\n\}/g, '')), false, 'nothing moves outside that rule');
 });

@@ -46,23 +46,21 @@ test('Games carries the team bets and Projections the player props, each under i
 test('an open pick shows its line, book, price and chances, with the projection, return and times behind Details', () => {
   const { document } = parseHTML(renderDailyPanel(state({ category: 'prop', record: record(prop).prop, today: [at(prop, 'open')] })));
   const card = document.querySelector('article.daily-offer[data-state="open"]')!;
-  assert.equal(card.querySelector('header .sr-only')?.textContent, 'NBA prop');
   assert.equal(card.querySelector('.daily-grade')?.textContent, 'Lean');
   assert.equal(card.querySelector('.daily-status')?.textContent, 'Open');
   assert.equal(card.querySelector('.daily-selection')?.textContent, prop.title);
-  assert.equal(card.querySelector('.daily-price')?.textContent, '+120 at Book & Co');
-  assert.deepEqual([...card.querySelectorAll('dt')].map((el) => el.textContent), ['Win chance', 'Break-even']);
-  assert.deepEqual([...card.querySelectorAll('dd')].map((el) => el.textContent), ['57%', '45%']);
+  assert.equal(card.querySelector('.daily-price')?.textContent, '+120Book & Co');
+  assert.equal(card.querySelector('.daily-chance')?.textContent, '57% to hit. The price needs 45%.');
   // The rest folds away under Details, closed until tapped.
   const more = card.querySelector('details.daily-more')!;
   assert.equal(more.hasAttribute('open'), false);
   assert.equal(more.querySelector('.daily-return')?.textContent, 'Expected return +25%');
   assert.ok(more.querySelector('.daily-stamp'));
-  assert.match(card.querySelector('.daily-match')?.textContent ?? '', /MIN at OKC · Tips .*6:30 PM CST/);
-  assert.match(card.querySelector('.daily-stamp')?.textContent ?? '', /^Posted .*12:05 AM CST · price from .*12:05 AM CST$/);
+  assert.match(card.querySelector('.daily-match')?.textContent ?? '', /MIN at OKC, Tips .*6:30 PM CST/);
+  assert.match(card.querySelector('.daily-stamp')?.textContent ?? '', /^Posted .*12:05 AM CST, price from .*12:05 AM CST$/);
   assert.equal(card.querySelector('.daily-stamp time')?.getAttribute('datetime'), prop.posted_at);
   assert.equal(document.querySelector('[data-record-tally]')?.textContent, '0–0');
-  assert.equal(document.querySelector('.daily-record-sub')?.textContent, '1 posted · 1 pending · since Nov 25');
+  assert.equal(document.querySelector('.daily-record-sub')?.textContent, 'since Nov 25, 1 still open');
 });
 
 test('every team bet posted today is shown together, each with where it stands', () => {
@@ -78,7 +76,7 @@ test('every team bet posted today is shown together, each with where it stands',
   assert.ok(cards.every((card) => card.classList.contains('daily-offer-compact')), 'a started pick no longer shows its pregame metrics');
   assert.equal(document.querySelector('[data-record-tally]')?.textContent, '1–0');
   assert.equal(document.querySelector('.daily-record-units')?.textContent, '+0.9u');
-  assert.equal(document.querySelector('.daily-record-sub')?.textContent, '2 posted · 1 pending · since Nov 25');
+  assert.equal(document.querySelector('.daily-record-sub')?.textContent, 'since Nov 25, 1 still open');
 });
 
 test('the record counts wins, losses, pushes and units, and yesterday keeps its results under its own heading', () => {
@@ -91,12 +89,12 @@ test('the record counts wins, losses, pushes and units, and yesterday keeps its 
   assert.equal(document.querySelector('[data-record-tally]')?.textContent, '1–1–1');
   assert.equal(document.querySelector('.daily-record-units')?.textContent, '−0.1u');
   assert.equal(document.querySelector('.daily-record-units')?.getAttribute('data-units'), 'down');
-  assert.equal(document.querySelector('.daily-record-sub')?.textContent, '4 posted · 1 push · 1 void · since Nov 25');
-  assert.deepEqual([...document.querySelectorAll('.daily-day')].map((el) => el.textContent), ['Today', 'Yesterday']);
+  assert.equal(document.querySelector('.daily-record-sub')?.textContent, 'since Nov 25, 1 void');
+  assert.deepEqual([...document.querySelectorAll('.daily-day')].map((el) => el.textContent), ['Yesterday']);
   // Yesterday folds under one line with its tally, and the explanation under its own toggle; both start closed.
   const past = document.querySelector('details.daily-past')!;
   assert.equal(past.hasAttribute('open'), false);
-  assert.equal(past.querySelector('.daily-past-tally')?.textContent, '1–1–1 · −0.1u');
+  assert.equal(past.querySelector('.daily-past-tally')?.textContent, '1–1–1, −0.1u');
   assert.equal(past.querySelectorAll('article.daily-offer').length, 4);
   assert.equal(document.querySelector('details.daily-about'), null);
   assert.deepEqual([...document.querySelectorAll('.daily-status')].map((el) => el.textContent), ['Won +0.9u', 'Lost −1u', 'Push', 'Void, no result']);

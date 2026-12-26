@@ -1,10 +1,11 @@
-import { bookLine, pct, signedWhole, whole } from '../format.ts';
+import { bookLine, whole } from '../format.ts';
 import { pointSummary, renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedGame, FeedPlayerSim, FeedSide, FeedStat } from '../feed.ts';
-import { avatarMarkup, escapeHtml, viewToggles } from '../slate.ts';
+import { boxHeader, keyTile, lineCheck, marginText } from '../box-page.ts';
+import { avatarMarkup, escapeHtml } from '../slate.ts';
 import { biasFor, nflSeed, readCalibration, simulateGame, type NflCalibration, type NflStat, type SimulatedGame, type TeamPlan } from './projection.ts';
 
 /**
@@ -46,8 +47,6 @@ function logoMarkup(side: FeedSide): string {
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-const percent = (share: number) => pct(share).replace('%', '');
-const signed = (value: number) => signedWhole(value);
 
 /** Outright wins on each side once the calibrated win chance is applied; ties stay as drawn. */
 export function sideShares(result: SimulatedGame, draws: number): { away: number; tie: number; home: number } {
@@ -68,7 +67,7 @@ function scoreboard(game: FeedGame, result: SimulatedGame, draws: number): strin
   const team = (side: FeedSide, scores: Float64Array, mean: number) => {
     const sorted = sortedOf(scores);
     return {
-      abbreviation: side.abbreviation, name: side.name, logo: logoMarkup(side), scores,
+      abbreviation: side.abbreviation, name: side.record ? `${side.name} (${side.record})` : side.name, logo: logoMarkup(side), scores,
       ...pointSummary(mean, quantile(sorted, 0.05), quantile(sorted, 0.95)),
     };
   };
@@ -77,8 +76,8 @@ function scoreboard(game: FeedGame, result: SimulatedGame, draws: number): strin
     home: team(game.home, raw.homePoints, projection.home_points.mean),
     homeWin: home,
     ...(game.sim?.plan?.postseason ? { middle: 'Playoff game' } : { tie }),
-    caption: 'Point ranges show the 5th to 95th percentiles. Win chances are calibrated on earlier weeks.',
-    margin: `Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 7+ ${percent(share((value) => value >= 7))}%. Home by 14+ ${percent(share((value) => value >= 14))}%. Away by 7+ ${percent(share((value) => value <= -7))}%. Away by 14+ ${percent(share((value) => value <= -14))}%.`,
+    caption: 'The point ranges cover the middle 90% of the simulated games.',
+    margin: marginText(game.away.abbreviation, game.home.abbreviation, projection.margin.mean, 7, share((value) => value <= -7), share((value) => value >= 7)),
   });
 }
 
@@ -137,7 +136,7 @@ const RECEIVING: Column[] = [
 
 function statusMark(player: TeamPlan['players'][number]): string {
   if (!player.status) return '';
-  return ` <span class="chip">${escapeHtml(player.status)} · ${Math.round(player.play * 100)}%</span>`;
+  return ` <span class="chip">${escapeHtml(player.status)}, plays ${Math.round(player.play * 100)}%</span>`;
 }
 
 /** Players with a real role in a table: an average of at least `min` of its lead stat. */
@@ -158,7 +157,7 @@ function table(title: string, columns: Column[], lead: Column['key'], min: numbe
         .map((column, index) => {
           const line = lines[index]!;
           const shown = column.yards ? String(Math.round(line.mean)) : whole(line.mean);
-          const did = played && typeof played[column.key as FeedStat] === 'number' ? `<span class="pct" data-actual>Played ${played[column.key as FeedStat]}</span>` : '';
+          const did = played && typeof played[column.key as FeedStat] === 'number' ? `<span class="pct" data-actual>had ${played[column.key as FeedStat]}</span>` : '';
           return `<td data-col="${column.key}" data-label="${escapeHtml(column.label)}"><span class="stat">${shown}</span>${did}</td>`;
         })
         .join('');
@@ -177,30 +176,26 @@ function table(title: string, columns: Column[], lead: Column['key'], min: numbe
 function teamBox(side: 'away' | 'home', game: FeedGame, plan: TeamPlan, result: SimulatedGame, calibration: NflCalibration, actual: Map<string, FeedPlayerSim>): string {
   const team = side === 'away' ? game.away : game.home;
   return `<section class="team-box" data-side="${side}">
-    <h2>${side === 'away' ? 'Away' : 'Home'} · ${escapeHtml(team.name)}</h2>
+    <h2>${escapeHtml(team.name)}</h2>
     ${table('Passing', PASSING, 'pass_att', 0.5, plan, result, calibration, actual)}
     ${table('Rushing', RUSHING, 'car', 0.3, plan, result, calibration, actual)}
     ${table('Receiving', RECEIVING, 'tgt', 0.3, plan, result, calibration, actual)}
   </section>`;
 }
 
-function keyTiles(game: FeedGame, box: NflBoxResult, draws: number): string {
+function keyTiles(game: FeedGame, box: NflBoxResult): string {
   const { result, calibration } = box;
   const projection = result.projection;
-  const shares = sideShares(result, draws);
-  const favorite = shares.home >= shares.away ? game.home : game.away;
   const leader = projection.margin.mean >= 0 ? game.home : game.away;
-  const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${label}</p><p class="tile-value">${value}</p><p class="tile-sub">${sub}</p></div>`;
   const plan = game.sim!.plan!;
   const passers = [...plan.away.players, ...plan.home.players].filter((player) => player.position === 'QB');
   const top = passers
     .map((player) => ({ player, yards: boxLine(result, calibration, player, 'pass_yds').mean }))
     .sort((a, b) => b.yards - a.yards)[0];
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(shares.home, shares.away))}%`, `share of ${draws.toLocaleString('en-US')} games, calibrated`)}
-    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`, `median home margin ${signed(projection.margin.p50)}`)}
-    ${tile('Projected total', bookLine(projection.combined.mean), 'mean of all draws')}
-    ${top ? tile('Top passer', String(Math.round(top.yards)), `${escapeHtml(top.player.name)} passing yards`) : ''}
+    ${keyTile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`)}
+    ${keyTile('Projected total', bookLine(projection.combined.mean))}
+    ${top ? keyTile('Most passing yards', `${escapeHtml(top.player.name)}, ${Math.round(top.yards)}`) : ''}
   </div>`;
 }
 
@@ -209,7 +204,7 @@ function chartsPanel(game: FeedGame, result: SimulatedGame): string {
   const home = escapeHtml(game.home.abbreviation);
   return `<div class="charts" data-block="nfl-box-charts">
     <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 3, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
-    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total points', binWidth: 3 })}</figure>
+    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">Shaded: the middle 80% of games</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total points', binWidth: 3 })}</figure>
   </div>`;
 }
 
@@ -225,22 +220,13 @@ export function nflGameLineValues(box: NflBoxResult, kind: 'total' | 'margin'): 
   return Array.from(raw, (value) => Math.round(median + (value - median) * spread));
 }
 
-function linesPanel(box: NflBoxResult): string {
-  const describe = (kind: 'total' | 'margin') => {
-    const values = sortedOf(nflGameLineValues(box, kind));
-    let sum = 0;
-    for (const value of values) sum += value;
-    const mean = values.length ? sum / values.length : 0;
-    const name = kind === 'total' ? 'Total' : 'Home margin';
-    return `<p>${name}: mean ${whole(mean)}; median ${whole(quantile(values, 0.5))}; 10–90% ${whole(quantile(values, 0.1))} to ${whole(quantile(values, 0.9))}; 5–95% ${whole(quantile(values, 0.05))} to ${whole(quantile(values, 0.95))}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
-  };
-  return `<section class="dist-panel" data-block="nfl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
+function linesPanel(game: FeedGame, box: NflBoxResult): string {
+  return lineCheck('nfl-box-lines', 'points', game.home.abbreviation, box.result.projection.combined.mean, box.result.projection.margin.mean);
 }
 
-function statusLine(game: FeedGame): string {
-  if (game.status === 'final' && game.away.score !== null && game.home.score !== null) return `Final: ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
-  if (game.status === 'in_progress') return 'In progress';
-  return 'Scheduled';
+function statusLine(game: FeedGame): string | null {
+  if (game.status === 'final' && game.away.score !== null && game.home.score !== null) return `final ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
+  return game.status === 'in_progress' ? 'in progress' : null;
 }
 
 export function renderNflBox(game: FeedGame, box: NflBoxResult, _now: Date = new Date()): string {
@@ -249,32 +235,21 @@ export function renderNflBox(game: FeedGame, box: NflBoxResult, _now: Date = new
   const { result, calibration } = box;
   const draws = result.projection.draws;
   const actual = new Map((game.sim?.players ?? []).map((player) => [player.id, player]));
-  const toggles = [
-    { id: 'nfl-box-score', label: 'Score' },
-    { id: 'nfl-box-charts', label: 'Charts' },
-    { id: 'nfl-box-lines', label: 'Line check' },
-    { id: 'nfl-box-players', label: 'Box scores' },
-  ];
-  const where = game.neutral_site ? `Neutral site${game.venue ? ` · ${game.venue}` : ''}` : game.venue ?? `At ${game.home.name}`;
+  const where = game.neutral_site ? `${game.venue ? `${game.venue} (neutral site)` : 'Neutral site'}` : game.venue ?? `At ${game.home.name}`;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   const questionable = [...plan.away.players, ...plan.home.players].filter((player) => player.status && player.play > 0 && player.play < 1);
   return `<div class="box-view" data-nfl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
-      <div class="toolbar">
-        <button type="button" data-nfl-back>Back to games</button>
-        <div class="toolbar-title"><h2>${escapeHtml(game.away.abbreviation)} @ ${escapeHtml(game.home.abbreviation)}</h2><p class="toolbar-sub">${escapeHtml(`Away ${game.away.name}${game.away.record ? ` (${game.away.record})` : ''} · Home ${game.home.name}${game.home.record ? ` (${game.home.record})` : ''} · ${where} · ${formatTip(game.start_time)}`)}</p></div>
-      </div>
-      ${viewToggles(toggles)}
+      ${boxHeader({ back: 'data-nfl-back', title: `${game.away.name} at ${game.home.name}`, sub: [where, formatTip(game.start_time)], status: statusLine(game) })}
       <div data-block="nfl-box-score">
-      <section class="hero"><p class="where">${escapeHtml(where)}</p>${scoreboard(game, result, draws)}</section>
-      <p class="status-row"><span class="tip">${escapeHtml(formatTip(game.start_time))}</span><span class="status">${escapeHtml(statusLine(game))}</span></p>
-      ${keyTiles(game, box, draws)}
+      <section class="hero">${scoreboard(game, result, draws)}</section>
+      ${keyTiles(game, box)}
       </div>
-      ${chartsPanel(game, result)}
-      ${linesPanel(box)}
       <div data-block="nfl-box-players">
       ${teamBox('away', game, plan.away, result, calibration, actual)}
       ${teamBox('home', game, plan.home, result, calibration, actual)}
       </div>
+      ${chartsPanel(game, result)}
+      ${linesPanel(game, box)}
       ${questionable.length ? `<p class="note">Questionable: ${escapeHtml(questionable.map((player) => player.name).join(', '))}</p>` : ''}
     </div>`;
 }

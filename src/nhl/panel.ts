@@ -4,7 +4,7 @@ import { nhlHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedSide } from '../feed.ts';
 import { lineHistogramSvg } from '../nfl/panel.ts';
 import { formatFairPrice, parseBookPrice } from '../props.ts';
-import { escapeHtml, viewToggles } from '../slate.ts';
+import { escapeHtml } from '../slate.ts';
 import type { NhlBoxResult } from './box.ts';
 import type { NhlFeedGame } from './feed.ts';
 import { biasFor, type NhlStat, type PlanGoalie, type PlanSkater } from './projection.ts';
@@ -172,8 +172,8 @@ function distributionSvg(values: readonly number[], market: NhlMarket, line: num
 function teamLine(game: NhlFeedGame, side: 'away' | 'home'): string {
   const team = side === 'away' ? game.away : game.home;
   const opponent = side === 'away' ? game.home : game.away;
-  if (game.neutral_site) return `${side === 'away' ? 'Away' : 'Home'} · ${team.name} vs ${opponent.name} · neutral site`;
-  return side === 'away' ? `Away · ${team.name} at ${opponent.name}` : `Home · ${team.name} vs ${opponent.name}`;
+  if (game.neutral_site) return `${side === 'away' ? 'Away' : 'Home'}: ${team.name} vs ${opponent.name}, neutral site`;
+  return side === 'away' ? `${team.name} at ${opponent.name}` : `${team.name} vs ${opponent.name}`;
 }
 
 function photo(name: string, id: string): string {
@@ -222,13 +222,13 @@ function forecast(box: NhlBoxResult, found: NhlPanelPlayer, share: number): stri
   const width = Math.max(0, Math.min(100, share * 100)).toFixed(1);
   const meter = found.kind === 'goalie' ? 'Share of games started' : 'Share of games dressed';
   return `<section class="panel-section" data-block="nhl-panel-line">
-      <h3>Expected line</h3>
+      <h3>Projection</h3>
       <dl class="line line-hero">${tiles}</dl>
       <div class="play-meter"><p class="play-meter-label"><span>${meter}</span><span class="play-meter-value">${escapeHtml(percent(share))}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>
     </section>
-    ${charts ? `<section class="panel-section" data-block="nhl-panel-charts"><h3>Distribution</h3><div class="charts">${charts}</div></section>` : ''}
+    ${charts ? `<section class="panel-section" data-block="nhl-panel-charts"><h3>How his games spread out</h3><div class="charts">${charts}</div></section>` : ''}
     <section class="panel-section" data-block="nhl-panel-why">
-      <h3>Role</h3>
+      <h3>What it’s based on</h3>
       ${whyList(found)}
     </section>`;
 }
@@ -266,13 +266,13 @@ export function nhlPropFormMarkup(form: NhlPropForm): string {
         <label class="side-opt"><input type="radio" name="nhl-prop-side" value="under" data-nhl-prop-side${form.side === 'under' ? ' checked' : ''}><span>Under</span></label>
       </div>
     </fieldset>
-    <label class="field"><span class="field-label">Line</span><span class="field-hint">Whole or half point.</span><input data-nhl-prop-line inputmode="decimal" value="${escapeHtml(form.line)}"></label>
+    <label class="field"><span class="field-label">Line</span><input data-nhl-prop-line inputmode="decimal" value="${escapeHtml(form.line)}"></label>
     <div class="line-step-row">
       <button type="button" class="ghost" data-nhl-nudge="-0.5">−0.5</button>
       <button type="button" class="ghost" data-nhl-nudge="0.5">+0.5</button>
-      <button type="button" class="ghost" data-nhl-nudge="median">Simulated median</button>
+      <button type="button" class="ghost" data-nhl-nudge="median">Middle result</button>
     </div>
-    <label class="field"><span class="field-label">Price, optional</span><span class="field-hint">American -110, multiplier 1.91x, or percent 52.4%.</span><input data-nhl-prop-odds inputmode="decimal" placeholder="-110" value="${escapeHtml(form.odds)}"></label>
+    <label class="field"><span class="field-label">Price (optional)</span><input data-nhl-prop-odds inputmode="decimal" placeholder="-110" value="${escapeHtml(form.odds)}"></label>
   </form>`;
 }
 
@@ -281,12 +281,12 @@ export function renderNhlPropResults(box: NhlBoxResult, found: NhlPanelPlayer, f
   const values = nhlMarketValues(box, found, form.market);
   if (!values.length) return `<div class="prop-prompt"><p class="prop-note">He does not ${found.kind === 'goalie' ? 'start' : 'play'} in the simulated games.</p></div>`;
   const line = validLine(form.line);
-  if (line === null) return '<div class="prop-prompt"><p class="prop-prompt-title">Add a line</p><p class="prop-note">Enter a whole or half-point line.</p></div>';
+  if (line === null) return '<div class="prop-prompt"><p class="prop-note">Type a line to see the over and under.</p></div>';
   const chances = nhlChances(box, found, values, form.market, line);
   const label = MARKETS[form.market].label;
   const tiles = `<dl class="line line-pair projection-chances">
-      <div class="stat-tile${form.side === 'over' ? ' stat-lead' : ''}"><dt>${escapeHtml(`Over ${line}`)}</dt><dd>${chances.over === null ? '—' : escapeHtml(percent(chances.over))}</dd><span class="stat-name">Model chance</span></div>
-      <div class="stat-tile${form.side === 'under' ? ' stat-lead' : ''}"><dt>${escapeHtml(`Under ${line}`)}</dt><dd>${chances.under === null ? '—' : escapeHtml(percent(chances.under))}</dd><span class="stat-name">Model chance</span></div>
+      <div class="stat-tile${form.side === 'over' ? ' stat-lead' : ''}"><dt>${escapeHtml(`Over ${line}`)}</dt><dd>${chances.over === null ? '—' : escapeHtml(percent(chances.over))}</dd></div>
+      <div class="stat-tile${form.side === 'under' ? ' stat-lead' : ''}"><dt>${escapeHtml(`Under ${line}`)}</dt><dd>${chances.under === null ? '—' : escapeHtml(percent(chances.under))}</dd></div>
     </dl>`;
   const chart = `<figure class="chart projection-chart"><figcaption><span>${escapeHtml(label)} in 10,000 simulated games</span><span class="legend-pair"><i class="key under"></i>Under<i class="key push"></i>Push<i class="key over"></i>Over</span></figcaption>${distributionSvg(values, form.market, line, `${label} in the simulated games he plays, against ${line}`)}</figure>`;
   const sits = 1 - nhlPlayShare(box, found);
@@ -297,7 +297,7 @@ export function renderNhlPropResults(box: NhlBoxResult, found: NhlPanelPlayer, f
 }
 
 function priceCompare(form: NhlPropForm, chances: NhlChances): string {
-  if (form.odds.trim() === '') return '<p class="prop-note">Add a price to compare.</p>';
+  if (form.odds.trim() === '') return '';
   const price = parseBookPrice(form.odds, 'american');
   const model = form.side === 'over' ? chances.over : chances.under;
   if (!price) return '<p class="prop-note" role="status">That price is not valid. American odds are -100 or lower, or +100 or higher.</p>';
@@ -305,15 +305,10 @@ function priceCompare(form: NhlPropForm, chances: NhlChances): string {
   const edge = model - price.breakEven;
   const fair = formatFairPrice(model, price.style) ?? '—';
   const tone = edge > 0 ? 'edge-up' : edge < 0 ? 'edge-down' : '';
-  return `<p class="stat-group-label">Model against the price</p>
-    <div class="prop-compare" role="img" aria-label="Model ${escapeHtml(percent(model))} versus break-even ${escapeHtml(percent(price.breakEven))}">
-      <div class="prop-row"><span>Model</span><span class="prop-track"><span class="prop-fill model" style="width:${(model * 100).toFixed(1)}%"></span></span><span class="prop-pct">${escapeHtml(percent(model))}</span></div>
-      <div class="prop-row"><span>Price</span><span class="prop-track"><span class="prop-fill book" style="width:${(price.breakEven * 100).toFixed(1)}%"></span></span><span class="prop-pct">${escapeHtml(percent(price.breakEven))}</span></div>
-    </div>
-    <dl class="verdict-stats">
-      <div><dt>Model chance</dt><dd>${escapeHtml(percent(model))}</dd></div>
-      <div><dt>Break-even</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
-      <div><dt>Gap</dt><dd class="${tone}">${signedPoints(edge)}</dd></div>
+  return `<dl class="verdict-stats">
+      <div><dt>Simulated chance</dt><dd>${escapeHtml(percent(model))}</dd></div>
+      <div><dt>The price needs</dt><dd>${escapeHtml(percent(price.breakEven))}</dd></div>
+      <div><dt>Difference</dt><dd class="${tone}">${signedPoints(edge)}</dd></div>
     </dl>
     <p class="prop-note">Fair price ${escapeHtml(fair)}.</p>`;
 }
@@ -330,17 +325,12 @@ export function renderNhlPlayerPanel(game: NhlFeedGame, box: NhlBoxResult, playe
       <div class="panel-top"><button type="button" data-close>Close</button></div>
       ${who(game, found, found.side, share)}
       <div class="panel-tabs" role="tablist">
-        <button type="button" role="tab" id="forecast-tab" aria-controls="forecast-panel" tabindex="${tab === 'forecast' ? 0 : -1}" data-panel-tab="forecast" aria-selected="${tab === 'forecast' ? 'true' : 'false'}">Player Forecast</button>
-        <button type="button" role="tab" id="props-tab" aria-controls="props-panel" tabindex="${tab === 'props' ? 0 : -1}" data-panel-tab="props" aria-selected="${tab === 'props' ? 'true' : 'false'}">Prop Analyzer</button>
+        <button type="button" role="tab" id="forecast-tab" aria-controls="forecast-panel" tabindex="${tab === 'forecast' ? 0 : -1}" data-panel-tab="forecast" aria-selected="${tab === 'forecast' ? 'true' : 'false'}">Forecast</button>
+        <button type="button" role="tab" id="props-tab" aria-controls="props-panel" tabindex="${tab === 'props' ? 0 : -1}" data-panel-tab="props" aria-selected="${tab === 'props' ? 'true' : 'false'}">Check a line</button>
       </div>
     </div>
     <div class="panel-scroll">
       <div role="tabpanel" id="forecast-panel" aria-labelledby="forecast-tab" data-panel-view="forecast"${tab === 'props' ? ' hidden' : ''}>
-        ${viewToggles([
-          { id: 'nhl-panel-line', label: 'Line' },
-          { id: 'nhl-panel-charts', label: 'Charts' },
-          { id: 'nhl-panel-why', label: 'Role' },
-        ])}
         ${forecast(box, found, share)}
       </div>
       <div role="tabpanel" id="props-panel" aria-labelledby="props-tab" data-panel-view="props"${tab === 'forecast' ? ' hidden' : ''}>

@@ -71,10 +71,10 @@ test('the NHL box score lays out the score, key numbers, charts, a line check an
   const now = new Date('2026-12-05T18:00:00Z');
   const scheduled = plannedGame(now);
   const html = renderNhlBox(scheduled, playNhlGame(scheduled)!, now);
-  assert.match(html, /<button type="button" data-nhl-back>Back to games<\/button>/);
+  assert.match(html, /<button type="button" data-nhl-back>Back<\/button>/);
   assert.match(html, /class="scoreboard"/);
-  assert.match(html, /Most common finals in 10,000 simulations/);
-  assert.match(html, /Wins include overtime and shootouts/);
+  assert.match(html, /<h3>Most common finals<\/h3>/);
+  assert.match(html, /Win chances include overtime and shootouts\./);
   for (const block of ['nhl-box-score', 'nhl-box-charts', 'nhl-box-lines', 'nhl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Skaters<\/h3>/g) ?? []).length, 2);
   assert.equal((html.match(/<h3 class="stat-group-label">Goalies<\/h3>/g) ?? []).length, 2);
@@ -83,8 +83,8 @@ test('the NHL box score lays out the score, key numbers, charts, a line check an
   assert.equal(/odds|moneyline|sportsbook/i.test(html), false);
   const final = plannedGame(now, 'final');
   const finalHtml = renderNhlBox(final, playNhlGame(final)!, now);
-  assert.match(finalHtml, /Final\/OT: /);
-  assert.match(finalHtml, /data-actual>Played 4</);
+  assert.match(finalHtml, /final in overtime, \w+ \d+, \w+ \d+<\/p>/);
+  assert.match(finalHtml, /data-actual>had 4</);
 });
 
 test('NHL games show whole goal ranges, a paired example and the frequency of large wins', () => {
@@ -115,8 +115,8 @@ test('NHL games show whole goal ranges, a paired example and the frequency of la
   assert.equal(doc.querySelector('[data-score-example] strong')!.textContent, `${away} 2–3 ${home}`);
   assert.deepEqual(finals, [`${away} 2–3 ${home} 40%`, `${away} 3–2 ${home} 30%`, `${away} 3–4 ${home} 20%`]);
   const tiles = [...doc.querySelectorAll('.tile-value')].map(value => value.textContent);
-  assert.deepEqual(tiles.slice(0, 3), ['90%', '10%', '6']);
-  assert.match(doc.querySelector('.dist-panel')!.textContent!, /Home margin · Mean within half a goal/);
+  assert.deepEqual(tiles.slice(0, 3), ['90%', '10%', '6 goals']);
+  assert.match(doc.querySelector('.dist-panel')!.textContent!, new RegExp(`${home} marginProjected 0`), 'an even margin has no sign');
 
   const even = render([2, 4], [4, 2]);
   assert.equal(even.querySelector('.score.home')!.textContent, '50% Win chance');
@@ -140,7 +140,7 @@ test('the NHL player sheet reads a line against the draws, and a 0.5 goal line r
   assert.equal(form.market, 'shots');
   assert.match(form.line, /\.5$/);
   const html = renderNhlPlayerPanel(game, box, skater.id, 'props', form);
-  assert.match(html, /Prop Analyzer/);
+  assert.match(html, /aria-selected="true">Check a line</);
   assert.match(html, /data-nhl-market="points"/);
   const goalie = game.sim!.plan!.home.goalies[0]!;
   const goalieHtml = renderNhlPlayerPanel(game, box, goalie.id, 'forecast', defaultNhlForm(box, findNhlPlayer(game, goalie.id)!));
@@ -162,8 +162,7 @@ test('an NHL card with a plan gets the Simulate button; a broken plan fails the 
   const fallback = renderNhlSlate(parseNhlSlate(JSON.stringify(older))!, now);
   assert.doesNotMatch(fallback, /data-nhl-simulate/);
   assert.match(fallback, /feed-proj-score/);
-  assert.match(fallback, /Rounded avg goals/);
-  assert.match(fallback, /3 · \w+ 3/);
+  assert.match(fallback, /feed-proj-label">Projected<\/span><span class="feed-proj-line">\w+ 3, \w+ 3</);
   assert.match(fallback, /Within 1 goal/);
   const broken = JSON.parse(JSON.stringify(slateWith(plannedGame(now), now)));
   broken.games[0].sim.plan.home.skaters[0].shotShare = 1.5;
@@ -241,7 +240,7 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     assert.ok(name, 'each row name is a button');
     name.click();
     assert.equal(frame.hidden, false);
-    assert.match(frame.innerHTML, /Expected line/);
+    assert.match(frame.innerHTML, /<h3>Projection<\/h3>/);
     assert.ok(frame.querySelector('[data-block="nhl-panel-charts"] svg'), 'the forecast draws his distribution');
     frame.querySelector<HTMLButtonElement>('[data-panel-tab="props"]')!.click();
     assert.equal(frame.querySelector<HTMLElement>('[data-panel-view="props"]')!.hidden, false);
@@ -252,7 +251,7 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     const odds = frame.querySelector<HTMLInputElement>('[data-nhl-prop-odds]')!;
     odds.value = '-110';
     odds.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /Break-even\s*52%/);
+    assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /The price needs\s*52%/);
     frame.querySelector<HTMLButtonElement>('button[data-nhl-market="points"]')!.click();
     assert.match(frame.querySelector('[data-nhl-prop-results]')?.textContent ?? '', /Over 0\.5\s*[\d.]+%/);
     frame.querySelector<HTMLButtonElement>('[data-close]')!.click();
@@ -261,7 +260,7 @@ test('Simulate on an NHL card opens its box score in place of the games, and Bac
     const total = document.querySelector<HTMLInputElement>('#boxscore input[data-game-line="total"]')!;
     total.value = '5.5';
     total.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /Above \d+%; below \d+%/);
+    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /^Over \d+%, under \d+%/);
 
     document.querySelector<HTMLButtonElement>('[data-nhl-back]')!.click();
     await settle();

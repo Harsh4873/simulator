@@ -56,12 +56,13 @@ for(const mode of ['populated','empty','unavailable'] as const)test(mode==='popu
   }
   if(mode==='unavailable'){
     const buttons=document.querySelectorAll<HTMLButtonElement>('button[data-event]');
-    assert.equal(buttons[0].disabled,true);assert.match(buttons[0].textContent!,/fewer than five eligible/);
-    assert.equal(buttons[1].disabled,false);
-    workerError=true;buttons[1].click();await flush();
-    assert.match(document.querySelector('[role="alert"]')!.textContent!,/fewer than five eligible/);
-    assert.equal(buttons[1].disabled,false);assert.equal(buttons[2].disabled,false);
-    workerError=false;buttons[2].click();await flush();
+    assert.equal(buttons.length,card.games.length-1,'the short-handed game has no button');
+    assert.match(document.querySelector('.game-notes')!.textContent!,/ has fewer than five players available/);
+    assert.equal(document.querySelector(`button[data-event="${card.games[0].event_id}"]`),null);
+    workerError=true;buttons[0].click();await flush();
+    assert.match(document.querySelector('[role="alert"]')!.textContent!,/^\D+ has fewer than five players available, so this game can’t be simulated\.$/);
+    assert.equal(buttons[0].disabled,false);assert.equal(buttons[1].disabled,false);
+    workerError=false;buttons[1].click();await flush();
     assert.ok(document.querySelector('[data-back]'));return;
   }
   click('button[data-event]');await flush();
@@ -90,6 +91,8 @@ for(const mode of ['populated','empty','unavailable'] as const)test(mode==='popu
   assert.equal(screen.textContent?.includes('%'), false);
   assert.ok(screen.querySelector('.sim-hand'));
   assert.equal(screen.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'), '0');
-  click('[data-cancel]');await flush();assert.equal(document.querySelector('.sim-screen'), null);assert.ok(terminations>=2);assert.ok(document.querySelector('[role="alert"]')?.textContent?.includes('cancelled'));
+  click('[data-cancel]');await flush();assert.equal(document.querySelector('.sim-screen'), null);assert.ok(terminations>=2);
+  // Whoever pressed Cancel knows: the game list is back with no message.
+  assert.equal(document.querySelector('[role="alert"]'),null);
  }finally{globals.setInterval=timer;rmSync(dir,{recursive:true});}
 });

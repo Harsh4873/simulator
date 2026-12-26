@@ -256,12 +256,12 @@ test('the NFL page shows the simulated score, the player table, and the walk-for
   assert.match(html, /<summary>Player projections<\/summary>/);
   assert.match(html, /Josh Allen/);
   assert.match(html, /Pass yds<\/p><p class="tile-value">225<\/p><\/div>/);
-  assert.match(html, /Questionable · plays in 75% of draws · anytime TD 23%/);
+  assert.match(html, /Questionable, plays in 75% of the simulated games, anytime TD 23%/);
   assert.equal(/odds|spread|moneyline/i.test(html), false);
-  assert.doesNotMatch(html, /Baseline/);
+  assert.doesNotMatch(html, /not checked against results/);
   const baseline = parseFeedSlate(JSON.stringify({ ...slate, model: { ...slate.model, fitted: false } }), 'nfl');
   assert.ok(baseline);
-  assert.match(renderFeedSlate(baseline, now), /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
+  assert.match(renderFeedSlate(baseline, now), /Early model, not checked against results yet/, 'a forecast from an unchecked model is labelled');
   // A broken projection block fails the file, as a price would.
   const broken = JSON.parse(JSON.stringify(slate));
   broken.later[0].sim.players[0].stats.pass_yds.p10 = 400;

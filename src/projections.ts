@@ -1,5 +1,6 @@
 import { quoteChance } from './prop-calibration.ts';
-import { historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from './charts.ts';
+import { historyBarsSvg, propBarsSvg, type HistoryBarPoint } from './charts.ts';
+import { monthDay } from './daily-panel.ts';
 import { chicagoDate, formatTip } from './date.ts';
 import { playerHeadshotUrl, teamLogoUrl } from './display.ts';
 import { bookLine, pct, signedLine, signedPoints, signedWhole, units, whole } from './format.ts';
@@ -36,11 +37,11 @@ import {
   type LeaderStat,
   type LeaderTally,
 } from './game-leaders.ts';
-import { EXTREME_CLAIM, rankLeans, type Lean, type PickRecord, type RankedLean, type TierRecord } from './picks.ts';
+import { EXTREME_CLAIM, LEAN_BUCKETS, rankLeans, type Lean, type PickRecord, type RankedLean, type TierRecord } from './picks.ts';
 import { quoteCalibrationFor, type PropCalibrationArtifact, type PropCalibrationGroup, type PropPanelCalibration } from './prop-calibration.ts';
 import { americanBreakEven, gradeProp, noVigFromBreakEven, parseBookPrice, quoteProp, valueAt, type PlayerSample, type PropMarket } from './props.ts';
 import type { Simulation } from './simulate.ts';
-import { avatarMarkup, escapeHtml, placeLine, playerSideLine, statusLabel, viewToggles } from './slate.ts';
+import { avatarMarkup, escapeHtml, playerSideLine, statusLabel } from './slate.ts';
 import type { RateCard, RateGame, RatePlayer, Slate, SlateGame, TeamSide } from './types.ts';
 
 const MARKETS: { value: PropMarket; label: string; short: string }[] = [
@@ -306,26 +307,29 @@ function chancePair(
 }
 
 export function modelChanceHtml(sample: PlayerSample | null, market: PropMarket, lineRaw: string): string {
-  if (!sample) return '<p class="prop-note">The model chance appears after this game is simulated.</p>';
+  if (!sample) return '<p class="prop-note">The chances appear once this game is simulated.</p>';
   if (statMissing(sample, market)) return '<p class="prop-note">This stat is missing from the older card.</p>';
   const entered = validPropLine(lineRaw);
   if (entered === null || ((market === 'dd' || market === 'td') && entered !== 0.5)) {
-    return '<p class="prop-note">Enter a whole or half-point line to see the over and under model chances.</p>';
+    return '<p class="prop-note">Enter a whole or half-point line to see the over and under.</p>';
   }
   const pair = chancePair(sample, market, entered);
-  if (!pair) return '<p class="prop-note">Enter a whole or half-point line to see the over and under model chances.</p>';
+  if (!pair) return '<p class="prop-note">Enter a whole or half-point line to see the over and under.</p>';
   const over = pair.over === null ? '—' : percent(pair.over);
   const under = pair.under === null ? '—' : percent(pair.under);
   return `<dl class="line line-pair projection-chances">
-      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd><span class="stat-name">Model chance</span></div>
-      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd><span class="stat-name">Model chance</span></div>
+      <div class="stat-tile"><dt>Over</dt><dd>${over}</dd></div>
+      <div class="stat-tile"><dt>Under</dt><dd>${under}</dd></div>
     </dl>
-    <p class="prop-note">${pair.pushes} pushes. ${pair.sitOuts} sit-outs. Sit-outs stay out of the chance.</p>`;
+    ${pair.pushes || pair.sitOuts ? `<p class="prop-note">${[pair.pushes ? `Lands exactly on it in ${pair.pushes.toLocaleString('en-US')} games` : '', pair.sitOuts ? `sits out ${pair.sitOuts.toLocaleString('en-US')}` : ''].filter(Boolean).join(', ').replace(/^s/, 'S')}. Those games don’t count either way.</p>` : ''}`;
 }
 
-/** The edge in plain words: "edge +3%", in percentage points over the break-even. */
+/**
+ * The chance less the price's break-even, in percentage points: "+3% vs price". Only for a chance that has been
+ * corrected: on its own the simulation runs too high, and the gaps it shows against a price have lost.
+ */
 function signedEdge(edge: number): string {
-  return `edge ${signedPoints(edge)}`;
+  return `${signedPoints(edge)} vs price`;
 }
 
 function edgeText(sample: PlayerSample, market: PropMarket, form: PropFormState, line: number, calibration?: PropPanelCalibration | null): string {
@@ -336,7 +340,7 @@ function edgeText(sample: PlayerSample, market: PropMarket, form: PropFormState,
   const opposite = form.opposite.trim() === '' ? null : parseBookPrice(form.opposite, form.style);
   if (form.opposite.trim() !== '' && !opposite) return '';
   const quote = quoteProp(sample, market, form.side, line, price, opposite, quoteCalibrationFor(calibration, market, form.side));
-  if (!quote || quote.edge === null || quote.breakEven === null || quote.expectedReturn === null) return '';
+  if (!quote?.calibrated || quote.edge === null || quote.breakEven === null || quote.expectedReturn === null) return '';
   return signedEdge(quote.edge);
 }
 
@@ -490,7 +494,7 @@ function boardRows(
       }
       over = overRate === null ? '' : percent(overRate);
       under = underRate === null ? '' : percent(underRate);
-      if (anchor && anchor.edge > 0) edge = `${anchor.side === 'over' ? 'Over' : 'Under'} ${signedEdge(anchor.edge)}`;
+      if (anchor?.calibrated && anchor.edge > 0) edge = signedEdge(anchor.edge);
       else if (!book && selected && form.odds.trim() !== '') edge = edgeText(sample, form.market, form, rowLine, calibration);
     }
     const games = context ? unpackPlayerGames(context.players[player.athlete_id]?.games) : [];
@@ -575,7 +579,7 @@ function dvpChip(row: BoardRow, form: PropFormState, opponent: TeamSide | null):
   const tone = rankTone(rank, true);
   const who = opponent ? sideAbbr(opponent) : 'His opponent';
   const title = `${who} allows ${whole(value)} ${defenseStatLabel(form.market)} a game to ${SLOT_WORD[row.slot]}: ${ordinal(rank)} of 30, where 30th allows the most.`;
-  return `<span class="dvp-chip" data-tone="${tone}" title="${escapeHtml(title)}"><small>${TONE_WORD[tone]} D</small><strong>${ordinal(rank)}</strong><em class="chip-tip">${whole(value)} / game</em></span>`;
+  return `<span class="dvp-chip" data-tone="${tone}" title="${escapeHtml(title)}">${TONE_WORD[tone]} defense, ${ordinal(rank)} of 30</span>`;
 }
 
 /** Whether a card passes the defense filter and the defense picked in the Defense view. */
@@ -591,7 +595,7 @@ function passesDefense(row: BoardRow, filter: DvpFilter, focus: DvpFocus | null)
 function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sides: CardSides, hasHistory: boolean, showMatchup: boolean): string {
   const id = escapeHtml(row.athleteId);
   const matchup = sides.team && sides.opponent ? `${sideAbbr(sides.team)} ${sides.home ? 'vs' : '@'} ${sideAbbr(sides.opponent)}` : '';
-  const sub = [row.position, showMatchup ? matchup : '', showMatchup && sides.tip ? clockText(sides.tip) : ''].filter(Boolean).join(' · ');
+  const sub = [row.position, showMatchup ? matchup : '', showMatchup && sides.tip ? clockText(sides.tip) : ''].filter(Boolean).join(', ');
   const projection = row.note
     ? `<span class="pick-value pick-muted">—</span>`
     : row.projection === null
@@ -605,9 +609,9 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
         : `<span class="pick-value">${escapeHtml(lineText(row.line))}</span>`;
   const lineLabel = row.book ? escapeHtml(row.book.book) : selected && row.line !== null ? 'Your line' : row.line !== null ? 'Line' : 'No line';
   const price = (odds: number | undefined) => (odds === undefined ? '' : ` <small class="line-price">${escapeHtml(americanText(odds))}</small>`);
-  // At a posted line a side lights only when its anchored chance still clears the price; elsewhere the likelier side does.
+  // At a posted line a side lights only when its corrected chance still clears the price; elsewhere the likelier side does.
   const leanTo = row.anchor
-    ? row.anchor.edge > 0
+    ? row.anchor.calibrated && row.anchor.edge > 0
       ? row.anchor.side
       : ''
     : row.overRate !== null && row.underRate !== null
@@ -619,13 +623,12 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
       : '';
   const chances =
     row.over || row.under || row.book
-      ? `<span class="pick-odds" title="${row.anchor?.calibrated ? 'Calibrated chance' : row.rawReplay ? 'Model chance, replayed' : 'Model chance'}">
+      ? `<span class="pick-odds" title="${row.anchor?.calibrated ? 'Corrected for how the simulation has done' : row.rawReplay ? 'The simulation’s own chance, from a replay' : 'The simulation’s own chance'}">
           <span class="pick-side" data-side="over"${leanTo === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${row.over || '—'}</span>${price(row.book?.over_odds)}</span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${((row.overRate ?? 0) * 100).toFixed(1)}%"></span></span>
           <span class="pick-side" data-side="under"${leanTo === 'under' ? ' data-lead' : ''}><span class="pick-side-name">Under</span><span class="pick-pct">${row.under || '—'}</span>${price(row.book?.under_odds)}</span>
         </span>`
       : '';
-  const spark = row.values.length ? `<span class="pick-spark">${sparkBarsSvg(row.values, row.line, `${row.name}: ${marketLabel(form.market)} in simulated games he played`)}</span>` : '';
   const chipForm = leanTo === 'over' || leanTo === 'under' ? { ...form, side: leanTo } : form;
   // A card stays short: the defense chip explains the Softest D order, and the hit rates are in the player breakdown.
   const hits = hasHistory ? dvpChip(row, chipForm, sides.opponent) : '';
@@ -640,10 +643,10 @@ function pickCardHtml(row: BoardRow, form: PropFormState, selected: boolean, sid
           <span class="pick-stat pick-proj"><span class="pick-label">Projection</span>${projection}</span>
           <span class="pick-stat pick-line"><span class="pick-label">${lineLabel}</span>${lineValue}${row.book?.open_line != null ? `<span class="pick-open">Opened ${escapeHtml(lineText(row.book.open_line))}</span>` : ''}</span>
         </span>
-        ${row.note ? `<span class="pick-note">${escapeHtml(row.note)}</span>` : spark}
+        ${row.note ? `<span class="pick-note">${escapeHtml(row.note)}</span>` : ''}
         ${chances}
         ${hits ? `<span class="pick-hits">${hits}</span>` : ''}
-        ${row.edge ? `<span class="pick-edge${edgeTone}">${escapeHtml(row.edge)}</span>` : ''}
+        ${edgeTone === ' edge-up' ? `<span class="pick-edge edge-up">${escapeHtml(row.edge)}</span>` : ''}
       </button>
     </li>`;
 }
@@ -653,7 +656,7 @@ function sortBarHtml(sort: BoardSort, defense: boolean): string {
       <button type="button" class="mini-tab" data-board-sort="projection" aria-pressed="${sort === 'projection' ? 'true' : 'false'}">Projection</button>
       <button type="button" class="mini-tab" data-board-sort="over" aria-pressed="${sort === 'over' ? 'true' : 'false'}">Highest over</button>
       <button type="button" class="mini-tab" data-board-sort="under" aria-pressed="${sort === 'under' ? 'true' : 'false'}">Highest under</button>
-      ${defense ? `<button type="button" class="mini-tab" data-board-sort="matchup" aria-pressed="${sort === 'matchup' ? 'true' : 'false'}">Softest D</button>` : ''}
+      ${defense ? `<button type="button" class="mini-tab" data-board-sort="matchup" aria-pressed="${sort === 'matchup' ? 'true' : 'false'}">Easiest matchup</button>` : ''}
     </div>`;
 }
 
@@ -663,9 +666,9 @@ function defenseToolsHtml(context: ProjectionContext | undefined, filter: DvpFil
   const chip = (value: DvpFilter, label: string) => `<button type="button" class="mini-tab" data-dvp-filter="${value}" aria-pressed="${filter === value ? 'true' : 'false'}">${label}</button>`;
   const team = focus ? context.teams[focus.team] : null;
   const picked = focus
-    ? `<button type="button" class="ghost mini-action dvp-focus" data-dvp-clear>Facing ${escapeHtml(team?.abbr ?? 'this')} D${focus.slot === 'all' ? '' : ` · ${SLOT_WORD[focus.slot]}`} <span aria-hidden="true">×</span><span class="sr-only">, show everyone</span></button>`
+    ? `<button type="button" class="ghost mini-action dvp-focus" data-dvp-clear>Facing ${escapeHtml(team?.abbr ?? 'this')}${focus.slot === 'all' ? '' : ` ${SLOT_WORD[focus.slot]}`} <span aria-hidden="true">×</span><span class="sr-only">, show everyone</span></button>`
     : '';
-  return `<div class="mini-tabs dvp-filter" role="group" aria-label="Opponent defense">${chip('all', 'Any defense')}${chip('soft', 'Soft D')}${chip('tough', 'Tough D')}</div>${picked}`;
+  return `<div class="mini-tabs dvp-filter" role="group" aria-label="Opponent defense">${chip('all', 'Any defense')}${chip('soft', 'Soft defense')}${chip('tough', 'Tough defense')}</div>${picked}`;
 }
 
 export function projectionBoardHtml(
@@ -689,14 +692,14 @@ export function projectionBoardHtml(
   const gradedLine = line !== null && !((form.market === 'dd' || form.market === 'td') && line !== 0.5) ? line : null;
   const sideText = form.side === 'under' ? 'Under' : 'Over';
   const posted = rows.filter((row) => row.book !== null);
-  const pickPrompt = !athleteId ? '<p class="board-hint">Tap a player for the full breakdown.</p>' : '';
+  const pickPrompt = !athleteId ? '<p class="board-hint">Tap a player to see his games, matchup and a price check.</p>' : '';
   const milestone = form.market === 'dd' || form.market === 'td';
-  const source = !milestone && posted.length ? `${escapeHtml(posted[0].book!.book)} lines.` : '';
+  const source = !milestone && posted.length ? `Lines from ${escapeHtml(posted[0].book!.book)}.` : '';
   const graded = gradedLine !== null && athleteId ? `Graded at <strong>${sideText} ${gradedLine}</strong>. ` : '';
   const lineBadge = simulation && (graded || source) ? `<p class="board-grade-note">${graded}${source}</p>` : '';
   const cards = rows.map((row) => pickCardHtml(row, form, row.athleteId === athleteId, cardSides(slate, eventId, row.teamId), hasHistory, false)).join('');
   const none = rows.length ? '' : '<p class="prop-note">No player in this game matches the defense filter.</p>';
-  return `${pickPrompt}<div class="board-tools">${sortBarHtml(sort, hasHistory)}${defenseToolsHtml(context, filter, focus)}</div>${lineBadge}${none}<ul class="pick-grid">${cards}</ul>`;
+  return `${pickPrompt}<div class="board-tools">${sortBarHtml(sort, hasHistory)}${defenseToolsHtml(context, filter, focus)}</div>${lineBadge}${none}${cards ? `<div class="pick-columns" aria-hidden="true"><span>Player</span><span>Projection</span><span>Line</span><span>Chance</span></div>` : ''}<ul class="pick-grid">${cards}</ul>`;
 }
 
 /** Games the every-game board covers: those not yet final, or the whole slate once every game is done. */
@@ -740,8 +743,8 @@ export function slateBoardHtml(view: ProjectionView): string {
   }
   sortRows(rows, sort, true);
   const book = rows.find((row) => row.book)?.book?.book;
-  const note = anyPosted && book ? `${escapeHtml(book)} lines.` : '';
-  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game' : 'games'} still loading.</p>` : '';
+  const note = anyPosted && book ? `Lines from ${escapeHtml(book)}.` : '';
+  const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game' : 'games'} still being simulated.</p>` : '';
   const limit = view.boardLimit ?? null;
   const shown = limit !== null && rows.length > limit ? rows.slice(0, limit) : rows;
   const chosen = rows.find((row) => row.athleteId === view.athleteId && row.eventId === view.eventId);
@@ -749,7 +752,7 @@ export function slateBoardHtml(view: ProjectionView): string {
   const more = shown.length < rows.length ? `<button type="button" class="ghost board-more" data-board-more>Show all ${rows.length} players</button>` : '';
   const cards = shown.map((row) => pickCardHtml(row, view.form, row.athleteId === view.athleteId && row.eventId === view.eventId, cardSides(view.slate, row.eventId, row.teamId), Boolean(context), true)).join('');
   const empty = rows.length ? '' : filter !== 'all' || focus ? '<p class="prop-note">No player matches the defense filter.</p>' : '<p class="prop-note">No player on the board yet.</p>';
-  return `<div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
+  return `<div class="board-tools">${sortBarHtml(sort, Boolean(context))}${defenseToolsHtml(context, filter, focus)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}${cards ? `<div class="pick-columns" aria-hidden="true"><span>Player</span><span>Projection</span><span>Line</span><span>Chance</span></div>` : ''}<ul class="pick-grid">${cards}</ul>${more}`;
 }
 
 interface DefenseRow {
@@ -797,7 +800,7 @@ export function defenseModeHtml(view: ProjectionView): string {
       }).join('');
       const [pace, paceRank] = row.pace;
       return `<tr>
-          <th scope="row"><span class="dvp-team">${logoImg(row.defense)}<span class="dvp-team-copy"><span class="dvp-abbr">${escapeHtml(abbr)}</span><span class="dvp-vs">vs ${escapeHtml(sideAbbr(row.offense))} · ${escapeHtml(clockText(row.game.start_time))}</span></span></span></th>
+          <th scope="row"><span class="dvp-team">${logoImg(row.defense)}<span class="dvp-team-copy"><span class="dvp-abbr">${escapeHtml(abbr)}</span><span class="dvp-vs">vs ${escapeHtml(sideAbbr(row.offense))}, ${escapeHtml(clockText(row.game.start_time))}</span></span></span></th>
           ${cells}
           <td class="dvp-pace" data-label="Pace" data-tone="${rankTone(paceRank, false)}" title="${escapeHtml(`${whole(pace)} possessions per 48 minutes, ${ordinal(paceRank)} fastest of 30`)}"><strong>${whole(pace)}</strong><small>${ordinal(paceRank)}</small></td>
         </tr>`;
@@ -946,9 +949,9 @@ function spotlightHtml(simulation: Simulation, athleteId: string, market: PropMa
     ? '<p class="prop-note">This stat is missing from the older card.</p>'
     : mean === null
       ? '<p class="prop-note">This player does not play in the simulations.</p>'
-      : `<p class="projection-headline"><span class="stat-group-label">${escapeHtml(marketLabel(market))} · projection</span><span class="projection-value">${whole(mean)}</span></p>`;
+      : `<p class="projection-headline"><span class="stat-group-label">${escapeHtml(marketLabel(market))}, projected</span><span class="projection-value">${whole(mean)}</span></p>`;
   return `${headline}
-    <div class="play-meter"><p class="play-meter-label"><span>Simulated play share</span><span class="play-meter-value">${share}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>`;
+    <div class="play-meter"><p class="play-meter-label"><span>Chance he plays</span><span class="play-meter-value">${share}</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${width}%"></span></span></div>`;
 }
 
 /** His full expected line in the games he plays. */
@@ -956,7 +959,7 @@ function meansHtml(simulation: Simulation, athleteId: string): string {
   const played = simPlayer(simulation, athleteId)?.expectation?.played ?? null;
   if (!played) return '';
   return `<dl class="line line-hero">
-      ${meanTile('PTS', played.ptsMean, 'Points when playing', 'hero')}
+      ${meanTile('PTS', played.ptsMean, 'Points', 'hero')}
       ${meanTile('MIN', played.minMean, 'Minutes', 'lead')}
       ${meanTile('REB', played.rebMean, 'Rebounds', 'lead')}
       ${meanTile('AST', played.astMean, 'Assists', '')}
@@ -967,9 +970,9 @@ function meansHtml(simulation: Simulation, athleteId: string): string {
 function factsHtml(player: RatePlayer): string {
   return `<dl class="projection-facts">
       <div><dt>Typical minutes</dt><dd>${minutesText(player.typical_minutes)}</dd></div>
-      <div><dt>Starter rate</dt><dd>${shareText(player.starter_rate)}</dd></div>
-      <div><dt>Closing rate</dt><dd>${shareText(player.closing_rate)}</dd></div>
-      <div><dt>Input play probability</dt><dd>${shareText(player.play_probability)}</dd></div>
+      <div><dt>Starts</dt><dd>${shareText(player.starter_rate)}</dd></div>
+      <div><dt>Finishes the game</dt><dd>${shareText(player.closing_rate)}</dd></div>
+      <div><dt>Chance he plays</dt><dd>${shareText(player.play_probability)}</dd></div>
     </dl>`;
 }
 
@@ -979,12 +982,12 @@ function lineTools(form: PropFormState, simReady: boolean, histReady: boolean): 
   const simDisabled = locked || !simReady ? ' disabled' : '';
   const histDisabled = locked || !histReady ? ' disabled' : '';
   return `<div class="line-step">
-      <p class="field-label">The viewer's line</p>
+      <p class="field-label">Move the line</p>
       <div class="line-step-row">
         <button type="button" class="ghost" data-line-nudge="-0.5"${stepDisabled}>−0.5</button>
         <button type="button" class="ghost" data-line-nudge="0.5"${stepDisabled}>+0.5</button>
-        <button type="button" class="ghost" data-line-median${simDisabled}>Nearest half point to the simulated median</button>
-        ${histReady ? `<button type="button" class="ghost" data-line-l10${histDisabled}>L10 median half point</button>` : ''}
+        <button type="button" class="ghost" data-line-median${simDisabled}>Middle result</button>
+        ${histReady ? `<button type="button" class="ghost" data-line-l10${histDisabled}>Middle of his last 10</button>` : ''}
       </div>
       ${locked ? '<p class="field-hint">Double-doubles and triple-doubles stay at 0.5.</p>' : ''}
     </div>`;
@@ -1068,7 +1071,7 @@ export function historySummaryHtml(
   }
 
   return `<dl class="history-kpis">
-      <div><dt>Line</dt><dd>${escapeHtml(lineText)}</dd><span>viewer's line</span></div>
+      <div><dt>Line</dt><dd>${escapeHtml(lineText)}</dd><span>your line</span></div>
       <div><dt>L10 avg</dt><dd>${escapeHtml(l10Text)}</dd><span>${escapeHtml(seasonSub)}</span></div>
       <div><dt>Avg vs line</dt><dd class="${diffClass}">${escapeHtml(diffText)}</dd><span>${escapeHtml(diffSub)}</span></div>
       <div><dt>Streak</dt><dd class="${streakClass}">${escapeHtml(streakText)}</dd><span>most recent</span></div>
@@ -1120,7 +1123,7 @@ export function historyChartBlockHtml(
           : `<span class="result-pill under">under ${graded} (${signedLine(pickedVal - graded, '-')})</span>`;
   const callout = `<div class="history-callout">
       <div class="callout-main">
-        <span class="callout-date">${escapeHtml(shortCalendarDate(picked.date))} · ${picked.home ? 'HOME' : 'AWAY'}</span>
+        <span class="callout-date">${escapeHtml(shortCalendarDate(picked.date))}, ${picked.home ? 'home' : 'away'}</span>
         <strong>${escapeHtml(teamAbbr)} ${picked.teamPts} : ${picked.oppPts} ${escapeHtml(oppAbbr)}</strong>
         ${verdict}
       </div>
@@ -1130,7 +1133,7 @@ export function historyChartBlockHtml(
         <span><b>FG</b> ${picked.fgm}-${picked.fga}</span>
         <span><b>3PT</b> ${picked.tpm}-${picked.tpa}</span>
         <span><b>FT</b> ${picked.ftm}-${picked.fta}</span>
-        ${picked.usg !== null ? `<span><b>USG</b> ${whole(picked.usg)}%</span>` : ''}
+        ${picked.usg !== null ? `<span><b>Usage</b> ${whole(picked.usg)}%</span>` : ''}
       </div>
     </div>`;
   return `<div class="history-chart-wrap">${svg}</div>${callout}`;
@@ -1153,11 +1156,11 @@ export function historyWindowsHtml(
         return `<div class="hit-window tone-muted"><span class="win-label">${win.label}</span><strong>—</strong><small>${escapeHtml(sub)}</small></div>`;
       }
       const pct = Math.round((win.grade.rate ?? 0) * 100);
-      const pushNote = win.grade.pushes > 0 ? ` · ${win.grade.pushes}P` : '';
+      const pushNote = win.grade.pushes > 0 ? `, ${win.grade.pushes}P` : '';
       return `<div class="hit-window ${hitToneClass(win.grade.rate)}"><span class="win-label">${win.label}</span><strong>${pct}%</strong><small>${win.grade.wins}/${win.grade.decided}${pushNote}</small></div>`;
     })
     .join('');
-  return `<p class="stat-group-label">${sideLabel} hit rate by window${graded !== null ? ` · line ${graded}` : ''}</p><div class="hit-windows">${cards}</div>`;
+  return `<p class="stat-group-label">${sideLabel} ${graded !== null ? ` ${graded}` : ''}, how often he’s hit it</p><div class="hit-windows">${cards}</div>`;
 }
 
 function supportingStatsHtml(rows: readonly PlayerGameRow[], market: PropMarket, mode: SupportMode): string {
@@ -1198,8 +1201,8 @@ function historyPanelHtml(
   return `<section class="projection-card history-panel" data-block="proj-history" aria-label="Historical game record">
       <div class="section-head">
         <div>
-          <h3 class="section-kicker">${escapeHtml(marketLabel(form.market))} · recent games</h3>
-          <p class="section-sub">${filtered.length} games in this cut · click any bar to inspect the box score</p>
+          <h3 class="section-kicker">${escapeHtml(marketLabel(form.market))} in recent games</h3>
+          <p class="section-sub">${filtered.length} games. Tap a bar to see that game.</p>
         </div>
         <div class="mini-tabs" role="group" aria-label="Location filter">
           <button type="button" class="mini-tab" data-history-split="all" aria-pressed="${split === 'all' ? 'true' : 'false'}">All</button>
@@ -1252,24 +1255,20 @@ function onOffPanelHtml(
   const matesById = new Map(rate.players.filter((p) => p.team_id === player.team_id).map((p) => [p.athlete_id, p]));
   const activeSplit = defaultOnOffMate(onOff, rate, player, overrides, selectedMateId);
   const [totalMin, totalUsg] = onOff.overall;
-  const intro = `<p class="section-copy">Usage <strong>${whole(totalUsg)}%</strong> · ${onOff.games} games · ${totalMin} min</p>`;
+  const intro = `<p class="section-copy">He uses ${whole(totalUsg)}% of his team’s plays over ${totalMin} minutes.</p>`;
   if (!activeSplit) {
     return `<section class="projection-card onoff-panel" data-block="proj-onoff" aria-label="On and off court usage">
         <div class="section-head">
           <h3 class="section-kicker">Who he shares the floor with</h3>
-          <span class="meta-pill">${onOff.games} games · ${escapeHtml(onOff.season_label)}</span>
+          <span class="meta-pill">${onOff.games} games, ${escapeHtml(onOff.season_label)}</span>
         </div>
         ${intro}
-        <p class="prop-note">A teammate split needs at least 20 minutes on the court both on and off.</p>
+        <p class="prop-note">This needs at least 20 minutes with a teammate and 20 without.</p>
       </section>`;
   }
 
   const activeMate = matesById.get(activeSplit.mate_id);
   const activeName = activeMate?.name ?? activeSplit.mate_id;
-  const usgSwing = Math.round((activeSplit.off[1] - activeSplit.on[1]) * 10) / 10;
-  const ptsSwing = Math.round((activeSplit.off[2] - activeSplit.on[2]) * 10) / 10;
-  const swingClass = usgSwing > 0.05 ? 'edge-up' : usgSwing < -0.05 ? 'edge-down' : '';
-
   const chipButtons = onOff.splits
     .map((split) => {
       const mate = matesById.get(split.mate_id);
@@ -1277,7 +1276,7 @@ function onOffPanelHtml(
       const note = mate ? teammateNote(mate, rate, overrides) : '';
       const isOut = note === 'out' || note === 'Your call: out';
       const pressed = split.mate_id === activeSplit.mate_id;
-      return `<button type="button" class="mate-pill${isOut ? ' is-out' : ''}" data-onoff-mate="${escapeHtml(split.mate_id)}" aria-pressed="${pressed ? 'true' : 'false'}"><span>${escapeHtml(name)}</span>${note ? `<em class="mate-tag">${escapeHtml(note.toUpperCase())}</em>` : ''}</button>`;
+      return `<button type="button" class="mate-pill${isOut ? ' is-out' : ''}" data-onoff-mate="${escapeHtml(split.mate_id)}" aria-pressed="${pressed ? 'true' : 'false'}"><span>${escapeHtml(name)}</span>${note ? `<em class="mate-tag">${escapeHtml(note)}</em>` : ''}</button>`;
     })
     .join('');
 
@@ -1308,41 +1307,32 @@ function onOffPanelHtml(
   return `<section class="projection-card onoff-panel" data-block="proj-onoff" aria-label="On and off court usage">
       <div class="section-head">
         <h3 class="section-kicker">Who he shares the floor with</h3>
-        <span class="meta-pill">${onOff.games} games · ${escapeHtml(onOff.season_label)}</span>
+        <span class="meta-pill">${onOff.games} games, ${escapeHtml(onOff.season_label)}</span>
       </div>
       ${intro}
       <div class="mate-pills" role="group" aria-label="Teammates with reconstructed splits">${chipButtons}</div>
-      <div class="onoff-banner">
-        <div>
-          <p class="onoff-title">With <strong>${escapeHtml(activeName)}</strong> OFF the floor, his usage goes</p>
-          <p class="section-sub">Points / 36 moves ${signedDelta(ptsSwing)} (${whole(onPts)} with · ${whole(offPts)} without)</p>
-        </div>
-        <div class="onoff-delta">
-          <strong class="${swingClass}">${signedDelta(usgSwing)}</strong>
-          <span>pts of usage</span>
-        </div>
-      </div>
+      <p class="onoff-banner">With <strong>${escapeHtml(activeName)}</strong> off the floor he uses ${whole(offUsg)}% of the plays instead of ${whole(onUsg)}%, and scores ${whole(offPts)} per 36 minutes instead of ${whole(onPts)}.</p>
       <div class="table-scroll">
         <table class="onoff-compare">
-          <thead><tr><th>Metric</th><th>With him</th><th>Without him</th></tr></thead>
+          <thead><tr><th>Per 36 minutes</th><th>With</th><th>Without</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Usage %</th><td data-label="With him">${whole(onUsg)}%</td><td data-label="Without him">${whole(offUsg)}%</td></tr>
-            <tr><th scope="row">Points / 36</th><td data-label="With him">${whole(onPts)}</td><td data-label="Without him">${whole(offPts)}</td></tr>
-            <tr><th scope="row">Shots / 36</th><td data-label="With him">${whole(onFga)}</td><td data-label="Without him">${whole(offFga)}</td></tr>
-            <tr><th scope="row">Rebounds / 36</th><td data-label="With him">${whole(onReb)}</td><td data-label="Without him">${whole(offReb)}</td></tr>
-            <tr><th scope="row">Assists / 36</th><td data-label="With him">${whole(onAst)}</td><td data-label="Without him">${whole(offAst)}</td></tr>
-            <tr><th scope="row">Turnovers / 36</th><td data-label="With him">${whole(onTov)}</td><td data-label="Without him">${whole(offTov)}</td></tr>
-            <tr><th scope="row">Minutes</th><td data-label="With him">${onMin}</td><td data-label="Without him">${offMin}</td></tr>
+            <tr><th scope="row">Share of plays used</th><td data-label="With him">${whole(onUsg)}%</td><td data-label="Without him">${whole(offUsg)}%</td></tr>
+            <tr><th scope="row">Points</th><td data-label="With him">${whole(onPts)}</td><td data-label="Without him">${whole(offPts)}</td></tr>
+            <tr><th scope="row">Shots</th><td data-label="With him">${whole(onFga)}</td><td data-label="Without him">${whole(offFga)}</td></tr>
+            <tr><th scope="row">Rebounds</th><td data-label="With him">${whole(onReb)}</td><td data-label="Without him">${whole(offReb)}</td></tr>
+            <tr><th scope="row">Assists</th><td data-label="With him">${whole(onAst)}</td><td data-label="Without him">${whole(offAst)}</td></tr>
+            <tr><th scope="row">Turnovers</th><td data-label="With him">${whole(onTov)}</td><td data-label="Without him">${whole(offTov)}</td></tr>
+            <tr><th scope="row">Minutes measured</th><td data-label="With him">${onMin}</td><td data-label="Without him">${offMin}</td></tr>
           </tbody>
         </table>
       </div>
-      <details class="onoff-all" open>
+      <details class="onoff-all">
         <summary>Every teammate (${onOff.splits.length})</summary>
         <div class="table-scroll">
           <table class="onoff-every">
             <thead>
-              <tr class="group-row"><th></th><th colspan="3">Teammate on court</th><th colspan="3">Teammate off court</th><th></th></tr>
-              <tr><th>Teammate</th><th>Min</th><th>USG%</th><th>P/36</th><th>Min</th><th>USG%</th><th>P/36</th><th>Off ΔUSG</th></tr>
+              <tr class="group-row"><th></th><th colspan="3">Together</th><th colspan="3">Apart</th><th></th></tr>
+              <tr><th>Teammate</th><th>Min</th><th>Usage</th><th>Pts/36</th><th>Min</th><th>Usage</th><th>Pts/36</th><th>Change</th></tr>
             </thead>
             <tbody>${allRows}</tbody>
           </table>
@@ -1405,7 +1395,7 @@ function gameLogPanelHtml(
       </div>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Date</th><th>Opp</th><th>Score</th><th>Min</th><th>${escapeHtml(marketShort(form.market))}</th><th>FG</th><th>3PT</th><th>FT</th><th>USG%</th><th>Result</th></tr></thead>
+          <thead><tr><th>Date</th><th>Opponent</th><th>Score</th><th>Min</th><th>${escapeHtml(marketShort(form.market))}</th><th>FG</th><th>3PT</th><th>FT</th><th>Usage</th><th>Line</th></tr></thead>
           <tbody data-gamelog-body>${gameLogRowsHtml(filtered, form, view.slate, context)}</tbody>
         </table>
       </div>
@@ -1481,7 +1471,7 @@ function defenseAsideHtml(
     const dir = diff >= 0.3 ? 'Pace up' : diff <= -0.3 ? 'Pace down' : 'Neutral pace';
     paceCallout = `<div class="pace-box">
         <p class="pace-title"><strong class="${cls}">${dir} ${signedDelta(diff)}</strong></p>
-        <p class="section-sub">${escapeHtml(sideAbbr(teamSide))} plays at ${whole(teamPace)} · ${escapeHtml(sideAbbr(oppSide))} at ${whole(oppPace)}</p>
+        <p class="section-sub">${escapeHtml(sideAbbr(teamSide))} plays at ${whole(teamPace)}, ${escapeHtml(sideAbbr(oppSide))} at ${whole(oppPace)}</p>
       </div>`;
   }
 
@@ -1510,7 +1500,7 @@ function defenseAsideHtml(
   return `<section class="aside-block" data-block="proj-matchup" aria-label="Opponent defense">
       <div class="section-head">
         <h3 class="section-kicker">Key ${escapeHtml(sideAbbr(oppSide))} ${escapeHtml(defShort)} defense</h3>
-        <span class="meta-pill">${escapeHtml(context.defense_season_label)} · ${oppDef.games}g</span>
+        <span class="meta-pill">${escapeHtml(context.defense_season_label)}, ${oppDef.games}g</span>
       </div>
       <div class="slot-tabs" role="group" aria-label="Position defense">${tabs}</div>
       <div class="def-list">
@@ -1545,14 +1535,14 @@ function detailHtml(view: ProjectionView, game: SlateGame, rate: RateGame): stri
   const side = player.team_id === game.away.team_id ? 'away' : 'home';
   const url = playerHeadshotUrl({ athlete_id: player.athlete_id, headshot_url: player.headshot_url ?? null });
   const position = player.position.trim();
-  const injury = player.injury_status.trim() || 'not in the data';
+  const injury = player.injury_status.trim();
   const call = callFor(player.name, rate, view.overrides);
   const sample = view.simulation?.playerDraws.get(player.athlete_id) ?? null;
   const form = view.form.market === 'dd' || view.form.market === 'td' ? { ...view.form, line: '0.5' } : view.form;
   const calibration = view.calibrationForGame?.(game, rate);
   const results = view.simulation
     ? renderPropResults(view.simulation, player.athlete_id, form, player, view.record ?? null, calibration ?? null)
-    : '<div class="prop-prompt"><p class="prop-prompt-title">Add a line and a price</p><p class="prop-note">The price comparison appears after this game is simulated.</p></div>';
+    : '<div class="prop-prompt"><p class="prop-note">The price check works once this game is simulated.</p></div>';
   const l10Ready = l10HistoricalValues(context, player.athlete_id, form.market).length > 0;
   const posted = bookLineFor(view.lines, game.event_id, player.athlete_id, form.market);
   const historyHtml = context ? historyPanelHtml(view, game, player, form, context) : '';
@@ -1573,8 +1563,7 @@ function detailHtml(view: ProjectionView, game: SlateGame, rate: RateGame): stri
             <h2 class="who-name">${escapeHtml(player.name)}</h2>
             <p class="who-team">${escapeHtml(playerSideLine(game, side, sideName(team), sideName(opponent)))}</p>
             <p class="tip">${escapeHtml(formatTip(game.start_time))}</p>
-            <p class="who-pos">${position ? `<span class="chip">${escapeHtml(position)}</span>` : ''}<span class="chip">${escapeHtml(injury)}</span>${call ? `<span class="chip">${escapeHtml(call)}</span>` : ''}</p>
-            ${url ? '' : '<p class="photo-note">Photo is not in the data.</p>'}
+            <p class="who-pos"><span>${escapeHtml([position, injury].filter(Boolean).join(', '))}</span>${call ? `<span class="chip">${escapeHtml(call)}</span>` : ''}</p>
           </div>
         </div>
         <button type="button" class="ghost detail-close" data-projection-close>Back to board</button>
@@ -1595,7 +1584,7 @@ function detailHtml(view: ProjectionView, game: SlateGame, rate: RateGame): stri
         </div>
       </section>
       <details class="detail-more">
-        <summary>Full line, role and teammates</summary>
+        <summary>All his stats, his role and his teammates</summary>
         ${means}
         ${factsHtml(player)}
         ${teammatesHtml(rate, player, view.overrides)}
@@ -1616,26 +1605,26 @@ export function searchHitsHtml(slate: Slate, card: RateCard, query: string): str
     for (const player of rate.players) {
       if (!player.name.toLowerCase().includes(needle)) continue;
       hits.push(
-        `<button type="button" class="ghost projection-hit" data-projection-player="${escapeHtml(player.athlete_id)}" data-projection-event="${escapeHtml(game.event_id)}"><span>${escapeHtml(player.name)}</span><span class="tip">${escapeHtml(`Away ${sideAbbr(game.away)} @ Home ${sideAbbr(game.home)} · ${placeLine(game)} · ${formatTip(game.start_time)}`)}</span></button>`,
+        `<button type="button" class="ghost projection-hit" data-projection-player="${escapeHtml(player.athlete_id)}" data-projection-event="${escapeHtml(game.event_id)}"><span>${escapeHtml(player.name)}</span><span class="tip">${escapeHtml(`${sideAbbr(game.away)} at ${sideAbbr(game.home)}, ${formatTip(game.start_time)}`)}</span></button>`,
       );
     }
   }
-  if (!hits.length) return '<p class="prop-note">No player on this slate matches that search.</p>';
+  if (!hits.length) return '<p class="prop-note">No player here matches that.</p>';
   return hits.join('');
 }
 
 /** The games across the top: every game at once, or one. A game whose draws are in this browser is marked ready. */
 function gameStripHtml(view: ProjectionView, scope: BoardScope): string {
-  const all = `<button type="button" class="game-chip" data-projection-all aria-pressed="${scope === 'all' ? 'true' : 'false'}"><span class="game-row-head"><span class="abbr">All games</span></span><span class="tip">${view.slate.games.length} on the slate</span></button>`;
+  const all = `<button type="button" class="game-chip" data-projection-all aria-pressed="${scope === 'all' ? 'true' : 'false'}"><span class="game-row-head"><span class="abbr">All games</span></span><span class="tip">${view.slate.games.length} games</span></button>`;
   const chips = view.slate.games
     .map((item) => {
       const selected = scope === 'game' && item.event_id === view.eventId;
       const ready = view.readyEventIds?.has(item.event_id) ?? false;
       const status = statusLabel(item, view.now, view.slate.generated_at);
       const when = status === 'not started' ? clockText(item.start_time) : status === 'final' ? 'Final' : status === 'in progress' ? 'Live' : clockText(item.start_time);
-      const title = `Away ${sideAbbr(item.away)} @ Home ${sideAbbr(item.home)} · ${placeLine(item)} · ${formatTip(item.start_time)}`;
+      const title = `${sideAbbr(item.away)} at ${sideAbbr(item.home)}, ${formatTip(item.start_time)}`;
       return `<button type="button" class="game-chip projection-game" data-projection-game="${escapeHtml(item.event_id)}" aria-pressed="${selected ? 'true' : 'false'}" title="${escapeHtml(title)}">
-          <span class="game-row-head"><span class="chip-logos">${logoImg(item.away)}${logoImg(item.home)}</span><span class="abbr">${escapeHtml(`${sideAbbr(item.away)} @ ${sideAbbr(item.home)}`)}</span>${ready ? '<span class="ready-dot" title="10,000 simulations already drawn" aria-label="Simulated">✓</span>' : ''}</span>
+          <span class="game-row-head"><span class="chip-logos">${logoImg(item.away)}${logoImg(item.home)}</span><span class="abbr">${escapeHtml(`${sideAbbr(item.away)} @ ${sideAbbr(item.home)}`)}</span>${ready ? '<span class="ready-dot" title="Simulated" aria-label="Simulated">✓</span>' : ''}</span>
           <span class="tip">${escapeHtml(when)}</span>
         </button>`;
     })
@@ -1660,12 +1649,6 @@ function tierLabel(tier: Pick<TierRecord, 'lo' | 'hi'>): string {
   if (tier.lo === null) return 'below 0';
   const lo = Math.round(tier.lo * 100);
   return tier.hi === null ? `${lo}+` : `${lo} to ${Math.round(tier.hi * 100)}`;
-}
-
-/** The lean side's raw simulated share, when a fitted map moved it. */
-function rawSideShare(lean: Pick<Lean, 'calibrationMethod' | 'modelRaw' | 'side'>): number | null {
-  if (!lean.calibrationMethod || lean.modelRaw === undefined || !Number.isFinite(lean.modelRaw)) return null;
-  return lean.side === 'over' ? lean.modelRaw : 1 - lean.modelRaw;
 }
 
 const CALIBRATION_GROUPS: readonly { group: PropCalibrationGroup; label: string }[] = [
@@ -1701,29 +1684,19 @@ export function calibrationStatusHtml(status: CalibrationStatus | null | undefin
 function leanRowHtml(lean: RankedLean): string {
   const side = lean.side === 'over' ? 'Over' : 'Under';
   const odds = lean.side === 'over' ? lean.over_odds : lean.under_odds;
-  const modelWidth = Math.max(0, Math.min(100, lean.model * 100)).toFixed(1);
-  const needAt = Math.max(0, Math.min(100, lean.need * 100)).toFixed(1);
+  const sits = lean.play < 0.9 ? ` He plays in ${escapeHtml(percent(lean.play))} of the simulated games, and the bet is off if he sits.` : '';
+  const more = lean.also ? ` ${lean.also} more of his lines ${lean.also === 1 ? 'leans' : 'lean'} ${lean.side}.` : '';
   return `<li><button type="button" class="lean-row" data-projection-player="${escapeHtml(lean.athlete_id)}" data-projection-event="${escapeHtml(lean.event_id)}" data-lean-market="${escapeHtml(lean.market)}" data-lean-side="${lean.side}">
-      <span class="lean-head">
-        <span class="lean-face">${avatarMarkup(lean.name, lean.athlete_id)}</span>
-        <span class="lean-id"><span class="lean-name">${escapeHtml(lean.name)}</span><span class="lean-call">${side} ${escapeHtml(lineText(lean.line))} ${escapeHtml(marketShort(lean.market))} <small>${escapeHtml(americanText(odds))}</small></span></span>
-        <span class="lean-pct" data-side="${lean.side}">${escapeHtml(percent(lean.model))}</span>
-      </span>
-      <span class="lean-meter" aria-hidden="true"><span class="lean-meter-fill" data-side="${lean.side}" style="width:${modelWidth}%"></span><span class="lean-meter-need" style="left:${needAt}%"></span></span>
-      <span class="lean-meta">${escapeHtml(lean.matchup)} · projection ${whole(lean.projection)} in ${whole(lean.minutes)} min${lean.play < 0.9 ? ` · plays in ${escapeHtml(percent(lean.play))} of simulations, and a sit-out voids the line` : ''}</span>
-      <span class="lean-odds">Model ${escapeHtml(percent(lean.model))}${rawSideShare(lean) !== null ? ` calibrated, ${escapeHtml(percent(rawSideShare(lean)!))} in the raw simulation` : ''} · price needs ${escapeHtml(percent(lean.need))}${lean.also ? ` · ${lean.also} more of his lines ${lean.also === 1 ? 'leans' : 'lean'} ${lean.side}` : ''}</span>
+      <span class="lean-face">${avatarMarkup(lean.name, lean.athlete_id)}</span>
+      <span class="lean-id"><span class="lean-name">${escapeHtml(lean.name)}</span><span class="lean-call">${side} ${escapeHtml(lineText(lean.line))} ${escapeHtml(marketLabel(lean.market).toLowerCase())}, ${escapeHtml(americanText(odds))}</span><span class="lean-meta">${escapeHtml(lean.matchup)}. Projected ${whole(lean.projection)} in ${whole(lean.minutes)} minutes.${sits}${more}</span></span>
+      <span class="lean-pct" data-side="${lean.side}"><strong>${escapeHtml(percent(lean.model))}</strong><small>needs ${escapeHtml(percent(lean.need))}</small></span>
     </button></li>`;
 }
 
-function leanColumnHtml(title: string, side: 'over' | 'under', rows: readonly RankedLean[], count: number, players: number): string {
-  let body: string;
-  if (rows.length) {
-    const more = players > rows.length ? `<p class="prop-note">${count} ${side} leans across ${players} players clear the bar. Each player's strongest is shown for the first ${rows.length}; the board for a game has the rest.</p>` : '';
-    body = `<ul>${rows.map((row) => leanRowHtml(row)).join('')}</ul>${more}`;
-  } else {
-    body = `<p class="prop-note">No ${side} lean clears the bar right now.</p>`;
-  }
-  return `<div><h3>${title}</h3>${body}</div>`;
+function leanColumnHtml(side: 'over' | 'under', rows: readonly RankedLean[], players: number): string {
+  if (!rows.length) return '';
+  const more = players > rows.length ? `<p class="prop-note">${players - rows.length} more ${players - rows.length === 1 ? 'player leans' : 'players lean'} ${side}. Pick a game to see them.</p>` : '';
+  return `<div data-lean-column="${side}"><ul>${rows.map((row) => leanRowHtml(row)).join('')}</ul>${more}</div>`;
 }
 
 function shortDate(iso: string | null): string {
@@ -1770,7 +1743,7 @@ export function recordHtml(record: PickRecord | null | undefined): string {
     ? `<p class="prop-note">${moved ? `After a lean was logged, the posted line later moved on ${moved.toLocaleString('en-US')} props, ${escapeHtml(percent(record.moves.toward / moved))} of them toward the lean.` : ''}${held}</p>`
     : '';
   const days = record.days.length
-    ? `<p class="prop-note">Last ${record.days.length} graded days including raw reconstructions, leans the price did not already beat: ${record.days.map((day) => `${shortDate(day.date)} ${day.wins}-${day.n - day.wins}`).join(' · ')}</p>`
+    ? `<p class="prop-note">Last ${record.days.length} graded days including raw reconstructions, leans the price did not already beat: ${record.days.map((day) => `${shortDate(day.date)} ${day.wins}-${day.n - day.wins}`).join(', ')}</p>`
     : '';
   return `<details class="lean-record">
       <summary>Record: ${record.settled.toLocaleString('en-US')} graded leans</summary>
@@ -1794,8 +1767,20 @@ export interface LeanPanelInput {
   calibration?: CalibrationStatus | null;
 }
 
+/** How the simulation's picks have done at the posted price with no correction, live only. Empty until 100 are graded. */
+export function leanRecordNote(record: PickRecord | null | undefined): string {
+  const tiers = (record?.tiersLive ?? []).filter((tier) => tier.lo !== null && tier.lo >= LEAN_BUCKETS[1]);
+  const count = tiers.reduce((sum, tier) => sum + tier.n, 0);
+  if (count < 100 || !record?.live.from) return '';
+  const hit = tiers.reduce((sum, tier) => sum + tier.wins, 0) / count;
+  const need = tiers.reduce((sum, tier) => sum + tier.need * tier.n, 0) / count;
+  const tenth = (value: number) => `${(100 * value).toFixed(1)}%`;
+  return `On its own, the simulation’s picks have hit ${tenth(hit)} since ${monthDay(record.live.from)} and needed ${tenth(need)}.`;
+}
+
 export function leanPanelInner(input: LeanPanelInput): string {
-  const head = '<div class="leans-head"><h2>Top leans</h2></div>';
+  const note = leanRecordNote(input.record);
+  const head = `<div class="leans-head"><h2>Top leans</h2><p class="section-sub">${escapeHtml(note)}${note ? ' ' : ''}A line is only listed here if it still beats the price after a correction for how the simulation has done.</p></div>`;
   if (!input.posted) {
     return `${head}<p class="prop-note">No posted lines yet.</p>`;
   }
@@ -1804,10 +1789,10 @@ export function leanPanelInner(input: LeanPanelInput): string {
   }
   const board = rankLeans(input.leans, input.record);
   const waiting = input.waiting
-    ? `<p class="section-sub">${input.waiting} ${input.waiting === 1 ? 'game is' : 'games are'} still simulating.</p>`
+    ? `<p class="section-sub">${input.waiting} ${input.waiting === 1 ? 'game is' : 'games are'} still being simulated.</p>`
     : '';
-  if (!board.listed.under.length && !board.listed.over.length) return `${head}${waiting}<p class="prop-note">No lean clears the bar right now.</p>`;
-  return `${head}${waiting}<div class="lean-columns">${leanColumnHtml('Under', 'under', board.listed.under, board.counts.under, board.players.under)}${leanColumnHtml('Over', 'over', board.listed.over, board.counts.over, board.players.over)}</div>`;
+  if (!board.listed.under.length && !board.listed.over.length) return `${head}${waiting}<p class="prop-note">None right now.</p>`;
+  return `${head}${waiting}<div class="lean-columns">${leanColumnHtml('over', board.listed.over, board.players.over)}${leanColumnHtml('under', board.listed.under, board.players.under)}</div>`;
 }
 
 /** The settled-leans paragraph used to sit under a priced line. The page no longer prints it. */
@@ -1849,7 +1834,7 @@ function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, _a
         .map((player) => {
           const when = player.injury_reported_at ? formatTip(player.injury_reported_at) : '';
           const cap = player.minutes_restriction != null ? `Minutes cap ${player.minutes_restriction}` : '';
-          const meta = [player.injury_status, when, cap].filter(Boolean).join(' · ');
+          const meta = [player.injury_status, when, cap].filter(Boolean).join(', ');
           const note = player.injury_note?.trim()
             ? `<span class="injury-note">${escapeHtml(player.injury_note.trim())}</span>`
             : '';
@@ -1863,7 +1848,7 @@ function injuryReportHtml(rate: RateGame, game: SlateGame, omitEmpty = false, _a
   const matchup = `${sideAbbr(game.away)} at ${sideAbbr(game.home)}`;
   const listed = (blocks.match(/class="injury-row"/g) ?? []).length;
   // One line per game on the every-game board, opened on a tap; a chosen game shows its report open.
-  return `<details class="injury-report" aria-label="Injury report"${open ? ' open' : ''}><summary><h3>Injury report · ${escapeHtml(matchup)}</h3><span class="injury-count">${listed} listed</span></summary>${blocks}</details>`;
+  return `<details class="injury-report" aria-label="Injury report"${open ? ' open' : ''}><summary><h3>Injuries, ${escapeHtml(matchup)}</h3><span class="injury-count">${listed} listed</span></summary>${blocks}</details>`;
 }
 
 const LEADER_LABELS: Record<LeaderStat, string> = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
@@ -1884,8 +1869,8 @@ function leaderColumnHtml(game: SlateGame, rows: readonly LeaderTally[], draws: 
       const sole = draws > 0 ? row.sole / draws : 0;
       const tie = draws > 0 ? row.tied / draws : 0;
       return `<li class="leader-row"${index === 0 ? ' data-leader-top' : ''}>
-        <span class="leader-who"><strong>${escapeHtml(row.name)}</strong><span class="leader-meta">${escapeHtml(leaderTeamAbbr(game, row.team_id))} · mean ${whole(row.mean)}</span></span>
-        <span class="leader-chances"><span class="leader-any">${percent(any)} lead</span><span class="leader-split">${percent(sole)} sole · ${percent(tie)} tie</span></span>
+        <span class="leader-who"><strong>${escapeHtml(row.name)}</strong><span class="leader-meta">${escapeHtml(leaderTeamAbbr(game, row.team_id))}, mean ${whole(row.mean)}</span></span>
+        <span class="leader-chances"><span class="leader-any">${percent(any)} lead</span><span class="leader-split">${percent(sole)} sole, ${percent(tie)} tie</span></span>
       </li>`;
     })
     .join('');
@@ -1957,7 +1942,7 @@ export function renderProjections(view: ProjectionView): string {
   const detail = game && rate ? detailHtml(view, game, rate) : '';
   const boardMeter = view.drawing && !view.athleteId && scope === 'game' ? inlineDrawingHtml(view.drawProgress) : '';
   const stat = marketLabel(view.form.market);
-  const title = scope === 'game' && game ? `${stat} · ${sideAbbr(game.away)} @ ${sideAbbr(game.home)}` : `${stat} · every game`;
+  const title = scope === 'game' && game ? `${stat}, ${sideAbbr(game.away)} at ${sideAbbr(game.home)}` : `${stat}, every game`;
   const asOf = view.card.generated_at;
   const injuries = scope === 'game'
     ? (game && rate ? injuryReportHtml(rate, game, false, asOf) : '')
@@ -1973,20 +1958,6 @@ export function renderProjections(view: ProjectionView): string {
       ? `${boardMeter}${leaders}<section class="team-box projection-board" data-block="proj-board"><div class="board-head"><h2>${escapeHtml(title)}</h2></div><div data-projection-board>${boardInnerHtml({ ...view, scope })}</div>${injuries}</section>`
       : '<p class="state">Pick a game above, or search a player.</p>';
   const aside = matchupAsideHtml(view, game, rate);
-  const present = `${detail}${board}${aside}`;
-  const toggles = (
-    [
-      ['proj-leans', 'Leans'],
-      ['proj-player', 'Player'],
-      ['proj-history', 'History'],
-      ['proj-onoff', 'Floor share'],
-      ['proj-log', 'Game log'],
-      ['proj-leaders', 'Leaders'],
-      ['proj-board', 'Board'],
-      ['proj-matchup', 'Matchup'],
-    ] as const
-  ).filter((row) => row[0] === 'proj-leans' || present.includes(`data-block="${row[0]}"`))
-    .map(([id, label]) => ({ id, label }));
   const selected = rate?.players.find((item) => item.athlete_id === view.athleteId) ?? null;
   const sample = selected ? view.simulation?.playerDraws.get(selected.athlete_id) ?? null : null;
   const history = selected && view.card.projection_context ? unpackPlayerGames(view.card.projection_context.players[selected.athlete_id]?.games) : [];
@@ -1995,10 +1966,9 @@ export function renderProjections(view: ProjectionView): string {
       ${gameStripHtml(view, scope)}
       <div class="projection-controls">
         ${marketPills(view.form, sample, history)}
-        <label class="field projection-search"><span class="field-label">Find a player</span><input data-projection-search type="search" value="${escapeHtml(view.query)}" placeholder="Search a player on the slate" autocomplete="off"></label>
+        <label class="field projection-search"><span class="field-label">Find a player</span><input data-projection-search type="search" value="${escapeHtml(view.query)}" placeholder="Name" autocomplete="off"></label>
       </div>
       <div data-projection-hits class="projection-hits">${searchHitsHtml(view.slate, view.card, view.query)}</div>
-      <details class="section-picker"><summary>Sections</summary>${viewToggles(toggles)}</details>
       <div class="projection-layout${aside ? '' : ' is-wide'}">
         <div class="projection-main">
           ${detail}

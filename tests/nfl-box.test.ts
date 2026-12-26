@@ -86,8 +86,8 @@ test('the NFL box score lays out the score, key numbers, charts and a passing, r
   const now = new Date('2026-11-21T18:00:00Z');
   const scheduled = plannedGame(now);
   const html = renderNflBox(scheduled, playNflGame(scheduled)!, now);
-  assert.match(html, /<button type="button" data-nfl-back>Back to games<\/button>/);
-  assert.match(html, /<h2>DDD @ AAA<\/h2>/);
+  assert.match(html, /<button type="button" data-nfl-back>Back<\/button>/);
+  assert.match(html, /<h2>Delta Team at Alpha Team<\/h2>/);
   assert.match(html, /class="scoreboard"/);
   for (const block of ['nfl-box-score', 'nfl-box-charts', 'nfl-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   assert.equal((html.match(/<h3 class="stat-group-label">Passing<\/h3>/g) ?? []).length, 2);
@@ -99,8 +99,8 @@ test('the NFL box score lays out the score, key numbers, charts and a passing, r
   assert.equal(/odds|moneyline|sportsbook/i.test(html), false);
   const final = plannedGame(now, 'final');
   const finalHtml = renderNflBox(final, playNflGame(final)!, now);
-  assert.match(finalHtml, /Final: DDD 17, AAA 27/);
-  assert.match(finalHtml, /data-actual>Played 61</);
+  assert.match(finalHtml, /, final DDD 17, AAA 27<\/p>/);
+  assert.match(finalHtml, /data-actual>had 61</);
 });
 
 test('NFL win chances keep ties separate and common finals count paired scores, including ties', () => {
@@ -204,7 +204,7 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     assert.equal(stage.hidden, false);
     assert.equal(games.hidden, true);
     const box = document.querySelector('#boxscore')!;
-    assert.match(box.textContent ?? '', /DDD @ AAA/);
+    assert.match(box.textContent ?? '', /Delta Team at Alpha Team/);
     assert.match(box.innerHTML, /<h3 class="stat-group-label">Receiving<\/h3>/);
     assert.equal(document.querySelector('.sim-screen'), null, 'the clock closes once the draws are done');
     assert.equal((focused as Element | null)?.hasAttribute('data-nfl-back'), true);
@@ -226,7 +226,7 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     receiver.click();
     assert.equal(frame.hidden, false);
     assert.match(frame.querySelector('.who-name')?.textContent ?? '', /AAA Receiver 0/);
-    assert.match(frame.innerHTML, /Expected line/);
+    assert.match(frame.innerHTML, /<h3>Projection<\/h3>/);
     assert.ok(frame.querySelector('[data-block="nfl-panel-charts"] svg'), 'the forecast draws his distribution');
     frame.querySelector<HTMLButtonElement>('[data-panel-tab="props"]')!.click();
     assert.equal(frame.querySelector<HTMLElement>('[data-panel-view="props"]')!.hidden, false);
@@ -238,7 +238,7 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     const odds = frame.querySelector<HTMLInputElement>('[data-nfl-prop-odds]')!;
     odds.value = '-110';
     odds.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(frame.querySelector('[data-nfl-prop-results]')?.textContent ?? '', /Break-even\s*52%/);
+    assert.match(frame.querySelector('[data-nfl-prop-results]')?.textContent ?? '', /The price needs\s*52%/);
     frame.querySelector<HTMLButtonElement>('button[data-nfl-market="td"]')!.click();
     assert.match(frame.querySelector('[data-nfl-prop-results]')?.textContent ?? '', /Scores\s*[\d.]+%/);
     frame.querySelector<HTMLButtonElement>('[data-close]')!.click();
@@ -249,7 +249,7 @@ test('Simulate on an NFL card opens its box score in place of the games, and Bac
     const total = document.querySelector<HTMLInputElement>('#boxscore input[data-game-line="total"]')!;
     total.value = '40.5';
     total.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /Above \d+%; below \d+%/);
+    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /^Over \d+%, under \d+%/);
 
     receiver.click();
     assert.equal(frame.hidden, false);

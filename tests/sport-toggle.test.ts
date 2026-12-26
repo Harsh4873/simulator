@@ -254,15 +254,9 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     for (const button of buttons) {
       assert.equal(button.getAttribute('type'), 'button');
       assert.equal(button.getAttribute('role'), 'radio');
-      const svg = button.querySelector('svg');
-      assert.ok(svg);
-      assert.equal(svg.getAttribute('viewBox'), '0 0 32 32');
-      assert.equal(svg.getAttribute('fill'), 'none');
-      assert.equal(svg.getAttribute('stroke'), 'currentColor');
-      assert.equal(svg.getAttribute('stroke-width'), '2');
-      assert.equal(svg.getAttribute('aria-hidden'), 'true');
-      assert.equal(button.querySelector('img'), null);
+      assert.equal(button.querySelector('img, svg'), null);
     }
+    assert.deepEqual(buttons.map((button) => button.textContent?.trim()), ['NBA', 'College', 'NFL', 'NHL', 'Esports']);
     assert.equal(group?.querySelector('img'), null);
     assert.equal(/https?:/i.test(group?.innerHTML ?? ''), false);
     assert.ok(document.querySelector('button[data-event]'));
@@ -282,7 +276,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(tab(document, 'nba'), '-1');
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Kentucky/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Gonzaga/);
-    assert.match(document.querySelector('#slate')?.textContent ?? '', /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
+    assert.match(document.querySelector('#slate')?.textContent ?? '', /Games with an ACC, Big East, Big Ten, Big 12 or SEC team/);
     assert.equal(/not fitted yet/.test(document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(document.querySelector('button[data-event]'), null);
     // College basketball has no Projections tab; Games, Picks and Search stay.
@@ -296,7 +290,6 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Indianapolis Colts/);
     assert.match(document.querySelector('#slate')?.textContent ?? '', /Houston Texans/);
     assert.equal(/not live yet/i.test(document.querySelector('#slate')?.textContent ?? ''), false);
-    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Games, projections and picks');
     assert.equal(document.querySelector('button[data-event]'), null);
     assert.ok(document.querySelector('.game-card'));
     assert.equal(document.querySelector('.projection-board, [data-model-sides], .lean-row'), null);
@@ -322,10 +315,9 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(page.session.get('simulator.sport'), 'nhl');
     const nhlText = document.querySelector('#slate')?.textContent ?? '';
     assert.match(nhlText, /Toronto Maple Leafs/);
-    assert.match(nhlText, /Rounded avg goals/);
-    assert.match(nhlText, /BOS 3 · TOR 3/);
+    assert.match(nhlText, /BOS 3, TOR 3/);
     assert.match(nhlText, /Within 1 goal/);
-    assert.match(nhlText, /Avg total 6 goals · shots BOS 28, TOR 31/);
+    assert.match(nhlText, /Total 6 goals\. Shots BOS 28, TOR 31/);
     assert.doesNotMatch(nhlText, /by 0|\d\.\d/);
     assert.match(nhlText, /After 60 minutes/);
     assert.match(nhlText, /Auston Example/);
@@ -379,18 +371,17 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     document.querySelector<HTMLButtonElement>('[data-sport="nba"]')?.click();
     await flush();
     assert.ok(document.querySelector('button[data-event]'));
-    assert.equal(document.querySelector('.brand .sub')?.textContent, 'Games, projections and picks');
     const layout = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
     assert.ok(layout);
     layout.click();
     assert.equal(document.documentElement.dataset.layout, 'phone');
     assert.equal(page.local.get('simulator.layout'), 'phone');
-    assert.equal(layout.textContent, 'Phone');
+    assert.match(layout.textContent ?? '', /On$/);
     assert.equal(layout.getAttribute('aria-pressed'), 'true');
     layout.click();
     assert.equal(document.documentElement.dataset.layout, 'laptop');
     assert.equal(page.local.get('simulator.layout'), 'laptop');
-    assert.equal(layout.textContent, 'Laptop');
+    assert.match(layout.textContent ?? '', /Off$/);
     assert.equal(layout.getAttribute('aria-pressed'), 'false');
     assert.equal(document.querySelector('.desk-tabs')?.hasAttribute('hidden'), false);
     assert.equal(document.querySelector('[data-fresh]')?.hasAttribute('hidden'), false);
@@ -398,7 +389,7 @@ test('the sport switch keeps the NBA slate and parks the other sports', async ()
     assert.equal(page.localKeys.includes('simulator.sport'), false);
 
     const parked = await boot('esports', false);
-    assert.match(parked.document.querySelector('#slate')?.textContent ?? '', /Esports slate could not be loaded/);
+    assert.match(parked.document.querySelector('#slate')?.textContent ?? '', /Esports games didn’t load/);
     assert.equal(/not live yet/i.test(parked.document.querySelector('#slate')?.textContent ?? ''), false);
     assert.equal(parked.document.querySelector('button[data-event]'), null);
     assert.equal(parked.document.querySelector('[data-sport="esports"]')?.getAttribute('aria-checked'), 'true');

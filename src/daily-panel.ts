@@ -74,16 +74,11 @@ export function monthDay(date: string): string {
 function recordHtml(line: DailyRecordLine | null, category: DailyCategory): string {
   if (!line || !line.picks) return `<p class="daily-record">${PANEL[category].first}</p>`;
   const extra = [
-    `${line.picks} posted`,
-    line.pushes ? `${line.pushes} push${line.pushes === 1 ? '' : 'es'}` : '',
-    line.voids ? `${line.voids} void` : '',
-    line.pending ? `${line.pending} pending` : '',
     line.from ? `since ${escapeHtml(monthDay(line.from))}` : '',
-  ].filter(Boolean).join(' · ');
-  return `<div class="daily-record" aria-label="Record of every posted ${RECORD_LABEL[category]}">
-    <p class="daily-record-main"><span class="daily-record-label">Record</span> <strong data-record-tally>${tally(line)}</strong> <span class="daily-record-units" data-units="${line.units > 0 ? 'up' : line.units < 0 ? 'down' : 'flat'}">${formatUnits(line.units)}</span></p>
-    <p class="daily-record-sub">${extra}</p>
-  </div>`;
+    line.voids ? `${line.voids} void` : '',
+    line.pending ? `${line.pending} still open` : '',
+  ].filter(Boolean).join(', ');
+  return `<p class="daily-record" aria-label="Record of every posted ${RECORD_LABEL[category]}"><strong data-record-tally>${tally(line)}</strong>, <span class="daily-record-units" data-units="${line.units > 0 ? 'up' : line.units < 0 ? 'down' : 'flat'}">${formatUnits(line.units)}</span> <span class="daily-record-sub">${extra}</span></p>`;
 }
 
 /** How the simulation does on every NBA game's spread, which says more than the few picks that were posted. */
@@ -118,8 +113,18 @@ function resultDetail(pick: DailyPanelPick): string {
   return `<p class="daily-result">Final: ${escapeHtml(value)}</p>`;
 }
 
+/** The feeds spell some books two ways. */
+function bookLabel(book: string): string {
+  return /^draft ?kings$/i.test(book.trim()) ? 'DraftKings' : book;
+}
+
 function priceText(pick: DailyPanelPick): string {
-  return `<strong>${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)}</strong> at ${escapeHtml(pick.book)}`;
+  return `<strong>${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)}</strong>${pick.state === 'open' ? `<span>${escapeHtml(bookLabel(pick.book))}</span>` : ''}`;
+}
+
+/** What the model's chance is a chance of, in the words of the bet. */
+function chanceWord(category: DailyCategory): string {
+  return category === 'prop' || category === 'nhl_prop' ? 'hit' : 'cover';
 }
 
 /**
@@ -127,38 +132,31 @@ function priceText(pick: DailyPanelPick): string {
  * return, the reasoning and the timestamps sit behind Details, so the panel reads at a glance.
  */
 export function copyText(pick: DailyPanelPick): string {
-  return `${pick.title} ${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)} at ${pick.book} (${pick.matchup})`;
+  return `${pick.title} ${pick.odds > 0 ? '+' + pick.odds : String(pick.odds)} at ${bookLabel(pick.book)} (${pick.matchup})`;
 }
 
 export function renderPickCard(pick: DailyPanelPick, options: { league?: boolean } = {}): string {
-  const category = options.league
-    ? `<span class="daily-league">${CATEGORY_LABEL[pick.category]}</span>`
-    : `<span class="sr-only">${CATEGORY_LABEL[pick.category]}</span>`;
-  const head = `<header>${category}<span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span><span class="daily-status" data-state="${pick.state}">${escapeHtml(statusText(pick))}</span></header>`;
-  if (pick.state !== 'open') {
-    return `<article class="daily-offer daily-offer-compact" data-grade="${pick.grade}" data-state="${pick.state}">
-    ${head}
-    <p class="daily-selection">${escapeHtml(pick.title)}</p>
-    <p class="daily-price">${priceText(pick)}</p>
-    <p class="daily-match">${escapeHtml(pick.matchup)} · ${START_WORDS[pick.category].started} ${timeTag(pick.tip)}</p>
-    ${resultDetail(pick)}
-  </article>`;
-  }
-  return `<article class="daily-offer" data-grade="${pick.grade}" data-state="open">
-    ${head}
-    <p class="daily-selection">${escapeHtml(pick.title)}</p>
-    <p class="daily-price">${priceText(pick)}</p>
-    <p class="daily-match">${escapeHtml(pick.matchup)} · ${START_WORDS[pick.category].open} ${timeTag(pick.tip)}</p>
-    <dl class="daily-metrics">
-      <div><dt>Win chance</dt><dd>${percent(pick.modelProbability)}</dd></div>
-      <div><dt>Break-even</dt><dd>${percent(pick.breakEven)}</dd></div>
-    </dl>
-    <details class="daily-more"><summary>Details</summary>
-      <p class="daily-projection">${escapeHtml(projectionText(pick.projectionLabel))}</p>
-      <p class="daily-return">Expected return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
-      <p class="daily-stamp">Posted ${timeTag(pick.posted_at)} · price from ${timeTag(pick.pricedAt)}</p>
-    </details>
-    <button type="button" class="copy-pick" data-copy-pick="${escapeHtml(copyText(pick))}">Copy pick</button>
+  const league = options.league ? `<span class="daily-league">${CATEGORY_LABEL[pick.category]}</span>, ` : '';
+  const open = pick.state === 'open';
+  const words = START_WORDS[pick.category];
+  const grade = `<span class="daily-grade" data-grade="${pick.grade}">${gradeLabel(pick)}</span>`;
+  const body = open
+    ? `<p class="daily-chance">${percent(pick.modelProbability)} to ${chanceWord(pick.category)}. The price needs ${percent(pick.breakEven)}.</p>
+      <details class="daily-more"><summary>Details</summary>
+        <p class="daily-projection">${escapeHtml(projectionText(pick.projectionLabel))}</p>
+        <p class="daily-return">Expected return ${pick.expectedReturn < 0 ? '−' : '+'}${percent(Math.abs(pick.expectedReturn))}</p>
+        <p>${grade}</p>
+        <p class="daily-stamp">Posted ${timeTag(pick.posted_at)}, price from ${timeTag(pick.pricedAt)}</p>
+        <button type="button" class="copy-pick" data-copy-pick="${escapeHtml(copyText(pick))}">Copy pick</button>
+      </details>`
+    : resultDetail(pick);
+  return `<article class="daily-offer${open ? '' : ' daily-offer-compact'}" data-grade="${pick.grade}" data-state="${pick.state}">
+    <div class="daily-copy">
+      <p class="daily-selection">${escapeHtml(pick.title)}</p>
+      <p class="daily-match">${league}${escapeHtml(pick.matchup)}, <span class="sr-only">${open ? words.open : words.started} </span>${timeTag(pick.tip)}</p>
+      ${body}
+    </div>
+    <div class="daily-side"><p class="daily-price">${priceText(pick)}</p><span class="daily-status${open ? ' sr-only' : ''}" data-state="${pick.state}" data-outcome="${pick.result?.outcome ?? ''}">${escapeHtml(statusText(pick))}</span></div>
   </article>`;
 }
 
@@ -173,8 +171,8 @@ export function dayTally(picks: readonly DailyPanelPick[]): string {
     else if (result.outcome === 'push') pushes++;
     units += result.units ?? 0;
   }
-  if (!wins && !losses && !pushes) return `${picks.length} posted`;
-  return `${wins}–${losses}${pushes ? `–${pushes}` : ''} · ${formatUnits(units)}`;
+  if (!wins && !losses && !pushes) return `${picks.length} pick${picks.length === 1 ? '' : 's'}`;
+  return `${wins}–${losses}${pushes ? `–${pushes}` : ''}, ${formatUnits(units)}`;
 }
 
 export function renderDailyPanel(state: DailyPanelState): string {
@@ -193,8 +191,8 @@ export function renderDailyPanel(state: DailyPanelState): string {
     : '';
   return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title-${state.category}">
     <header class="daily-head"><h2 id="daily-picks-title-${state.category}">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
+    ${today}${notes}${todayEmpty}
     ${state.test ? `<p class="daily-test">${escapeHtml(spreadTestText(state.test))}</p>` : ''}
-    <h3 class="daily-day">Today</h3>${today}${notes}${todayEmpty}
     ${yesterday}
   </section>`;
 }

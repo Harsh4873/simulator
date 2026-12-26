@@ -1,5 +1,7 @@
-import { pct, whole } from './format.ts';
-import { escapeHtml } from './slate.ts';
+import { pct } from './format.ts';
+import { escapeHtml } from './escape.ts';
+
+export { pointSummary } from './box-page.ts';
 
 interface ScoreSide {
   abbreviation: string;
@@ -23,20 +25,19 @@ interface Scoreboard {
   example?: number;
 }
 
-export function pointSummary(mean: number, low: number, high: number) {
-  return { summary: `${whole(mean)} avg points`, detail: `${whole(low)}–${whole(high)} points` };
-}
+/** An exact basketball final comes up a fifth of a percent of the time at best, which tells nobody anything. A hockey one can be 7%. */
+const WORTH_SHOWING = 0.01;
 
-/** At 10,000 draws, a single occurrence is 0.01%. Many basketball finals occur less than 1% of the time. */
 function frequency(count: number, total: number): string {
   const percent = 100 * count / total;
   return `${percent.toFixed(2).replace(/\.00$/, '')}%`;
 }
 
 function exampleMarkup(away: string, home: string, score: string, index: number, total: number, count: number): string {
+  const often = count / total >= WORTH_SHOWING ? `<small>This score came up in ${frequency(count, total)} of them</small>` : '';
   return `<span>Simulation ${(index + 1).toLocaleString('en-US')} of ${total.toLocaleString('en-US')}</span>
     <strong>${escapeHtml(away)} ${score} ${escapeHtml(home)}</strong>
-    <small>This score occurred in ${frequency(count, total)} of simulations</small>`;
+    ${often}`;
 }
 
 /** Read the two teams at the same index. Neither array is sorted or resampled. */
@@ -51,15 +52,15 @@ function finals(away: ScoreSide, home: ScoreSide, index: number): string {
   }
   const a = escapeHtml(away.abbreviation);
   const h = escapeHtml(home.abbreviation);
-  const rows = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([score, count]) =>
+  const rows = [...counts].filter(([, count]) => count / total >= WORTH_SHOWING).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([score, count]) =>
     `<li>${a} <strong>${score}</strong> ${h} <span>${frequency(count, total)}</span></li>`,
   );
   const current = pair(index);
   return `<div class="score-example">
     <div role="status" aria-atomic="true" data-score-example="${index}" data-away="${a}" data-home="${h}">${exampleMarkup(away.abbreviation, home.abbreviation, current, index, total, counts.get(current)!)}</div>
-    ${total > 1 ? '<button class="ghost" type="button" data-next-example>Next example</button>' : ''}
+    ${total > 1 ? '<button class="ghost" type="button" data-next-example>Show another</button>' : ''}
   </div>
-  <div class="common-finals"><h3>Most common finals in ${total.toLocaleString('en-US')} simulations</h3><ol>${rows.join('')}</ol></div>`;
+  ${rows.length ? `<div class="common-finals"><h3>Most common finals</h3><ol>${rows.join('')}</ol></div>` : ''}`;
 }
 
 /** Keep the rest of the box, including any entered lines and keyboard focus, in place. */

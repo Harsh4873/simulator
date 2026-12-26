@@ -1,19 +1,18 @@
-import { frozenFields, frozenTag } from '../feed-freeze.ts';
+import { frozenFields, frozenNote } from '../feed-freeze.ts';
 import { bookLine, whole } from '../format.ts';
-import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
-import { paletteStyle } from '../display.ts';
+import { chicagoDate, formatTip, oldUpdateText, shiftChicagoDate } from '../date.ts';
+import { gameRow, rowClock } from '../game-row.ts';
 import {
   banned,
-  BASELINE_CHIP,
-  chip,
+  BASELINE_NOTE,
   DAY,
+  feedSide,
+  feedState,
   laterTitle,
   projectionOf,
-  sideMarkup,
   sideOf,
   STATUSES,
   textOfTime,
-  tipClock,
   type FeedProjection,
   type FeedSide,
   type FeedStatus,
@@ -503,13 +502,6 @@ export function parseNhlSlate(source: string): NhlFeedSlate | null {
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-function statusText(game: NhlFeedGame): string {
-  const status = game.status === 'in_progress' ? 'In progress' : game.status.charAt(0).toUpperCase() + game.status.slice(1);
-  if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return status;
-  const word = game.status === 'in_progress' ? 'In progress' : game.ended ? `Final/${game.ended}` : 'Final';
-  return `${word} · ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
-}
-
 function signedMargin(sim: NhlFeedSim, game: NhlFeedGame): string {
   const mean = sim.margin.mean;
   if (Math.abs(mean) < 1) return 'Within 1 goal';
@@ -524,8 +516,8 @@ function actualLine(player: NhlFeedPlayer, stat: NhlFeedStat): string {
 function skaterRow(player: NhlFeedPlayer): string {
   const shots = player.stats.shots;
   const points = player.stats.points;
-  const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
-  const plays = player.play < 0.99 ? ` · dresses ${percent(player.play)}` : '';
+  const status = player.status ? `, ${escapeHtml(player.status)}` : '';
+  const plays = player.play < 0.99 ? `, dresses ${percent(player.play)}` : '';
   const shotCell = shots ? `${whole(shots.mean)}${actualLine(player, 'shots')}` : '–';
   const pointCell = `${escapeHtml(percent(player.point))}${points ? `<span class="nhl-sub">${whole(points.mean)} avg</span>` : ''}${actualLine(player, 'points')}`;
   return `<tr data-nhl-player="${escapeHtml(player.id)}"><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">${escapeHtml(player.position)}${status}${plays}</span></th><td>${shotCell}</td><td>${escapeHtml(percent(player.goal))}${actualLine(player, 'goals')}</td><td>${escapeHtml(percent(player.assist))}${actualLine(player, 'assists')}</td><td>${pointCell}</td></tr>`;
@@ -534,10 +526,10 @@ function skaterRow(player: NhlFeedPlayer): string {
 function goalieRow(player: NhlFeedPlayer): string {
   const saves = player.stats.saves;
   const against = player.stats.goals_against;
-  const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
+  const status = player.status ? `, ${escapeHtml(player.status)}` : '';
   const saveCell = saves ? `${whole(saves.mean)} saves${actualLine(player, 'saves')}` : '–';
   const againstCell = against ? `${whole(against.mean)} allowed${actualLine(player, 'goals_against')}` : '';
-  return `<tr data-nhl-player="${escapeHtml(player.id)}" data-goalie><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">G · starts ${escapeHtml(percent(player.play))}${status}</span></th><td colspan="2">${saveCell}</td><td colspan="2">${againstCell}</td></tr>`;
+  return `<tr data-nhl-player="${escapeHtml(player.id)}" data-goalie><th scope="row">${escapeHtml(player.name)}<span class="nhl-sub">G, starts ${escapeHtml(percent(player.play))}${status}</span></th><td colspan="2">${saveCell}</td><td colspan="2">${againstCell}</td></tr>`;
 }
 
 /** Skaters by expected points, then the goalies by how often they start. */
@@ -567,33 +559,33 @@ function simMarkup(game: NhlFeedGame, sim: NhlFeedSim): string {
   const home = escapeHtml(game.home.abbreviation);
   const regulation = sim.regulation;
   return `<div class="nfl-sim nhl-sim" data-sim>
-    <p class="feed-proj-score"><span class="feed-proj-label">Rounded avg goals</span><span class="feed-proj-line">${away} ${whole(sim.away_goals.mean)} · ${home} ${whole(sim.home_goals.mean)}</span></p>
+    <p class="feed-proj-score"><span class="feed-proj-label">Projected</span><span class="feed-proj-line">${away} ${whole(sim.away_goals.mean)}, ${home} ${whole(sim.home_goals.mean)}</span></p>
     <div class="winbar feed-winbar" role="img" aria-label="Win chance ${away} ${percent(awayWin)}, ${home} ${percent(sim.home_win)}"><span class="seg seg-away" style="flex-grow: ${awayWin}"></span><span class="seg seg-home" style="flex-grow: ${sim.home_win}"></span></div>
     <p class="feed-proj-chances"><span>${away} ${percent(awayWin)}</span><span>${escapeHtml(signedMargin(sim, game))}</span><span>${home} ${percent(sim.home_win)}</span></p>
-    <p class="feed-proj-range">After 60 minutes · ${away} leads ${percent(regulation.away)} · Tied ${percent(regulation.tie)} · ${home} leads ${percent(regulation.home)}</p>
-    <p class="feed-proj-range">Avg total ${bookLine(sim.combined.mean)} goals · shots ${away} ${whole(sim.away_shots.mean)}, ${home} ${whole(sim.home_shots.mean)}</p>
+    <p class="feed-proj-range">After 60 minutes: ${away} ahead ${percent(regulation.away)}, tied ${percent(regulation.tie)}, ${home} ahead ${percent(regulation.home)}</p>
+    <p class="feed-proj-range">Total ${bookLine(sim.combined.mean)} goals. Shots ${away} ${whole(sim.away_shots.mean)}, ${home} ${whole(sim.home_shots.mean)}</p>
     ${playersTable(game, sim)}
   </div>`;
 }
 
 function renderGame(game: NhlFeedGame, baseline: boolean): string {
-  // The arena is not news; a neutral site is.
-  const where = game.neutral_site ? 'Neutral site' : null;
-  const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  // A game with a published plan reads like an NFL or NBA card: the matchup, then Simulate, which opens the box score.
-  const body = game.sim?.plan
-    ? `<div class="card-actions"><button type="button" data-nhl-simulate="${escapeHtml(game.id)}">Simulate</button></div>`
-    : game.sim
-    ? simMarkup(game, game.sim)
-    : game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
-  return `<article class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${baseline && game.sim ? BASELINE_CHIP : ''}${chip(game.status)}</div>
-    ${frozenTag(game, tipClock)}
-    <h2 class="matchup">${sideMarkup(game.away, 'Away')}<span class="at">@</span>${sideMarkup(game.home, 'Home')}</h2>
-    ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
-    ${game.status === 'scheduled' ? '' : `<p class="status">${escapeHtml(statusText(game))}</p>`}
-    ${body}
-  </article>`;
+  const planned = Boolean(game.sim?.plan);
+  const { state, stateText } = feedState(game.status);
+  return gameRow({
+    attributes: `class="game-card nhl-card" data-nhl-event="${escapeHtml(game.id)}"`,
+    away: feedSide(game.away),
+    home: feedSide(game.home),
+    time: rowClock(game.start_time),
+    state,
+    stateText: state === 'post' && game.ended ? `Final/${game.ended}` : stateText,
+    notes: [game.neutral_site ? 'Neutral site' : null, baseline && game.sim ? BASELINE_NOTE : null, frozenNote(game)],
+    actions: planned ? `<button type="button" data-nhl-simulate="${escapeHtml(game.id)}">Simulate</button>` : '',
+    extra: planned
+      ? ''
+      : game.sim
+        ? simMarkup(game, game.sim)
+        : game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '',
+  });
 }
 
 function section(title: string, games: readonly NhlFeedGame[], baseline: boolean): string {
@@ -604,11 +596,11 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   const today = chicagoDate(now);
   const yesterday = shiftChicagoDate(today, -1);
   const current = slate.dates[0] === yesterday && slate.dates[1] === today;
-  const stale = current ? '' : `<p class="state" role="alert">This NHL slate was published for ${escapeHtml(slate.dates[0])} and ${escapeHtml(slate.dates[1])}, not the current Chicago window.</p>`;
+  const stale = current ? '' : `<p class="state" role="alert">${escapeHtml(oldUpdateText(slate.generated_at))}</p>`;
   const publishedLater = slate.later.filter((game) => chicagoDate(new Date(game.start_time)) > slate.dates[1]);
   const games = [...slate.games, ...publishedLater].filter((game) => chicagoDate(new Date(game.start_time)) >= yesterday).sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id));
   const next = games.find((game) => game.status === 'scheduled' && Date.parse(game.start_time) > now.getTime());
-  const meta = [`NHL · ${games.length} ${games.length === 1 ? 'game' : 'games'}`, next ? `next puck drop ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
+  const meta = [`${games.length} ${games.length === 1 ? 'game' : 'games'}`, next ? `next puck drop ${formatTip(next.start_time)}` : ''].filter(Boolean).join(', ');
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(slate.generated_at)}`)}</p></div></div>`;
   const byDate = new Map<string, NhlFeedGame[]>();
   for (const game of games) {
@@ -617,7 +609,7 @@ export function renderNhlSlate(slate: NhlFeedSlate, now: Date): string {
   }
   const windowHtml = [today, yesterday].map((day) => (byDate.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDate.get(day)!, !slate.model.fitted) : '')).join('');
   const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows, !slate.model.fitted)).join('');
-  const empty = `<p class="state">${current ? 'No NHL games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
+  const empty = `<p class="state">${current ? 'No NHL games today or yesterday.' : 'No games for today or yesterday in the last update.'}${later ? ' Upcoming games are below.' : ''}</p>`;
   const validation = slate.model.validation;
   const means = validation?.mean_goals;
   const margin = validation?.winning_margin;

@@ -1,16 +1,13 @@
+import { InsufficientRosterError } from './roster-capacity.ts';
 import type {RefreshHealth} from './generation.ts';
-import { freshnessIssue, validateGame } from './validate-card.ts';
+import { freshnessIssue, STALE_CARD, validateGame } from './validate-card.ts';
 import { chicagoDate, shiftChicagoDate } from './date.ts';
-import { paletteStyle, playerHeadshotUrl, teamLogoUrl } from './display.ts';
+import { playerHeadshotUrl, teamLogoUrl } from './display.ts';
+import { escapeHtml } from './escape.ts';
+import { gameRow, rowClock } from './game-row.ts';
 import type { RateCard, Slate, SlateGame, TeamSide } from './types.ts';
 
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
+export { escapeHtml };
 
 export function statusLabel(
   game: Pick<SlateGame, 'completed' | 'status_state' | 'start_time'>,
@@ -26,6 +23,10 @@ export function statusLabel(
     return `pregame card${captured}; status may be stale`;
   }
   return 'unknown';
+}
+
+export function shortHandedText(team?: string): string {
+  return `${team || 'One team'} has fewer than five players available, so this game can’t be simulated`;
 }
 
 function sideLabel(side: TeamSide): string {
@@ -47,28 +48,15 @@ export function placeLine(game: Pick<SlateGame, 'neutral_site' | 'home'>): strin
   return `At ${name}`;
 }
 
-/** Away or Home, the team, then at the opponent only for the away side of a home site. */
+/** The team, then "at" the opponent for the visitors and "vs" for everyone else. */
 export function playerSideLine(
   game: Pick<SlateGame, 'neutral_site' | 'home'>,
   side: 'away' | 'home',
   team: string,
   opponent: string,
 ): string {
-  const role = side === 'away' ? 'Away' : 'Home';
-  if (game.neutral_site === true) return `${role} · ${team} · ${placeLine(game)} vs ${opponent}`;
-  if (side === 'away') return `${role} · ${team} at ${opponent}`;
-  return `${role} · ${team} vs ${opponent}`;
-}
-
-export function viewToggles(blocks: readonly { id: string; label: string }[]): string {
-  if (!blocks.length) return '';
-  const buttons = blocks
-    .map(
-      (block) =>
-        `<button type="button" data-block-toggle="${escapeHtml(block.id)}" aria-pressed="true">${escapeHtml(block.label)}</button>`,
-    )
-    .join('');
-  return `<div class="view-toggles" role="group" aria-label="Show or hide sections">${buttons}</div>`;
+  if (game.neutral_site === true) return `${team} vs ${opponent}, neutral site`;
+  return side === 'away' ? `${team} at ${opponent}` : `${team} vs ${opponent}`;
 }
 
 export function teamLogoMarkup(side: TeamSide): string {
@@ -91,17 +79,11 @@ export function avatarMarkup(name: string, athleteId: string, headshot?: string 
   return `<span class="avatar" aria-hidden="true">${image}<span class="mono"${url ? ' hidden' : ''}>${escapeHtml(initials(name))}</span></span>`;
 }
 
-function matchupSide(side: TeamSide, role: 'Away' | 'Home'): string {
-  return `<span class="side">${teamLogoMarkup(side)}<span class="side-copy"><span class="side-role">${role}</span><span class="abbr">${escapeHtml(sideAbbr(side))}</span><span class="name">${escapeHtml(sideLabel(side))}</span></span></span>`;
-}
-
-function stateChip(game: SlateGame, now: Date): string {
-  const tip = Date.parse(game.start_time);
-  if (game.completed === true || game.status_state === 'post') return '<span class="chip" data-state="post">Final</span>';
-  if (game.status_state === 'in') return '<span class="chip" data-state="live">Live</span>';
-  if (Number.isFinite(tip) && tip <= now.getTime()) return '<span class="chip" data-state="live">Tipped</span>';
-  return '<span class="chip" data-state="pre">Upcoming</span>';
-}
+const STATE_WORD: Record<'upcoming' | 'live' | 'final', { state: 'pre' | 'live' | 'post'; text: string }> = {
+  upcoming: { state: 'pre', text: '' },
+  live: { state: 'live', text: 'Live' },
+  final: { state: 'post', text: 'Final' },
+};
 
 /** Where a game stands for the status filter: still to tip, under way, or over. */
 export function gameStatus(game: SlateGame, now: Date): 'upcoming' | 'live' | 'final' {
@@ -128,30 +110,41 @@ function tipClock(iso: string): string {
 function renderCard(game: SlateGame, card: RateCard, now: Date, edits: number, picked = false): string {
   const rate = card.games.find((item) => item.event_id === game.event_id);
   let ready = false;
-  let unavailable = 'Shooting rates are not ready';
-  try { if(rate){validateGame(rate);ready=true;} } catch (error) { ready=false; if(error instanceof Error)unavailable=error.message; }
-  const season = game.season_type && game.season_type !== 'regular' ? `<p class="tag">${escapeHtml(game.season_type)}</p>` : '';
-  const spread = game.spread_caption ? `<p class="spread">${escapeHtml(game.spread_caption)}</p>` : '';
-  const thin = rate?.thin_rotation ? '<p class="tag" title="Open minutes use a typical player\'s production.">Short-handed</p>' : '';
-  const label = ready ? 'Simulate' : escapeHtml(unavailable);
-  // A forecast frozen before tip is the normal case, so it says nothing; the time stays on hover.
-  const locked = rate?.frozen_at ? ` title="Forecast locked ${escapeHtml(tipClock(rate.frozen_at))}"` : '';
-  const forecast = !rate?.frozen_at && rate?.rebuilt ? '<p class="tag">Rebuilt after tip</p>' : '';
-  const edited = edits ? `<p class="chip chip-edit">${edits} lineup change${edits === 1 ? '' : 's'}</p>` : '';
-  const lineups = rate && rate.players.length ? `<button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Lineups</button>` : '';
-  const badge = picked ? '<span class="pick-badge">Pick</span>' : '';
-  return `<article class="game-card" data-status="${gameStatus(game, now)}" style="${paletteStyle(game.away, game.home)}">
-    <div class="card-top"><span class="chip chip-time"${locked}>${escapeHtml(tipClock(game.start_time))}</span>${stateChip(game, now)}${badge}</div>
-    <h2 class="matchup">${matchupSide(game.away, 'Away')}<span class="at">@</span>${matchupSide(game.home, 'Home')}</h2>
-    ${game.neutral_site === true ? `<p class="where">${escapeHtml(placeLine(game))}</p>` : ''}
-    ${season}
-    ${spread}
-    ${thin}
-    ${forecast}
-    ${edited}
-    <p class="card-forecast" data-card-forecast="${escapeHtml(game.event_id)}"></p>
-    <div class="card-actions"><button type="button" data-event="${escapeHtml(game.event_id)}"${ready ? '' : ' disabled'}>${label}</button>${lineups}</div>
-  </article>`;
+  let unavailable = 'The forecast isn’t ready yet';
+  try { if(rate){validateGame(rate);ready=true;} } catch (error) {
+    ready=false;
+    if (error instanceof InsufficientRosterError) {
+      const short = [game.away, game.home].find((team) => team.team_id === error.teamId);
+      unavailable = shortHandedText(short ? sideLabel(short) : undefined);
+    } else if (error instanceof Error) unavailable = error.message;
+  }
+  const status = gameStatus(game, now);
+  const word = STATE_WORD[status];
+  const id = escapeHtml(game.event_id);
+  const side = (team: TeamSide) => ({ logo: teamLogoMarkup(team), name: sideLabel(team) });
+  const lineups = rate && rate.players.length ? `<button type="button" class="ghost" data-lineup="${id}">Lineups</button>` : '';
+  return gameRow({
+    attributes: `class="game-card" data-status="${status}"`,
+    away: side(game.away),
+    home: side(game.home),
+    time: rowClock(game.start_time),
+    // A forecast frozen before tip is the normal case, so it says nothing; the time stays on hover.
+    timeNote: rate?.frozen_at ? `Forecast locked ${tipClock(rate.frozen_at)}` : undefined,
+    state: word.state,
+    stateText: word.text,
+    pick: picked,
+    notes: [
+      ready ? null : unavailable,
+      game.neutral_site === true ? placeLine(game) : null,
+      game.season_type && game.season_type !== 'regular' ? game.season_type : null,
+      game.spread_caption,
+      rate?.thin_rotation ? 'Short-handed, so open minutes use a typical player' : null,
+      !rate?.frozen_at && rate?.rebuilt ? 'Forecast made after tip-off' : null,
+      edits ? `${edits} lineup change${edits === 1 ? '' : 's'}` : null,
+    ],
+    actions: `${ready ? `<button type="button" data-event="${id}">Simulate</button>` : ''}${lineups}`,
+    extra: `<p class="card-forecast" data-card-forecast="${id}"></p>`,
+  });
 }
 
 function dayTitle(gameDate: string, today: string): string {
@@ -172,7 +165,7 @@ function slateSummary(slate: Slate, card: RateCard, now: Date): string {
   if (first) parts.push(`next tip ${tipClock(first)}`);
   else if (todayGames.length) parts.push('all started');
   const built = card.generated_at ? `Updated ${tipClock(card.generated_at)}` : '';
-  return `<div class="slate-head"><p class="slate-meta">${escapeHtml(parts.join(' · '))}</p><p class="status captured" title="${escapeHtml(card.generated_at ?? '')}">${escapeHtml(built)}</p></div>`;
+  return `<div class="slate-head"><p class="slate-meta">${escapeHtml(parts.join(', '))}</p><p class="status captured" title="${escapeHtml(card.generated_at ?? '')}">${escapeHtml(built)}</p></div>`;
 }
 
 const FILTERS: readonly { id: SlateFilter; label: string }[] = [
@@ -188,12 +181,25 @@ function filterBar(games: readonly SlateGame[], now: Date, filter: SlateFilter):
   return `<div class="slate-filter" role="group" aria-label="Show games">${chips}</div>`;
 }
 
+/** "Dec 23, 9:04 PM CST", or nothing when the time is missing. */
+function stampText(value: string | null): string {
+  const time = Date.parse(value ?? '');
+  if (!Number.isFinite(time)) return '';
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(time);
+}
+
 export function renderSlate(slate: Slate, card: RateCard, now: Date, health:RefreshHealth|null=null, edits: Readonly<Record<string, number>> = {}, options: SlateOptions = {}): string {
   if (slate.generated_at === null) {
-    return '<p class="state">Today\'s slate has not been built yet.</p>';
+    return '<p class="state">Today’s games aren’t up yet.</p>';
   }
   const issue = freshnessIssue(slate,card,now,health);
-  if(issue) return `<p class="state" role="alert">${escapeHtml(issue)}. Captured ${escapeHtml(card.generated_at ?? 'unknown')}. <button data-retry>Retry</button></p>`;
+  if (issue) {
+    const from = issue === STALE_CARD ? stampText(card.generated_at) : '';
+    const text = from
+      ? `The player numbers are from ${escapeHtml(from)}, which is too old to simulate with. New ones load every two hours, and every 30 minutes close to tip-off.`
+      : 'The player numbers for these games didn’t load correctly.';
+    return `<p class="state" role="alert">${text} <button data-retry>Check again</button></p>`;
+  }
   if (slate.games.length === 0) {
     return `<p class="state">No NBA games on ${escapeHtml(slate.date ?? '')}.</p>`;
   }

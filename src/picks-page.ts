@@ -68,9 +68,9 @@ function cards(picks: readonly DailyPanelPick[]): string {
 }
 
 export function renderPicksPage(file: DailyFile | null, now: Date, league: PicksLeague, loading = false): string {
-  const intro = '<header class="picks-intro"><h2>Picks</h2><p>Every pick posted today, across all leagues, and how they have done.</p></header>';
+  const intro = '<header class="picks-intro"><h2>Picks</h2><p>Everything the simulator would bet today, and how all of its picks have done.</p></header>';
   if (!file) {
-    const text = loading ? 'Loading picks…' : 'Picks could not be loaded. Try again in a minute.';
+    const text = loading ? 'Loading picks…' : 'The picks didn’t load. Try again in a minute.';
     return `<section class="picks-view">${intro}<p class="picks-empty" role="status">${text}</p></section>`;
   }
   const today = chicagoDate(now);
@@ -81,13 +81,13 @@ export function renderPicksPage(file: DailyFile | null, now: Date, league: Picks
   const yesterdays = order(mine.filter((pick) => pick.date === yesterday));
   const count = (id: PicksLeague) => all.filter((pick) => pick.date === today && (id === 'all' || LEAGUE_OF[pick.category] === id)).length;
   const chips = LEAGUES.map((item) => `<button type="button" class="filter-chip" data-picks-league="${item.id}" aria-pressed="${item.id === league}">${item.label}<small>${count(item.id)}</small></button>`).join('');
-  const open = todays.filter((pick) => pick.state === 'open' || pick.state === 'live');
-  const done = todays.filter((pick) => pick.state !== 'open' && pick.state !== 'live');
+  const open = todays.filter((pick) => pick.state === 'open');
+  const done = todays.filter((pick) => pick.state !== 'open');
   const name = LEAGUES.find((item) => item.id === league)?.label ?? '';
   const none = league === 'all' ? 'No picks posted yet today.' : league === 'nhl' ? STOPPED_NOTE.nhl_spread! : `No ${name} picks posted yet today.`;
   const test = file.spread_test && (league === 'all' || league === 'nba') ? `<p class="daily-test">${escapeHtml(spreadTestText(file.spread_test))}</p>` : '';
   const todayHtml = todays.length
-    ? `${open.length ? `<h3 class="daily-day">Today · open</h3>${cards(open)}` : ''}${done.length ? `<h3 class="daily-day">Today · settled</h3>${cards(done)}` : ''}`
+    ? `${open.length ? `<h3 class="daily-day">Still to play</h3>${cards(open)}` : ''}${done.length ? `<h3 class="daily-day">Started or finished</h3>${cards(done)}` : ''}`
     : `<h3 class="daily-day">Today</h3><p class="picks-empty">${none}</p>`;
   const past = yesterdays.length
     ? `<details class="daily-past"><summary><h3 class="daily-day">Yesterday</h3><span class="daily-past-tally">${escapeHtml(dayTally(yesterdays))}</span></summary>${cards(yesterdays)}</details>`

@@ -1,5 +1,5 @@
 import { bookLine, signedLine, whole } from '../format.ts';
-import { historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from '../charts.ts';
+import { historyBarsSvg, propBarsSvg, type HistoryBarPoint } from '../charts.ts';
 import { chicagoDate, formatTip } from '../date.ts';
 import type { FeedSide } from '../feed.ts';
 import { escapeHtml } from '../slate.ts';
@@ -219,13 +219,12 @@ function hitRate(values: readonly (number | null)[], line: number, last: number)
 
 function subLine(row: Row): string {
   const where = row.player.side === 'home' ? 'vs' : '@';
-  const status = row.player.status ? ` · ${row.player.status}` : '';
-  const plays = row.player.position === 'G' ? ` · starts ${percent(row.player.play)}` : row.player.play < 0.99 ? ` · dresses ${percent(row.player.play)}` : '';
-  return `${row.player.position} · ${row.team.abbreviation} ${where} ${row.opp.abbreviation}${plays}${status}`;
+  const status = row.player.status ? `, ${row.player.status}` : '';
+  const plays = row.player.position === 'G' ? `, starts ${percent(row.player.play)}` : row.player.play < 0.99 ? `, dresses ${percent(row.player.play)}` : '';
+  return `${row.player.position}, ${row.team.abbreviation} ${where} ${row.opp.abbreviation}${plays}${status}`;
 }
 
 function cardHtml(row: Row, stat: NhlFeedStat, selected: boolean): string {
-  const label = MARKET_BY_STAT.get(stat)?.label ?? stat;
   const lead = row.over > row.under + 1e-9 ? 'over' : row.under > row.over + 1e-9 ? 'under' : '';
   const l10 = hitRate(row.recent, row.line, 10);
   const hits = l10.games ? `<span class="pick-hits"><span class="hit-chip">L${l10.games} over ${escapeHtml(lineText(row.line))}: ${l10.hits}/${l10.games}</span></span>` : '';
@@ -240,7 +239,6 @@ function cardHtml(row: Row, stat: NhlFeedStat, selected: boolean): string {
           <span class="pick-stat pick-proj"><span class="pick-label">Projection</span><span class="pick-value">${whole(row.mean)}</span></span>
           <span class="pick-stat pick-line"><span class="pick-label">Line</span><span class="pick-value">${escapeHtml(lineText(row.line))}</span>${typeof actual === 'number' ? `<span class="pick-open">Had ${actual}</span>` : ''}</span>
         </span>
-        <span class="pick-spark">${sparkBarsSvg(distValues(row.dist, 1_000), row.line, `${row.player.name}: ${label} in simulated games he played`)}</span>
         <span class="pick-odds">
           <span class="pick-side" data-side="over"${lead === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${percent(row.over)}</span></span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${(row.over * 100).toFixed(1)}%"></span></span>
@@ -283,7 +281,7 @@ function recentHtml(row: Row, stat: NhlFeedStat, line: number, bar: number | nul
       <div><dt>L${l10.games} over</dt><dd class="${diff > 0 ? 'edge-up' : diff < 0 ? 'edge-down' : ''}">${l10.hits}/${l10.games}</dd><span>avg ${signedLine(diff)} vs line</span></div>
     </dl>
     <div class="history-chart-wrap">${historyBarsSvg(points, line, active, `Last ${points.length} games, ${label.toLowerCase()}`)}</div>
-    <div class="history-callout"><div class="callout-main"><span class="callout-date">${escapeHtml(shortDate(picked.game.date))} · ${picked.game.home ? 'HOME' : 'AWAY'} vs ${escapeHtml(picked.game.opp)}</span><strong>${picked.value} ${escapeHtml(label.toLowerCase())}</strong><span class="result-pill ${verdict}">${verdict} ${escapeHtml(lineText(line))}</span></div></div>`;
+    <div class="history-callout"><div class="callout-main"><span class="callout-date">${escapeHtml(shortDate(picked.game.date))}, ${picked.game.home ? 'home' : 'away'} vs ${escapeHtml(picked.game.opp)}</span><strong>${picked.value} ${escapeHtml(label.toLowerCase())}</strong><span class="result-pill ${verdict}">${verdict} ${escapeHtml(lineText(line))}</span></div></div>`;
 }
 
 function detailHtml(row: Row, state: NhlPropsState): string {
@@ -305,7 +303,7 @@ function detailHtml(row: Row, state: NhlPropsState): string {
   return `<section class="team-box projection-detail nhlp-detail" aria-label="${escapeHtml(row.player.name)}">
       <div class="nhlp-detail-head">
         ${avatar(row.player, 56)}
-        <div class="pick-who"><h2 class="pick-name">${escapeHtml(row.player.name)}</h2><p class="pick-sub">${escapeHtml(subLine(row))} · ${escapeHtml(formatTip(row.game.start_time))}</p></div>
+        <div class="pick-who"><h2 class="pick-name">${escapeHtml(row.player.name)}</h2><p class="pick-sub">${escapeHtml(subLine(row))}, ${escapeHtml(formatTip(row.game.start_time))}</p></div>
         <button type="button" class="ghost mini-action" data-nhlp-close>Close</button>
       </div>
       <div class="market-pills" role="group" aria-label="Stat">${pills}</div>
@@ -370,13 +368,13 @@ export function renderNhlProps(slate: NhlFeedSlate, state: NhlPropsState, now: D
   const shown = rows.slice(0, SHOWN_CARDS);
   if (picked && !shown.some((row) => row.key === picked.key) && rows.some((row) => row.key === picked.key)) shown.push(picked);
   const scope = state.game ? games.find((game) => game.id === state.game) : null;
-  const title = `${market.label} · ${scope ? `${scope.away.abbreviation} @ ${scope.home.abbreviation}` : 'every game'}`;
+  const title = `${market.label}, ${scope ? `${scope.away.abbreviation} @ ${scope.home.abbreviation}` : 'every game'}`;
   const note = rows.length > shown.length ? `Top ${shown.length} of ${rows.length}.` : '';
   const cards = shown.map((row) => cardHtml(row, state.stat, row.key === state.player)).join('');
   const board = `<section class="team-box projection-board"><div class="board-head"><h2>${escapeHtml(title)}</h2></div>
       <div class="board-tools">${sortBar(state.sort)}</div>
       ${note ? `<p class="board-grade-note">${escapeHtml(note)}</p>` : ''}
-      ${rows.length ? `<ul class="pick-grid">${cards}</ul>` : '<p class="prop-note">No player matches.</p>'}
+      ${rows.length ? `<div class="pick-columns" aria-hidden="true"><span>Player</span><span>Projection</span><span>Line</span><span>Chance</span></div><ul class="pick-grid">${cards}</ul>` : '<p class="prop-note">No player matches.</p>'}
     </section>`;
   return `<div class="projection-page nhl-props">
       ${intro}

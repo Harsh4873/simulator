@@ -296,7 +296,7 @@ test('the published slate validates, rejects market fields, and renders team and
   assert.equal(parseCbbSlate(JSON.stringify(broken)), null);
   const { document } = parseHTML(`<div id="root">${renderCbbSlate(parsed, now)}</div>`);
   const text = document.querySelector('#root')?.textContent ?? '';
-  assert.match(text, /College basketball · ACC, Big East, Big Ten, Big 12, SEC/);
+  assert.match(text, /Games with an ACC, Big East, Big Ten, Big 12 or SEC team/);
   assert.match(text, /AUB 70 – 76 KU/);
   assert.match(text, /KU 68%/);
   assert.match(text, /KU by 6(?!\.)/);
@@ -315,6 +315,6 @@ test('a stale or empty slate says so', () => {
   const file = slateFile(now);
   const old = { ...file, dates: ['2026-01-01', '2026-01-02'] as [string, string], games: [] };
   const html = renderCbbSlate(parseCbbSlate(JSON.stringify(old))!, now);
-  assert.match(html, /not the current Chicago window/);
-  assert.match(html, /no games for today or yesterday/);
+  assert.match(html, /Newer games and scores may be missing/);
+  assert.match(html, /No games for today or yesterday/);
 });

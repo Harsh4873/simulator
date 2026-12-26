@@ -196,7 +196,7 @@ test('the artifact check allows published simulation files and still rejects any
       writeFileSync(join(dir, path), body);
     };
     put('index.html', '<html></html>');
-    put('favicon.svg', '<svg/>');
+    put('favicon.png', '<svg/>');
     put('assets/app.js', '');
     put('data/slate.json', JSON.stringify(slate));
     put('data/rate-card.json', JSON.stringify({ generator_sha: 'a'.repeat(40) }));

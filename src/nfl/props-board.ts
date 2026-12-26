@@ -1,5 +1,5 @@
 import { bookLine, pct } from '../format.ts';
-import { historyBarsSvg, sparkBarsSvg, type HistoryBarPoint } from '../charts.ts';
+import { historyBarsSvg, type HistoryBarPoint } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nflHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedGame, FeedPlayerSim, FeedRecentGame, FeedSide, FeedSlate } from '../feed.ts';
@@ -213,7 +213,7 @@ function clock(iso: string): string {
 
 function cardHtml(row: NflBoardRow, market: NflMarket, selected: boolean): string {
   const { team, opponent, home } = sideOf(row.game, row.player);
-  const sub = [row.player.position, `${team.abbreviation} ${home ? 'vs' : '@'} ${opponent.abbreviation}`, clock(row.game.start_time)].filter(Boolean).join(' · ');
+  const sub = [row.player.position, `${team.abbreviation} ${home ? 'vs' : '@'} ${opponent.abbreviation}`, clock(row.game.start_time)].filter(Boolean).join(', ');
   const lean = row.over !== null && row.under !== null && market !== 'td' ? (row.over > row.under ? 'over' : row.under > row.over ? 'under' : '') : '';
   const chances =
     row.over !== null && row.under !== null
@@ -223,7 +223,6 @@ function cardHtml(row: NflBoardRow, market: NflMarket, selected: boolean): strin
           <span class="pick-side" data-side="under"${lean === 'under' ? ' data-lead' : ''}><span class="pick-side-name">${market === 'td' ? 'No score' : 'Under'}</span><span class="pick-pct">${escapeHtml(percent(row.under))}</span></span>
         </span>`
       : '<span class="pick-note">Over and under fill in once this game is drawn.</span>';
-  const spark = row.values.length ? `<span class="pick-spark">${sparkBarsSvg(row.values, row.line, `${row.player.name}: ${nflMarketLabel(market)} in simulated games he plays`)}</span>` : '';
   const status = row.player.status ? `<span class="pick-hits"><span class="chip chip-warn">${escapeHtml(row.player.status)}</span></span>` : '';
   return `<li class="pick-card${selected ? ' is-selected' : ''}"${lean ? ` data-lean="${lean}"` : ''}>
       <button type="button" class="pick-hit projection-player" data-nflp-player="${escapeHtml(row.player.id)}" data-nflp-event="${escapeHtml(row.game.id)}" aria-pressed="${selected ? 'true' : 'false'}">
@@ -235,7 +234,6 @@ function cardHtml(row: NflBoardRow, market: NflMarket, selected: boolean): strin
           <span class="pick-stat pick-proj"><span class="pick-label">${market === 'td' ? 'TD chance' : 'Projection'}</span><span class="pick-value">${escapeHtml(projectionText(market, row.projection))}</span></span>
           <span class="pick-stat pick-line"><span class="pick-label">${selected ? 'Your line' : 'Line'}</span><span class="pick-value">${escapeHtml(lineText(row.line))}</span></span>
         </span>
-        ${spark}
         ${chances}
         ${status}
       </button>
@@ -250,7 +248,7 @@ function gameStripHtml(view: NflProjectionView): string {
       const selected = view.state.scope === game.id;
       const ready = view.box(game.id) !== null;
       const when = game.status === 'in_progress' ? 'Live' : game.status === 'final' ? 'Final' : clock(game.start_time);
-      return `<button type="button" class="game-chip projection-game" data-nflp-game="${escapeHtml(game.id)}" aria-pressed="${selected ? 'true' : 'false'}" title="${escapeHtml(`${game.away.name} at ${game.home.name} · ${formatTip(game.start_time)}`)}">
+      return `<button type="button" class="game-chip projection-game" data-nflp-game="${escapeHtml(game.id)}" aria-pressed="${selected ? 'true' : 'false'}" title="${escapeHtml(`${game.away.name} at ${game.home.name}, ${formatTip(game.start_time)}`)}">
           <span class="game-row-head"><span class="chip-logos">${logoImg(game.away)}${logoImg(game.home)}</span><span class="abbr">${escapeHtml(`${game.away.abbreviation} @ ${game.home.abbreviation}`)}</span>${ready ? '<span class="ready-dot" title="10,000 simulations drawn" aria-label="Simulated">✓</span>' : ''}</span>
           <span class="tip">${escapeHtml(when)}</span>
         </button>`;
@@ -284,7 +282,7 @@ export function nflBoardInnerHtml(view: NflProjectionView): string {
   const waiting = pending ? `<p class="board-grade-note" role="status">${pending} ${pending === 1 ? 'game' : 'games'} still loading.</p>` : '';
   const empty = rows.length ? '' : `<p class="prop-note">${state.query.trim() ? 'No player on the board matches that search.' : 'No player on the board for this stat.'}</p>`;
   const note = state.market === 'td' ? 'Anytime touchdown, rushing or receiving.' : '';
-  return `<div class="board-tools">${sortBarHtml(state.sort)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}<ul class="pick-grid">${cards}</ul>${more}`;
+  return `<div class="board-tools">${sortBarHtml(state.sort)}</div>${note ? `<p class="board-grade-note">${note}</p>` : ''}${waiting}${empty}${cards ? `<div class="pick-columns" aria-hidden="true"><span>Player</span><span>Projection</span><span>Line</span><span>Chance</span></div>` : ''}<ul class="pick-grid">${cards}</ul>${more}`;
 }
 
 function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | null, bar: number | null): string {
@@ -314,7 +312,7 @@ function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | nu
   const tileHtml = tiles
     .map(
       ([name, hit, average]) =>
-        `<div class="stat-tile"><dt>${escapeHtml(name)}</dt><dd>${hit === null ? escapeHtml(projectionText(market, average)) : escapeHtml(hit)}</dd><span class="stat-name">${hit === null ? 'average' : `${market === 'td' ? 'scored' : `over ${escapeHtml(lineText(graded!))}`} · avg ${escapeHtml(market === 'td' ? percent(average) : nflShown(market, average))}`}</span></div>`,
+        `<div class="stat-tile"><dt>${escapeHtml(name)}</dt><dd>${hit === null ? escapeHtml(projectionText(market, average)) : escapeHtml(hit)}</dd><span class="stat-name">${hit === null ? 'average' : `${market === 'td' ? 'scored' : `over ${escapeHtml(lineText(graded!))}`}, avg ${escapeHtml(market === 'td' ? percent(average) : nflShown(market, average))}`}</span></div>`,
     )
     .join('');
   const active = bar !== null && bar >= 0 && bar < rows.length ? bar : rows.length - 1;
@@ -329,7 +327,7 @@ function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | nu
           : `<span class="result-pill under">${market === 'td' ? 'no score' : `under ${graded}`}</span>`;
   const callout = `<div class="history-callout">
       <div class="callout-main">
-        <span class="callout-date">${escapeHtml(`${Number(picked.game.date.slice(5, 7))}/${Number(picked.game.date.slice(8, 10))} · ${picked.game.home ? 'HOME' : 'AWAY'}`)}</span>
+        <span class="callout-date">${escapeHtml(`${Number(picked.game.date.slice(5, 7))}/${Number(picked.game.date.slice(8, 10))}, ${picked.game.home ? 'home' : 'away'}`)}</span>
         <strong>${escapeHtml(`${picked.game.home ? 'vs' : '@'} ${picked.game.opp}`)}</strong>
         ${verdict}
       </div>
@@ -338,7 +336,7 @@ function historyHtml(player: FeedPlayerSim, market: NflMarket, line: number | nu
   return `<section class="projection-card history-panel" data-block="nflp-history" aria-label="Recent games">
       <div class="section-head">
         <div>
-          <h3 class="section-kicker">${escapeHtml(label)} · recent games</h3>
+          <h3 class="section-kicker">${escapeHtml(label)} in recent games</h3>
           <p class="section-sub">Last ${rows.length} games.</p>
         </div>
       </div>
@@ -355,7 +353,7 @@ function statLine(player: FeedPlayerSim, game: FeedRecentGame): string {
   if (s.car > 0 || player.position === 'RB') parts.push(`${s.car} car, ${s.rush_yds} rush yds`);
   if (s.tgt > 0 || player.position === 'WR' || player.position === 'TE') parts.push(`${s.rec}/${s.tgt} rec, ${s.rec_yds} rec yds`);
   parts.push(`${game.td} TD scored`);
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 const LOG_COLUMNS: Record<NflPosition, readonly [keyof FeedRecentGame['stats'] | 'td', string][]> = {
@@ -486,7 +484,7 @@ export function renderNflProjections(view: NflProjectionView): string {
   const opened = openedPlayer(view);
   const detail = opened ? detailHtml(view, opened.game, opened.player) : '';
   const scoped = nflGameById(view.slate, state.scope);
-  const title = scoped ? `${nflMarketLabel(state.market)} · ${scoped.away.abbreviation} @ ${scoped.home.abbreviation}` : `${nflMarketLabel(state.market)} · every game`;
+  const title = scoped ? `${nflMarketLabel(state.market)}, ${scoped.away.abbreviation} @ ${scoped.home.abbreviation}` : `${nflMarketLabel(state.market)}, every game`;
   return `<div class="projection-page nflp-page" data-proj-view="players">
       <header class="projection-intro"><div class="projection-titles"><h2>Projections</h2></div></header>
       ${gameStripHtml(view)}

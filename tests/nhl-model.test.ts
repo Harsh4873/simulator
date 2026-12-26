@@ -359,10 +359,10 @@ test('the walk-forward check scores earlier games only and publishes a valid sla
   assert.match(html, new RegExp(first.name));
   assert.equal(parseNhlSlate(JSON.stringify({ ...slate, odds: 1 })), null);
   assert.equal(parseNhlSlate(JSON.stringify({ ...slate, sport: 'nfl' })), null);
-  assert.doesNotMatch(html, /Baseline/);
+  assert.doesNotMatch(html, /not checked against results/);
   const baseline = parseNhlSlate(JSON.stringify({ ...slate, model: { ...slate.model, fitted: false } }));
   assert.ok(baseline);
-  assert.match(renderNhlSlate(baseline, now), /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
+  assert.match(renderNhlSlate(baseline, now), /Early model, not checked against results yet/, 'a forecast from an unchecked model is labelled');
   assert.match(renderNhlSlate(baseline, now), /After 60 minutes/, 'and still shown');
 });
 

@@ -45,7 +45,7 @@ test('a player found by name opens with his games and lines', (t) => {
   const html = renderSearchResults(entries, { query: player.name, open: player.key });
   assert.match(html, /search-detail/);
   assert.match(html, /SOG|SV/);
-  assert.match(html, /<em>Win chances<\/em> \w+ \d+% · \w+ \d+%/);
+  assert.match(html, /<em>Win chances<\/em> \w+ \d+%, \w+ \d+%/);
   assert.doesNotMatch(html, /Sim score|\d\.\d/);
 });
 
@@ -60,11 +60,11 @@ test('NHL search shows both win chances when rounded goal averages coincide', ()
   };
   const render = () => renderSearchResults([team], { query: 'Boston', open: team.key });
   const html = render();
-  assert.match(html, /Win chances<\/em> BOS 45% · TOR 55%/);
+  assert.match(html, /Win chances<\/em> BOS 45%, TOR 55%/);
   assert.match(html, /L 2–4/);
   assert.doesNotMatch(html, /avg goals|Sim score|3–3/);
   team.games[0]!.projOpp = 3.6;
-  assert.match(render(), /Rounded avg goals<\/em> BOS 3 · TOR 4/);
+  assert.match(render(), /Projected goals<\/em> BOS 3, TOR 4/);
 });
 
 test('a team opens with each game and its box score or sim lines', (t) => {

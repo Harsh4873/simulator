@@ -1,7 +1,8 @@
 import { formatTip } from './date.ts';
-import { bookLine, pct, signedLine, signedPoints, signedWhole, whole } from './format.ts';
+import { bookLine, pct, signedPoints, whole } from './format.ts';
 import { paletteStyle, playerHeadshotUrl } from './display.ts';
-import { avatarMarkup, escapeHtml, placeLine, playerSideLine, statusLabel, teamLogoMarkup, viewToggles } from './slate.ts';
+import { boxHeader, keyTile, lineCheck, marginText } from './box-page.ts';
+import { avatarMarkup, escapeHtml, gameStatus, placeLine, playerSideLine, teamLogoMarkup } from './slate.ts';
 import { pointSummary, renderScoreboard } from './scoreboard.ts';
 import { histogramSvg } from './charts.ts';
 import { quoteCalibrationFor, type PropPanelCalibration } from './prop-calibration.ts';
@@ -24,15 +25,15 @@ import type { ColumnKey, RatePlayer, SlateGame, TeamSide } from './types.ts';
 
 const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: 'min', label: 'MIN' },
-  { key: 'fgm', label: 'FGM' },
-  { key: 'fga', label: 'FGA' },
-  { key: 'tpm', label: '3PM' },
-  { key: 'tpa', label: '3PA' },
-  { key: 'ftm', label: 'FTM' },
-  { key: 'fta', label: 'FTA' },
   { key: 'pts', label: 'PTS' },
   { key: 'reb', label: 'REB' },
   { key: 'ast', label: 'AST' },
+  { key: 'tpm', label: '3PM' },
+  { key: 'tpa', label: '3PA' },
+  { key: 'fgm', label: 'FGM' },
+  { key: 'fga', label: 'FGA' },
+  { key: 'ftm', label: 'FTM' },
+  { key: 'fta', label: 'FTA' },
 ];
 
 const COLUMN_KEYS = new Set<string>(COLUMNS.map((column) => column.key));
@@ -284,25 +285,17 @@ function sortPressed(sort: BoxSort, key: ColumnKey): string {
   return sort.key === key ? 'true' : 'false';
 }
 
-function sortBar(side: 'away' | 'home', name: string, sort: BoxSort): string {
-  const buttons = COLUMNS.map((column) => {
-    const pressed = sortPressed(sort, column.key);
-    return `<button type="button" class="sort-toggle" data-side="${side}" data-sort="${column.key}" aria-pressed="${pressed}">${column.label}${sortMark(sort, column.key)}</button>`;
-  }).join('');
-  return `<div class="sort-bar" role="group" aria-label="Sort ${escapeHtml(name)}">${buttons}</div>`;
-}
-
 function periodCount(score: Pick<Simulation, 'overtime' | 'budget'>): number {
   if (!score.overtime) return 0;
   return Math.max(1, Math.round((score.budget - 240) / 25));
 }
 
 function minutesMarkup(score: Pick<Simulation, 'overtime' | 'budget'>): string {
-  if (!score.overtime) return '<span class="ot-minutes">240 team-minutes · 5 × 48</span>';
+  if (!score.overtime) return '<span class="ot-minutes">240 team-minutes, 5 × 48</span>';
   const periods = periodCount(score);
   const teamMinutes = 240 + 25 * periods;
   const playerMinutes = 48 + 5 * periods;
-  return `<span class="ot">OT</span><span class="ot-minutes">${teamMinutes} team-minutes · 5 × ${playerMinutes}</span>`;
+  return `<span class="ot">OT</span><span class="ot-minutes">${teamMinutes} team-minutes, 5 × ${playerMinutes}</span>`;
 }
 
 function scoreboard(game: SlateGame, score: Simulation, example: number): string {
@@ -317,17 +310,15 @@ function scoreboard(game: SlateGame, score: Simulation, example: number): string
     home: team(game.home, score.homeTotals, score.home.band, forecast?.homeMean),
     homeWin: wins.home / total,
     middle: score.overtimeShare === undefined ? 'Includes overtime' : `Overtime ${pct(score.overtimeShare)}`,
-    caption: 'Point ranges show the 5th to 95th percentiles. Wins include overtime.',
-    margin: forecast ? `Home margin ${signedLine(forecast.marginMean, '-')}. Median margin ${signedWhole(forecast.marginMedian, '-')}. Home by 10+ ${pct(forecast.homeBy10)}. Home by 20+ ${pct(forecast.homeBy20)}. Away by 10+ ${pct(forecast.awayBy10)}. Away by 20+ ${pct(forecast.awayBy20)}.` : '',
+    caption: 'The point ranges cover the middle 90% of the simulated games.',
+    margin: forecast ? marginText(teamAbbr(game.away), teamAbbr(game.home), forecast.marginMean, 10, forecast.awayBy10, forecast.homeBy10) : '',
     example,
   });
 }
 
-function distributionPanel(score:Simulation):string{
-  if(!score.distributions)return '';
-  return `<section class="dist-panel" data-block="box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${(['total','margin'] as const).map(kind=>{
-    const d=score.distributions![kind];return `<p>${kind==='total'?'Total':'Home margin'}: projection ${kind==='total'?bookLine(d.mean):signedLine(d.mean,'-')}; median ${whole(d.median)}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
-  }).join('')}</section>`;
+function distributionPanel(game: SlateGame, score: Simulation): string {
+  if (!score.distributions) return '';
+  return lineCheck('box-lines', 'points', teamAbbr(game.home), score.distributions.total.mean, score.distributions.margin.mean);
 }
 
 function boxTable(side: 'away' | 'home', slateSide: TeamSide, team: SimulatedTeam, sort: BoxSort, expected: boolean): string {
@@ -337,17 +328,12 @@ function boxTable(side: 'away' | 'home', slateSide: TeamSide, team: SimulatedTea
   }).join('');
   const name = teamTitle(slateSide);
   return `<section class="team-box" data-side="${side}">
-    <h2>${side === 'away' ? 'Away' : 'Home'} · ${escapeHtml(name)}</h2>
-    ${sortBar(side, name, sort)}
-    <div class="table-scroll"><table>
+    <h2>${escapeHtml(name)}</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="${escapeHtml(name)} box score"><table>
       <thead><tr><th>Player</th>${head}</tr></thead>
       <tbody>${teamSection(side, team, sort, expected)}</tbody>
     </table></div>
   </section>`;
-}
-
-function signed(value: number): string {
-  return signedWhole(value);
 }
 
 export interface LineupNote {
@@ -369,9 +355,6 @@ function keyTiles(game: SlateGame, score: Simulation): string {
   const wins = score.wins ?? { away: 0, tie: 0, home: 0 };
   const total = wins.away + wins.tie + wins.home;
   if (!forecast || !(total > 0)) return '';
-  const homeFav = wins.home >= wins.away;
-  const favorite = homeFav ? game.home : game.away;
-  const share = (homeFav ? wins.home : wins.away) / total;
   const margin = forecast.marginMean;
   const leader = margin >= 0 ? game.home : game.away;
   const totals = score.distributions?.total;
@@ -380,12 +363,10 @@ function keyTiles(game: SlateGame, score: Simulation): string {
     .filter((p) => p.expectation)
     .sort((a, b) => (b.expectation!.ptsMean - a.expectation!.ptsMean) || (a.name < b.name ? -1 : 1));
   const top = scorers[0];
-  const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${label}</p><p class="tile-value">${value}</p><p class="tile-sub">${sub}</p></div>`;
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('Win chance', `${escapeHtml(teamAbbr(favorite))} ${pct(share)}`, 'share of 10,000 games')}
-    ${tile('Projected margin', `${escapeHtml(teamAbbr(leader))} by ${bookLine(Math.abs(margin))}`, `median home margin ${signed(forecast.marginMedian)}`)}
-    ${tile('Projected total', bookLine(expectedTotal), 'mean of 10,000 games')}
-    ${top ? tile('Top scorer', whole(top.expectation!.ptsMean), escapeHtml(top.name)) : ''}
+    ${keyTile('Projected margin', `${escapeHtml(teamAbbr(leader))} by ${bookLine(Math.abs(margin))}`)}
+    ${keyTile('Projected total', bookLine(expectedTotal))}
+    ${top ? keyTile('Top scorer', `${escapeHtml(top.name)}, ${whole(top.expectation!.ptsMean)}`) : ''}
   </div>`;
 }
 
@@ -400,7 +381,7 @@ export function cardForecast(game: SlateGame, score: Simulation): string {
   const share = (homeFav ? wins.home : wins.away) / total;
   const away = Math.round(forecast.awayMean);
   const home = Math.round(forecast.homeMean);
-  return `<span><em>Avg points</em>${escapeHtml(teamAbbr(game.away))} ${away} · ${escapeHtml(teamAbbr(game.home))} ${home}</span><span><em>Win chance</em>${escapeHtml(teamAbbr(favorite))} ${pct(share)}</span>`;
+  return `<span><em>Avg points</em>${escapeHtml(teamAbbr(game.away))} ${away}, ${escapeHtml(teamAbbr(game.home))} ${home}</span><span><em>Win chance</em>${escapeHtml(teamAbbr(favorite))} ${pct(share)}</span>`;
 }
 
 /** Home points minus away points for each draw, from the paired scores. */
@@ -417,7 +398,7 @@ function chartsPanel(game: SlateGame, score: Simulation): string {
   const home = escapeHtml(teamAbbr(game.home));
   return `<div class="charts" data-block="box-charts">
     <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(margins, { label: `${home} margin (home minus away)`, binWidth: 2, split: 0, format: (v) => (v > 0 ? `+${v.toFixed(0)}` : v.toFixed(0)) })}</figure>
-    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(score.combinedTotals, { label: 'Total points', binWidth: 4 })}</figure>
+    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">Shaded: the middle 80% of games</span></figcaption>${histogramSvg(score.combinedTotals, { label: 'Total points', binWidth: 4 })}</figure>
   </div>`;
 }
 
@@ -434,38 +415,29 @@ export function renderBoxScore(
   const expected = shown.away.players.some((player) => player.expectation);
   const eventId = textOf(rate?.event_id) || textOf(game.event_id);
   const charts = chartsPanel(game, score);
-  const lines = distributionPanel(score);
-  const toggles = [
-    { id: 'box-score', label: 'Score' },
-    ...(charts ? [{ id: 'box-charts', label: 'Charts' }] : []),
-    ...(lines ? [{ id: 'box-lines', label: 'Line check' }] : []),
-    { id: 'box-players', label: 'Box scores' },
-  ];
+  const lines = distributionPanel(game, score);
   const awayName = teamTitle(game.away) || 'Away';
   const homeName = teamTitle(game.home) || 'Home';
   return `<div class="box-view" data-event="${escapeHtml(eventId)}" style="${paletteStyle(game.away, game.home)}">
-      <div class="toolbar">
-        <button type="button" data-back>Back to slate</button>
-        <div class="toolbar-title"><h2>${escapeHtml(teamAbbr(game.away))} @ ${escapeHtml(teamAbbr(game.home))}</h2><p class="toolbar-sub">${escapeHtml(`${awayName} at ${homeName} · ${formatTip(game.start_time)}`)}</p></div>
-        <button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Edit lineups</button>
-      </div>
-      ${viewToggles(toggles)}
+      ${boxHeader({
+        back: 'data-back',
+        title: `${awayName} at ${homeName}`,
+        sub: [game.neutral_site === true ? placeLine(game) : null, formatTip(game.start_time)],
+        status: gameStatus(game, now) === 'upcoming' ? null : gameStatus(game, now) === 'live' ? 'in progress' : 'final',
+        action: `<button type="button" class="ghost" data-lineup="${escapeHtml(game.event_id)}">Edit lineups</button>`,
+      })}
       ${lineupBanner(edits)}
       <div data-block="box-score">
-      <section class="hero"><p class="where">${escapeHtml(placeLine(game))}</p>${scoreboard(game, shown, example)}</section>
-      <p class="status-row">
-        <span class="tip">${escapeHtml(formatTip(game.start_time))}</span>
-        <span class="status">${escapeHtml(statusLabel(game, now))}</span>
-        ${shown.forecast ? '' : minutesMarkup(shown)}
-      </p>
+      <section class="hero">${scoreboard(game, shown, example)}</section>
+      ${shown.forecast ? '' : `<p class="status-row">${minutesMarkup(shown)}</p>`}
       ${keyTiles(game, score)}
       </div>
-      ${charts}
-      ${lines}
       <div data-block="box-players">
       ${boxTable('away', game.away, shown.away, sort.away, expected)}
       ${boxTable('home', game.home, shown.home, sort.home, expected)}
       </div>
+      ${charts}
+      ${lines}
     </div>`;
 }
 
@@ -594,7 +566,7 @@ function expectedLine(line: SimulatedPlayer): string {
   const shown=e.played??e;
   const share=pct(e.playRate).replace('%','').replace(/[<>]/g,'');
   const hero=[
-    statCell('PTS', meanText(shown.ptsMean), 'hero', 'Points when playing'),
+    statCell('PTS', meanText(shown.ptsMean), 'hero', 'Points'),
     statCell('MIN', meanText(shown.minMean), 'lead', 'Minutes'),
     statCell('REB', meanText(shown.rebMean), 'lead', 'Rebounds'),
     statCell('AST', meanText(shown.astMean), 'lead', 'Assists'),
@@ -611,7 +583,7 @@ function expectedLine(line: SimulatedPlayer): string {
     statCell('BLK', meanText(shown.counts?.blk??e.counts?.blk), '', 'Blocks'),
   ].join('');
   return `<dl class="line line-hero">${hero}</dl>
-    <div class="play-meter"><p class="play-meter-label"><span>Share of draws played</span><span class="play-meter-value">${share}%</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${share}%"></span></span></div>
+    <div class="play-meter"><p class="play-meter-label"><span>Chance he plays</span><span class="play-meter-value">${share}%</span></p><span class="play-track" aria-hidden="true"><span class="play-fill" style="width:${share}%"></span></span></div>
     <p class="stat-group-label">Shooting</p>
     <dl class="line line-compact">${shooting}</dl>
     <p class="stat-group-label">Steals and blocks</p>
@@ -659,22 +631,19 @@ function whoTeamLine(game: SlateGame, teamId: string): string {
 function whoBlock(game: SlateGame, line: SimulatedPlayer, row: CardRow | null): string {
   const team = whoTeamLine(game, line.team_id);
   const position = readString(row, 'position');
-  const group = readString(row, 'position_group');
   const positionHtml = position
-    ? `<span class="chip">${escapeHtml(position)}</span>${group ? `<span class="chip">${escapeHtml(group)}</span>` : ''}`
-    : 'Position is not in the data.';
+    ? escapeHtml(position)
+    : '';
   const url = playerHeadshotUrl({
     athlete_id: line.athlete_id,
     headshot_url: readString(row, 'headshot_url'),
   });
-  const note = url ? '' : '<p class="photo-note">Photo is not in the data.</p>';
-  return `<div class="who">
+    return `<div class="who">
     ${photoMarkup(line.name, url)}
     <div class="who-copy">
       <h2 class="who-name">${escapeHtml(line.name)}</h2>
       <p class="who-team">${escapeHtml(team)}</p>
       <p class="who-pos">${positionHtml}</p>
-      ${note}
     </div>
   </div>`;
 }
@@ -713,6 +682,8 @@ const MARKET_LABEL: Record<PropMarket, string> = {
 };
 
 
+const VERDICT_WORDS = { BET: 'Worth a bet', LEAN: 'Leans this way', PASS: 'Not at this price' } as const;
+
 export function renderPropResults(
   score: Simulation,
   athleteId: string,
@@ -724,7 +695,7 @@ export function renderPropResults(
   const sample = score.playerDraws?.get(athleteId) ?? null;
   if (!sample) return propPrompt('This player\'s simulations are not in the data.');
   if (form.line.trim() === '' || form.odds.trim() === '') {
-    return propPrompt('American -110, multiplier 1.91, or percent 52.4.', 'Add a line and a price');
+    return propPrompt('Type a line and a price to see whether it’s worth it.');
   }
   const line = Number(form.line);
   if(!Number.isFinite(line)||line<0||!Number.isInteger(line*2))return propPrompt('Enter a nonnegative whole or half-point line.');
@@ -743,38 +714,35 @@ export function renderPropResults(
   const policy = propPolicyFromArtifacts(calibration?.artifacts, calibration?.modelVersion, calibration?.cutoff ?? calibration?.tipDate);
   const verdict = decideVerdict(quote, { ...propContextFromPlayer(player), ...measured, ...(quoteCalibration ? { propCalibration: quoteCalibration } : {}) }, form.market, policy);
   if (!verdict) return propPrompt(priceError(form.odds, form.style));
+  // Uncorrected, the simulation’s chance runs too high, and picks made on it alone have lost. It can rule a price out, never in.
+  const clears = quote.edge !== null && quote.edge > 0;
+  const uncorrected = !quote.calibrated && clears;
+  const call = uncorrected ? 'none' : verdict.verdict.toLowerCase();
+  const words = uncorrected ? 'No call yet' : clears && verdict.verdict === 'PASS' ? 'Not a bet' : VERDICT_WORDS[verdict.verdict];
+  const why = !uncorrected ? '' : `<p class="prop-note">That chance is the simulation’s own, which runs too high. ${quoteCalibration ? 'Add the price on the other side and it gets corrected.' : 'There’s no correction for this stat right now.'}</p>`;
   const edgeAttr = quote.edge !== null && quote.edge > 0 ? ' class="edge-up"' : quote.edge !== null && quote.edge < 0 ? ' class="edge-down"' : '';
-  const modelPct = quote.modelProbability === null ? '—' : percent(quote.modelProbability);
   const bookPct = percent(quote.breakEven);
   const stats =
     quote.modelProbability === null || quote.edge === null
       ? ''
       : `<dl class="verdict-stats">
-          <div><dt>${quote.calibrated ? 'Calibrated chance' : 'Model chance'}</dt><dd>${percent(quote.modelProbability)}</dd></div>
-          <div><dt>Book break-even</dt><dd>${bookPct}</dd></div>
-          <div><dt>Estimated edge</dt><dd${edgeAttr}>${signedPoints(quote.edge)}</dd></div>
+          <div><dt>Simulated chance</dt><dd>${percent(quote.modelProbability)}</dd></div>
+          <div><dt>The price needs</dt><dd>${bookPct}</dd></div>
+          <div><dt>Difference</dt><dd${edgeAttr}>${signedPoints(quote.edge)}</dd></div>
         </dl>`;
   const side = form.side === 'over' ? 'Over' : 'Under';
   const caption = `${side} ${form.line} ${MARKET_LABEL[form.market]}`;
   const fair = quote.modelProbability === null ? 'not in the data' : (formatFairPrice(quote.modelProbability, price.style) ?? 'not in the data');
-  const modelWidth = quote.modelProbability === null ? 0 : Math.max(0, Math.min(100, quote.modelProbability * 100));
-  const bookWidth = Math.max(0, Math.min(100, quote.breakEven * 100));
-  return `<div class="prop-results" data-verdict="${verdict.verdict.toLowerCase()}">
+  return `<div class="prop-results" data-verdict="${call}">
     <p class="prop-caption">${escapeHtml(caption)}</p>
-    ${calibration?.rawReplay ? '<p class="prop-note">Replayed chance. The original wasn\'t saved with this card.</p>' : ''}
-    <p class="verdict-mark ${verdict.verdict.toLowerCase()}">${verdict.verdict}</p>
-    ${stats}
-    <p class="stat-group-label">Model against the book</p>
-    <div class="prop-compare" role="img" aria-label="Model ${quote.modelProbability === null ? 'not graded' : percent(quote.modelProbability)} versus book ${percent(quote.breakEven)}">
-      <div class="prop-row"><span>Model</span><span class="prop-track"><span class="prop-fill model" style="width:${modelWidth}%"></span></span><span class="prop-pct">${modelPct}</span></div>
-      <div class="prop-row"><span>Book</span><span class="prop-track"><span class="prop-fill book" style="width:${bookWidth}%"></span></span><span class="prop-pct">${bookPct}</span></div>
-    </div>
+    ${calibration?.rawReplay ? '<p class="prop-note">This chance comes from replaying the game, because the first run wasn’t saved.</p>' : ''}
+    <p class="verdict-mark ${call}">${words}</p>
+    ${why}${stats}
     <details class="prop-advanced">
-      <summary>Grade and fair price</summary>
-      <p>Expected return per $1 risked ${pct(quote.expectedReturn)}</p>
-      <p>Read as ${escapeHtml(price.label)}</p>
-      <p>Model fair price ${escapeHtml(fair)}</p>
-      <p>${quote.grade.wins} wins, ${quote.grade.losses} losses, ${quote.grade.pushes} pushes, ${quote.grade.voids} did not play, out of ${sample.min.length}.</p>
+      <summary>More numbers</summary>
+      <p>Expected return on $1: ${pct(quote.expectedReturn)}</p>
+      <p>A fair price would be ${escapeHtml(fair)}. You entered ${escapeHtml(price.label)}.</p>
+      <p>In ${sample.min.length.toLocaleString('en-US')} simulated games: ${quote.grade.wins.toLocaleString('en-US')} wins, ${quote.grade.losses.toLocaleString('en-US')} losses, ${quote.grade.pushes.toLocaleString('en-US')} pushes. He sat out ${quote.grade.voids.toLocaleString('en-US')}.</p>
     </details>
   </div>`;
 }
@@ -812,11 +780,11 @@ export function propFormMarkup(form: PropFormState): string {
         <label class="side-opt"><input type="radio" name="prop-side" value="under" data-prop-side${form.side === 'under' ? ' checked' : ''}><span>Under</span></label>
       </div>
     </fieldset>
-    <label class="field"><span class="field-label">Prop line</span><span class="field-hint">Whole or half point.</span><input data-prop-line inputmode="decimal" value="${escapeHtml(form.line)}"></label>
+    <label class="field"><span class="field-label">Line</span><input data-prop-line inputmode="decimal" value="${escapeHtml(form.line)}"></label>
     <label class="field"><span class="field-label">Price format</span><select data-prop-style>${styleOptions}</select></label>
     <label class="field"><span class="field-label">${priceLabel}</span><input data-prop-odds inputmode="decimal" placeholder="${placeholder}" value="${escapeHtml(form.odds)}"></label>
-    <label class="field"><span class="field-label">Opposite side, same format, optional</span><input data-prop-opposite inputmode="decimal" placeholder="${placeholder}" value="${escapeHtml(form.opposite)}"></label>
-    <p class="prop-note">The same price three ways: -110, 1.91x, or 52.4%. A trailing x or % sets the format for that box.</p>
+    <label class="field"><span class="field-label">Price on the other side (optional)</span><input data-prop-opposite inputmode="decimal" placeholder="${placeholder}" value="${escapeHtml(form.opposite)}"></label>
+    <p class="prop-note">You can type a price as -110, 1.91x or 52.4%.</p>
   </form>`;
 }
 
@@ -849,19 +817,14 @@ export function renderPlayerPanel(
       <div class="panel-top"><button type="button" data-close>Close</button></div>
       ${whoBlock(game, line, row)}
       <div class="panel-tabs" role="tablist">
-        <button type="button" role="tab" id="forecast-tab" aria-controls="forecast-panel" tabindex="${tab==='forecast'?0:-1}" data-panel-tab="forecast" aria-selected="${tab === 'forecast' ? 'true' : 'false'}">Player Forecast</button>
-        <button type="button" role="tab" id="props-tab" aria-controls="props-panel" tabindex="${tab==='props'?0:-1}" data-panel-tab="props" aria-selected="${tab === 'props' ? 'true' : 'false'}">Prop Analyzer</button>
+        <button type="button" role="tab" id="forecast-tab" aria-controls="forecast-panel" tabindex="${tab==='forecast'?0:-1}" data-panel-tab="forecast" aria-selected="${tab === 'forecast' ? 'true' : 'false'}">Forecast</button>
+        <button type="button" role="tab" id="props-tab" aria-controls="props-panel" tabindex="${tab==='props'?0:-1}" data-panel-tab="props" aria-selected="${tab === 'props' ? 'true' : 'false'}">Check a line</button>
       </div>
     </div>
     <div class="panel-scroll">
       <div role="tabpanel" id="forecast-panel" aria-labelledby="forecast-tab" data-panel-view="forecast"${forecastHidden}>
-        ${viewToggles([
-          { id: 'panel-line', label: 'Line' },
-          { id: 'panel-why', label: 'Playing' },
-          { id: 'panel-rates', label: 'Per minute' },
-        ])}
         <section class="panel-section" data-block="panel-line">
-          <h3>${line.expectation ? 'Expected line' : 'One simulated draw'}</h3>
+          <h3>${line.expectation ? 'Projection' : 'One simulated game'}</h3>
           ${line.expectation ? expectedLine(line) : drawnLine(line)}
         </section>
         <section class="panel-section" data-block="panel-why">
@@ -869,13 +832,13 @@ export function renderPlayerPanel(
           ${whyMarkup(whyNotes(row))}
         </section>
         <section class="panel-section" data-block="panel-rates">
-          <h3>Per minute</h3>
+          <h3>What it’s based on</h3>
           ${samplingList(row)}
         </section>
       </div>
       <div role="tabpanel" id="props-panel" aria-labelledby="props-tab" data-panel-view="props"${propsHidden}>
         <section class="panel-section">
-          <h3>Price a prop</h3>
+          <h3>Check a line</h3>
           ${propFormMarkup(form)}
           <div data-prop-results aria-live="polite">${renderPropResults(score, athleteId, form, row, record, calibration)}</div>
         </section>

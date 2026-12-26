@@ -1,7 +1,5 @@
-import { pct } from './format.ts';
+import { lineAnswer } from './box-page.ts';
 import './styles.css';
-import './nhl/props.css';
-import './search/search.css';
 import {lineProbability} from './distributions.ts';
 import {loadGeneration} from './load-generation.ts';
 import type {RefreshHealth} from './generation.ts';
@@ -84,7 +82,6 @@ import {
   type EsportsBoardState,
   type EsportsGame,
 } from './esports/view.ts';
-import './esports/esports.css';
 import { nextScoreExample } from './scoreboard.ts';
 import { nhlGameLineValues, playNhlGame, renderNhlBox, type NhlBoxResult } from './nhl/box.ts';
 import { parseNhlSlate, renderNhlSlate, type NhlFeedGame, type NhlFeedSlate } from './nhl/feed.ts';
@@ -130,7 +127,7 @@ import {
 import type { NflPosition } from './nfl/projection.ts';
 import { buildSearchIndex, type OpenTarget, type SearchEntry } from './search/index.ts';
 import { initialSearchState, openTargetFor, renderSearch, renderSearchResults, type SearchState } from './search/view.ts';
-import { escapeHtml, renderSlate, type SlateFilter } from './slate.ts';
+import { escapeHtml, renderSlate, shortHandedText, type SlateFilter } from './slate.ts';
 import { ITERATIONS, type Simulation } from './simulate.ts';
 import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
 
@@ -295,8 +292,8 @@ function relativeAge(iso: string | null | undefined, now: Date): string | null {
   const minutes = Math.max(0, Math.round((now.getTime() - at) / 60000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours} hr ${minutes % 60} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
 }
 
 function paintFreshness(): void {
@@ -317,10 +314,7 @@ function paintFreshness(): void {
   const stale = freshnessIssue(slate, card, now, health) !== null;
   pill.hidden = false;
   pill.dataset.state = stale ? 'stale' : 'fresh';
-  const full = stale ? `Out of date · updated ${age}` : `Updated ${age}`;
-  // On a phone the pill is short so the header stays one row; the dot's color and the title carry the rest.
-  pill.textContent = window.matchMedia('(max-width: 560px)').matches ? (stale ? `Old · ${age}` : age) : full;
-  pill.title = full;
+  pill.textContent = `Updated ${age}`;
 }
 
 /** The detail opens above the board and the board sits below the leans, so bring the one just opened into view. */
@@ -1012,6 +1006,23 @@ function closeSimClock(screen: HTMLElement | null): void {
   if (!document.querySelector('.sim-screen')) document.body.classList.remove('sim-open');
 }
 
+/** Why a simulation stopped, in words. A team can lose its fifth player between the card and the tap. */
+function failedRunText(error: unknown): string {
+  const id = /^Simulation unavailable for team (\S+):/.exec(error instanceof Error ? error.message : '')?.[1];
+  if (!id) return 'The simulation stopped before it finished. Try again.';
+  const team = slate?.games.flatMap((game) => [game.away, game.home]).find((side) => side.team_id === id);
+  return `${shortHandedText(team?.name)}.`;
+}
+
+/** Says what stopped a game under the button that started it. Cancelling needs no message: the visitor did it. */
+function showFailedRun(button: HTMLElement, error: unknown): void {
+  if (error instanceof Error && error.message === 'Simulation cancelled') return;
+  const status = document.createElement('p');
+  status.setAttribute('role', 'alert');
+  status.textContent = failedRunText(error);
+  button.after(status);
+}
+
 function drawSimulation(
   rates: RateGame,
   screen: HTMLElement | null,
@@ -1163,10 +1174,7 @@ async function onSimulate(button: HTMLButtonElement): Promise<void> {
     showScore();
     boxRoot.querySelector<HTMLButtonElement>('[data-back]')?.focus();
   } catch (error) {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
-    button.after(status);
+    showFailedRun(button, error);
   } finally {
     if (button.isConnected) {
       button.disabled = false;
@@ -1198,7 +1206,7 @@ async function simulateProjection(eventId: string): Promise<void> {
     paintProjection();
     const status = document.createElement('p');
     status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
+    status.textContent = failedRunText(error);
     projectionsRoot.prepend(status);
   }
 }
@@ -1761,11 +1769,11 @@ function onPropEdit(event: Event): void {
     if (!result) return;
     const line = Number(event.target.value);
     if (!event.target.value || !Number.isFinite(line)) {
-      result.textContent = 'Enter a line.';
+      result.textContent = '';
       return;
     }
     const p = lineProbability(nflGameLineValues(nflView.box, kind), line);
-    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
+    result.textContent = lineAnswer(p);
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-nfl-prop-form]')) {
@@ -1779,11 +1787,11 @@ function onPropEdit(event: Event): void {
     if (!result) return;
     const line = Number(event.target.value);
     if (!event.target.value || !Number.isFinite(line)) {
-      result.textContent = 'Enter a line.';
+      result.textContent = '';
       return;
     }
     const p = lineProbability(nhlGameLineValues(nhlView.box, kind), line);
-    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
+    result.textContent = lineAnswer(p);
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-nhl-prop-form]')) {
@@ -1797,11 +1805,11 @@ function onPropEdit(event: Event): void {
     if (!result) return;
     const line = Number(event.target.value);
     if (!event.target.value || !Number.isFinite(line)) {
-      result.textContent = 'Enter a line.';
+      result.textContent = '';
       return;
     }
     const p = lineProbability(cbbGameLineValues(cbbView.box, kind), line);
-    result.textContent = `Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;
+    result.textContent = lineAnswer(p);
     return;
   }
   if (event.target instanceof Element && event.target.closest('[data-cbb-prop-form]')) {
@@ -1812,7 +1820,7 @@ function onPropEdit(event: Event): void {
   if(event.target instanceof HTMLInputElement&&event.target.matches('[data-game-line]')&&view){
     const kind=event.target.dataset.gameLine,values=kind==='total'?view.result.combinedTotals:marginsOf(view.result);
     const result=document.querySelector(`[data-line-result="${kind}"]`);
-    if(result){const line=Number(event.target.value);if(!event.target.value||!Number.isFinite(line)){result.textContent='Enter a line.';return;}const p=lineProbability(values,line);result.textContent=`Above ${pct(p.over)}; below ${pct(p.under)}; push ${pct(p.push)}.`;}
+    if(result){const line=Number(event.target.value);if(!event.target.value||!Number.isFinite(line)){result.textContent='';return;}const p=lineProbability(values,line);result.textContent=lineAnswer(p);}
     return;
   }
   const target = event.target;
@@ -2056,13 +2064,19 @@ function storedTheme(): string | null {
   }
 }
 
+/** A switch in the Options menu: its name stays put and only On or Off changes. */
+function setOption(button: HTMLButtonElement, on: boolean): void {
+  button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const state = button.querySelector('.option-state');
+  if (state) state.textContent = on ? 'On' : 'Off';
+}
+
 function applyTheme(theme: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = theme;
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#121417');
   const button = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
   if (!button) return;
-  const light = theme === 'light';
-  button.textContent = light ? 'Light' : 'Dark';
-  button.setAttribute('aria-pressed', light ? 'true' : 'false');
+  setOption(button, theme === 'dark');
 }
 
 function bindTheme(): void {
@@ -2094,9 +2108,7 @@ function applyLayout(layout: LayoutMode): void {
   document.documentElement.dataset.layout = layout;
   const button = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
   if (!button) return;
-  const phone = layout === 'phone';
-  button.textContent = phone ? 'Phone' : 'Laptop';
-  button.setAttribute('aria-pressed', phone ? 'true' : 'false');
+  setOption(button, layout === 'phone');
 }
 
 function bindLayout(): void {
@@ -2127,7 +2139,7 @@ function currentSport(): Sport {
 
 function showNbaError(): void {
   if (!slateRoot) return;
-  slateRoot.innerHTML = '<p class="state" role="alert">Slate could not be loaded or validated. <button data-retry>Retry</button></p>';
+  slateRoot.innerHTML = '<p class="state" role="alert">The games didn’t load. <button data-retry>Try again</button></p>';
   if (desk) desk.dataset.mode = 'error';
   markDeskTabs();
 }
@@ -2189,7 +2201,7 @@ async function showNfl(): Promise<void> {
   if (token !== feedToken || currentSport() !== 'nfl' || !slateRoot) return;
   const parsed = text ? parseFeedSlate(text, 'nfl') : null;
   if (!parsed) {
-    slateRoot.innerHTML = '<p class="state" role="alert">NFL slate could not be loaded. <button data-retry>Retry</button></p>';
+    slateRoot.innerHTML = '<p class="state" role="alert">NFL games didn’t load. <button data-retry>Try again</button></p>';
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
@@ -2482,10 +2494,7 @@ async function onNflSimulate(button: HTMLButtonElement): Promise<void> {
     nflBoxes.set(key, box);
     if (currentSport() === 'nfl') showNflBox(game, box);
   } catch (error) {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
-    button.after(status);
+    showFailedRun(button, error);
   } finally {
     closeSimClock(screen);
     nflRunning = false;
@@ -2617,7 +2626,7 @@ async function showEsports(): Promise<void> {
   if (token !== feedToken || currentSport() !== 'esports' || !slateRoot) return;
   const parsed = text ? parseEsportsDocument(text) : null;
   if (!parsed) {
-    slateRoot.innerHTML = '<p class="state" role="alert">Esports slate could not be loaded. <button data-retry>Retry</button></p>';
+    slateRoot.innerHTML = '<p class="state" role="alert">Esports games didn’t load. <button data-retry>Try again</button></p>';
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
@@ -2743,10 +2752,7 @@ async function onEsportsSimulate(button: HTMLButtonElement): Promise<void> {
     espBoxes.set(key, sim);
     if (currentSport() === 'esports') showEsportsBox(game, sim);
   } catch (error) {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
-    button.after(status);
+    showFailedRun(button, error);
   } finally {
     closeSimClock(screen);
     espRunning = false;
@@ -2781,7 +2787,7 @@ async function showNhl(): Promise<void> {
   if (token !== feedToken || currentSport() !== 'nhl' || !slateRoot) return;
   const parsed = text ? parseNhlSlate(text) : null;
   if (!parsed) {
-    slateRoot.innerHTML = '<p class="state" role="alert">NHL slate could not be loaded. <button data-retry>Retry</button></p>';
+    slateRoot.innerHTML = '<p class="state" role="alert">NHL games didn’t load. <button data-retry>Try again</button></p>';
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
@@ -2906,10 +2912,7 @@ async function onNhlSimulate(button: HTMLButtonElement): Promise<void> {
     nhlBoxes.set(key, box);
     if (currentSport() === 'nhl') showNhlBox(game, box);
   } catch (error) {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
-    button.after(status);
+    showFailedRun(button, error);
   } finally {
     closeSimClock(screen);
     nhlRunning = false;
@@ -3046,7 +3049,7 @@ async function showCbb(): Promise<void> {
   if (token !== feedToken || currentSport() !== 'cbb' || !slateRoot) return;
   const parsed = text ? parseCbbSlate(text) : null;
   if (!parsed) {
-    slateRoot.innerHTML = '<p class="state" role="alert">College basketball slate could not be loaded. <button data-retry>Retry</button></p>';
+    slateRoot.innerHTML = '<p class="state" role="alert">College basketball games didn’t load. <button data-retry>Try again</button></p>';
     if (desk) desk.dataset.mode = 'sport';
     return;
   }
@@ -3098,10 +3101,7 @@ async function onCbbSimulate(button: HTMLButtonElement): Promise<void> {
     cbbBoxes.set(key, box);
     if (currentSport() === 'cbb') showCbbBox(card, box);
   } catch (error) {
-    const status = document.createElement('p');
-    status.setAttribute('role', 'alert');
-    status.textContent = error instanceof Error ? error.message : 'Simulation failed. Retry.';
-    button.after(status);
+    showFailedRun(button, error);
   } finally {
     closeSimClock(screen);
     cbbRunning = false;
@@ -3257,7 +3257,7 @@ function applySport(next: Sport): void {
       else if (hash === '#board') showLegacyBoard();
       else showSlate();
     } else if (nbaFailed) showNbaError();
-    else if (slateRoot) slateRoot.innerHTML = '<p class="state" role="status">Loading slate…</p>';
+    else if (slateRoot) slateRoot.innerHTML = '<p class="state" role="status">Loading games…</p>';
     return;
   }
   if (next === 'esports') {

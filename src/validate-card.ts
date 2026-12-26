@@ -123,9 +123,11 @@ export function validateGeneration(slate: Slate, card: RateCard): void {
 
 // Operational expiry policy, not an assertion that injury information remains valid until expiry.
 export const MAX_CARD_AGE_MS = 6 * 60 * 60 * 1000;
+/** The one issue a visitor can wait out; every other issue means the files don't match. */
+export const STALE_CARD = 'Stale rate card';
 export function freshnessIssue(slate: Slate, card: RateCard, now: Date, health:RefreshHealth|null=null): string | null {
   try { validateGeneration(slate, card); } catch (e) { return e instanceof Error ? e.message : 'Invalid data'; }
   const age = now.getTime() - Date.parse(healthyCheck(health,card,now.getTime())??card.generated_at!);
-  if (card.date !== chicagoDate(now) || age > Math.min(MAX_CARD_AGE_MS,freshnessBudget(slate,now)) || age < -300_000) return 'Stale data: wait for a fresh rate card';
+  if (card.date !== chicagoDate(now) || age > Math.min(MAX_CARD_AGE_MS,freshnessBudget(slate,now)) || age < -300_000) return STALE_CARD;
   return null;
 }

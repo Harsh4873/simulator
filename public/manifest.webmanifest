@@ -1,0 +1,31 @@
+{
+  "name": "Simulator",
+  "short_name": "Simulator",
+  "description": "NBA simulator, plus college basketball, NFL, NHL and esports. Game sims, player projections and daily picks.",
+  "id": "/simulator/",
+  "start_url": "/simulator/",
+  "scope": "/simulator/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/simulator/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/simulator/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/simulator/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

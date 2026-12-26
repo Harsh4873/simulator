@@ -127,11 +127,17 @@ test('a game published with the card opens with no worker and no wait, in the bo
       const count = result.awayTotals.filter((x, j) => x === a && result.homeTotals[j] === h).length;
       assert.equal(example.querySelector('span')?.textContent, `Simulation ${i + 1} of 10,000`);
       assert.equal(example.querySelector('strong')?.textContent, `${matchup.away.abbreviation} ${a}–${h} ${matchup.home.abbreviation}`);
-      assert.equal(Number(example.querySelector('small')!.textContent!.match(/([.\d]+)%/)![1]), count / 100);
+      // A score seen in under 1% of games says nothing about how often it came up.
+      const often = example.querySelector('small')?.textContent?.match(/([.\d]+)%/)?.[1];
+      assert.equal(often === undefined ? null : Number(often), count >= 100 ? count / 100 : null);
     }
     assert.equal(document.querySelector('#boxscore .scoreboard')!.innerHTML, forecast);
     assert.equal(document.querySelector<HTMLInputElement>('#boxscore [data-game-line="total"]')!.value, '217.5');
-    assert.equal(document.querySelectorAll('#boxscore .common-finals li').length, 3);
+    // Only a final that came up in 1% of games or more is worth listing. In the NBA that is rarely any.
+    const pairs = new Map<string, number>();
+    result.awayTotals.forEach((x, j) => { const key = `${x}–${result.homeTotals[j]}`; pairs.set(key, (pairs.get(key) ?? 0) + 1); });
+    const common = [...pairs.values()].filter((count) => count >= 100).length;
+    assert.equal(document.querySelectorAll('#boxscore .common-finals li').length, Math.min(3, common));
     assert.equal(asked.length, 0);
     click('#boxscore [data-back]');
     loc.hash = '#projections';

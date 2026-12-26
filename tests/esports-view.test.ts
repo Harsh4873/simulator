@@ -104,8 +104,8 @@ test('the games tab shows cards with Simulate, a title filter, and no ranges', (
   const html = renderEsportsGames(doc, NOW);
   assert.match(html, /data-esp-simulate="CS2\|c1"/);
   assert.match(html, /data-esp-simulate="Dota 2\|99"/);
-  assert.match(html, /Final: Team Spirit won/);
-  assert.match(html, /Cup · Best of 3/);
+  assert.match(html, /<p class="game-notes">[^<]*Team Spirit won/);
+  assert.match(html, /Cup, Best of 3/);
   assert.match(html, /data-esp-title="CS2"/);
   assert.doesNotMatch(html, /p10|p90|range|10th|90th|not fitted|How these/i);
   const only = renderEsportsGames(doc, NOW, 'Dota 2');
@@ -131,8 +131,8 @@ test('the box score shows the win chance, team and player lines, and no long dec
   assert.doesNotMatch(visible, /10th|90th|range/i);
   const dota = esportsGames(doc)[1]!;
   const finished = renderEsportsBox(dota, simulateMatch(doc, dota.title, dota.match, 2_000));
-  assert.match(finished, /Played 9/);
-  assert.match(finished, /not both rated yet/);
+  assert.match(finished, /data-actual>had 9</);
+  assert.match(finished, /don’t have enough results to rate yet/);
 });
 
 test('the projections board grades every player at a half-point line, and a pick opens his histogram and recent games', () => {

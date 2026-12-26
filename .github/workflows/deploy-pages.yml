@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s dist/index.html
-          test -s dist/favicon.svg
+          test -s dist/favicon.png
           grep -Fq 'src="/simulator/assets/' dist/index.html
           grep -Fq 'href="/simulator/assets/' dist/index.html
           grep -Fq 'href="https://harsh.bet/simulator/"' dist/index.html

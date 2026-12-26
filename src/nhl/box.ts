@@ -1,10 +1,11 @@
-import { bookLine, pct, whole } from '../format.ts';
+import { pct, whole } from '../format.ts';
 import { renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { nhlHeadshotUrl, paletteStyle } from '../display.ts';
 import type { FeedSide } from '../feed.ts';
-import { avatarMarkup, escapeHtml, viewToggles } from '../slate.ts';
+import { boxHeader, keyTile, lineCheck } from '../box-page.ts';
+import { avatarMarkup, escapeHtml } from '../slate.ts';
 import type { NhlFeedGame, NhlFeedPlayer } from './feed.ts';
 import { biasFor, finalMarginShares, nhlSeed, readCalibration, simulateGame, type NhlCalibration, type NhlStat, type PlanGoalie, type PlanSkater, type PlayerProjection, type SimulatedGame, type TeamPlan } from './projection.ts';
 
@@ -54,7 +55,7 @@ function scoreboard(game: NhlFeedGame, box: NhlBoxResult): string {
   const { regulation } = projection;
   const playoffs = game.sim?.plan?.postseason;
   const team = (side: FeedSide, scores: Float64Array, goals: typeof projection.home_goals, shots: number) => ({
-    abbreviation: side.abbreviation, name: side.name, logo: logoMarkup(side), scores,
+    abbreviation: side.abbreviation, name: side.record ? `${side.name} (${side.record})` : side.name, logo: logoMarkup(side), scores,
     summary: `${whole(goals.p10)}–${whole(goals.p90)} goals`, detail: `${whole(shots)} avg shots`,
   });
   return renderScoreboard({
@@ -62,8 +63,8 @@ function scoreboard(game: NhlFeedGame, box: NhlBoxResult): string {
     home: team(game.home, raw.homeScore, projection.home_goals, projection.home_shots.mean),
     homeWin: projection.home_win,
     middle: `${playoffs ? 'Playoff overtime' : 'Overtime'} ${pct(regulation.tie)}`,
-    caption: `Goal ranges show the 10th to 90th percentiles. ${playoffs ? 'All playoff overtimes count.' : 'Wins include overtime and shootouts.'}`,
-    margin: `After 60 minutes · ${game.away.abbreviation} leads ${pct(regulation.away)} · Tied ${pct(regulation.tie)} · ${game.home.abbreviation} leads ${pct(regulation.home)}`,
+    caption: `The goal ranges cover the middle 80% of the simulated games. ${playoffs ? 'Win chances include every overtime.' : 'Win chances include overtime and shootouts.'}`,
+    margin: `After 60 minutes: ${game.away.abbreviation} ahead ${pct(regulation.away)}, tied ${pct(regulation.tie)}, ${game.home.abbreviation} ahead ${pct(regulation.home)}.`,
   });
 }
 
@@ -129,7 +130,7 @@ function projectionOf(box: NhlBoxResult, id: string): PlayerProjection | undefin
 
 function statusMark(status: string | null, play: number, word: string): string {
   if (!status && play >= 0.995) return '';
-  return ` <span class="chip">${escapeHtml([status, `${word} ${Math.round(play * 100)}%`].filter(Boolean).join(' · '))}</span>`;
+  return ` <span class="chip">${escapeHtml([status, `${word} ${Math.round(play * 100)}%`].filter(Boolean).join(', '))}</span>`;
 }
 
 const SKATER_COLUMNS: { key: SkaterKey; label: string; title: string }[] = [
@@ -152,7 +153,7 @@ const ACTUAL: Record<SkaterKey | 'saves' | 'goals_against', keyof NonNullable<Nh
 
 function playedMark(actual: NhlFeedPlayer['actual'] | undefined, key: SkaterKey | 'saves' | 'goals_against'): string {
   const value = actual?.[ACTUAL[key]];
-  return typeof value === 'number' ? `<span class="pct" data-actual>Played ${value}</span>` : '';
+  return typeof value === 'number' ? `<span class="pct" data-actual>had ${value}</span>` : '';
 }
 
 /** Under goals, assists and points: the calibrated chance of at least one. */
@@ -160,7 +161,7 @@ function skaterCell(box: NhlBoxResult, skater: PlanSkater, key: SkaterKey, label
   const line = nhlBoxLine(box, skater.id, skater.position, key);
   const projected = projectionOf(box, skater.id);
   const chance = key === 'goals' ? projected?.goal : key === 'assists' ? projected?.assist : key === 'points' ? projected?.point : undefined;
-  const sub = chance !== undefined ? `${percent(chance)}% 1+` : '';
+  const sub = chance !== undefined ? `${percent(chance)}%` : '';
   return `<td data-col="${key}" data-label="${label}"><span class="stat">${whole(line.mean)}</span>${sub ? `<span class="pct">${sub}</span>` : ''}${playedMark(actual, key)}</td>`;
 }
 
@@ -181,7 +182,7 @@ function skaterTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlF
     const sum = rows.reduce((total, row) => total + nhlBoxLine(box, row.skater.id, row.skater.position, column.key).mean, 0);
     return `<td data-col="${column.key}" data-label="${column.label}">${whole(sum)}</td>`;
   }).join('');
-  return `<h3 class="stat-group-label">Skaters</h3><div class="table-scroll"><table><thead><tr><th>Player</th>${head}</tr></thead><tbody>${body}<tr data-footer><th scope="row">Expected</th>${totals}</tr></tbody></table></div>`;
+  return `<h3 class="stat-group-label">Skaters</h3><p class="prop-note">The percentage under goals, assists and points is his chance of at least one.</p><div class="table-scroll"><table><thead><tr><th>Player</th>${head}</tr></thead><tbody>${body}<tr data-footer><th scope="row">Expected</th>${totals}</tr></tbody></table></div>`;
 }
 
 function goalieTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlFeedPlayer>): string {
@@ -205,7 +206,7 @@ function goalieTable(plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlF
 function teamBox(side: 'away' | 'home', game: NhlFeedGame, plan: TeamPlan, box: NhlBoxResult, actual: Map<string, NhlFeedPlayer>): string {
   const team = side === 'away' ? game.away : game.home;
   return `<section class="team-box" data-side="${side}">
-    <h2>${side === 'away' ? 'Away' : 'Home'} · ${escapeHtml(team.name)}</h2>
+    <h2>${escapeHtml(team.name)}</h2>
     ${skaterTable(plan, box, actual)}
     ${goalieTable(plan, box, actual)}
   </section>`;
@@ -214,18 +215,17 @@ function teamBox(side: 'away' | 'home', game: NhlFeedGame, plan: TeamPlan, box: 
 function keyTiles(game: NhlFeedGame, box: NhlBoxResult): string {
   const projection = box.result.projection;
   const { oneGoal, awayByTwo, homeByTwo, fourPlus, awayByFour, homeByFour } = finalMarginShares(box.result.raw.margins);
-  const byTeam = (away: number, home: number) => `${escapeHtml(game.away.abbreviation)} ${pct(away)} · ${escapeHtml(game.home.abbreviation)} ${pct(home)}`;
-  const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${label}</p><p class="tile-value">${value}</p><p class="tile-sub">${sub}</p></div>`;
+  const byTeam = (away: number, home: number) => `${escapeHtml(game.away.abbreviation)} ${pct(away)}, ${escapeHtml(game.home.abbreviation)} ${pct(home)}`;
   const plan = game.sim!.plan!;
   const top = [...plan.away.skaters, ...plan.home.skaters]
     .map((skater) => ({ skater, points: nhlBoxLine(box, skater.id, skater.position, 'points').mean }))
     .sort((a, b) => b.points - a.points)[0];
   const topChance = top ? projectionOf(box, top.skater.id)?.point : undefined;
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('One-goal finish', pct(oneGoal), `Win by 2+ · ${byTeam(awayByTwo, homeByTwo)}`)}
-    ${tile('Win by 4+ goals', pct(fourPlus), byTeam(awayByFour, homeByFour))}
-    ${tile('Average total', whole(projection.combined.mean), 'goals by both teams')}
-    ${top && topChance !== undefined ? tile('Likeliest point', `${percent(topChance)}%`, `${escapeHtml(top.skater.name)} records a point`) : ''}
+    ${keyTile('One-goal game', pct(oneGoal), `By two or more: ${byTeam(awayByTwo, homeByTwo)}`)}
+    ${keyTile('Win by four or more', pct(fourPlus), byTeam(awayByFour, homeByFour))}
+    ${keyTile('Projected total', `${whole(projection.combined.mean)} goals`)}
+    ${top && topChance !== undefined ? keyTile('Likeliest to get a point', `${escapeHtml(top.skater.name)}, ${percent(topChance)}%`) : ''}
   </div>`;
 }
 
@@ -234,7 +234,7 @@ function chartsPanel(game: NhlFeedGame, result: SimulatedGame): string {
   const home = escapeHtml(game.home.abbreviation);
   return `<div class="charts" data-block="nhl-box-charts">
     <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(result.raw.margins, { label: `${home} margin (home minus away)`, binWidth: 1, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
-    <figure class="chart"><figcaption><span>Total goals</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total goals', binWidth: 1 })}</figure>
+    <figure class="chart"><figcaption><span>Total goals</span><span class="legend-pair">Shaded: the middle 80% of games</span></figcaption>${histogramSvg(result.raw.combined, { label: 'Total goals', binWidth: 1 })}</figure>
   </div>`;
 }
 
@@ -243,50 +243,32 @@ export function nhlGameLineValues(box: NhlBoxResult, kind: 'total' | 'margin'): 
   return kind === 'total' ? box.result.raw.combined : box.result.raw.margins;
 }
 
-function linesPanel(box: NhlBoxResult): string {
-  const describe = (kind: 'total' | 'margin') => {
-    const { mean, p50 } = kind === 'total' ? box.result.projection.combined : box.result.projection.margin;
-    const name = kind === 'total' ? 'Total goals' : 'Home margin';
-    const average = kind === 'margin' && Math.abs(mean) < 0.25 ? 'within half a goal' : bookLine(mean);
-    return `<p>${name} · Mean ${average} · Median ${p50}</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
-  };
-  return `<section class="dist-panel" data-block="nhl-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
+function linesPanel(game: NhlFeedGame, box: NhlBoxResult): string {
+  return lineCheck('nhl-box-lines', 'goals', game.home.abbreviation, box.result.projection.combined.mean, box.result.projection.margin.mean);
 }
 
-function statusLine(game: NhlFeedGame): string {
-  if (game.status === 'final' && game.away.score !== null && game.home.score !== null) return `Final${game.ended ? `/${game.ended}` : ''}: ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
-  if (game.status === 'in_progress') return 'In progress';
-  return 'Scheduled';
+function statusLine(game: NhlFeedGame): string | null {
+  if (game.status === 'final' && game.away.score !== null && game.home.score !== null) return `final${game.ended === 'SO' ? ' in a shootout' : game.ended === 'OT' ? ' in overtime' : ''}, ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
+  return game.status === 'in_progress' ? 'in progress' : null;
 }
 
 export function renderNhlBox(game: NhlFeedGame, box: NhlBoxResult, _now: Date = new Date()): string {
   const plan = game.sim?.plan;
   if (!plan) return '<p class="state" role="alert">This game has no simulation plan.</p>';
   const actual = new Map((game.sim?.players ?? []).map((player) => [player.id, player]));
-  const toggles = [
-    { id: 'nhl-box-score', label: 'Score' },
-    { id: 'nhl-box-charts', label: 'Charts' },
-    { id: 'nhl-box-lines', label: 'Line check' },
-    { id: 'nhl-box-players', label: 'Box scores' },
-  ];
-  const where = game.neutral_site ? `Neutral site${game.venue ? ` · ${game.venue}` : ''}` : game.venue ?? `At ${game.home.name}`;
+  const where = game.neutral_site ? `${game.venue ? `${game.venue} (neutral site)` : 'Neutral site'}` : game.venue ?? `At ${game.home.name}`;
   const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
   return `<div class="box-view" data-nhl-event="${escapeHtml(game.id)}" style="${paletteStyle(accent(game.away), accent(game.home))}">
-      <div class="toolbar">
-        <button type="button" data-nhl-back>Back to games</button>
-        <div class="toolbar-title"><h2>${escapeHtml(game.away.abbreviation)} @ ${escapeHtml(game.home.abbreviation)}</h2><p class="toolbar-sub">${escapeHtml(`Away ${game.away.name}${game.away.record ? ` (${game.away.record})` : ''} · Home ${game.home.name}${game.home.record ? ` (${game.home.record})` : ''} · ${where} · ${formatTip(game.start_time)}`)}</p></div>
-      </div>
-      ${viewToggles(toggles)}
+      ${boxHeader({ back: 'data-nhl-back', title: `${game.away.name} at ${game.home.name}`, sub: [where, formatTip(game.start_time)], status: statusLine(game) })}
       <div data-block="nhl-box-score">
-      <section class="hero"><p class="where">${escapeHtml(where)}</p>${scoreboard(game, box)}</section>
-      <p class="status-row"><span class="tip">${escapeHtml(formatTip(game.start_time))}</span><span class="status">${escapeHtml(statusLine(game))}</span></p>
+      <section class="hero">${scoreboard(game, box)}</section>
       ${keyTiles(game, box)}
       </div>
-      ${chartsPanel(game, box.result)}
-      ${linesPanel(box)}
       <div data-block="nhl-box-players">
       ${teamBox('away', game, plan.away, box, actual)}
       ${teamBox('home', game, plan.home, box, actual)}
       </div>
+      ${chartsPanel(game, box.result)}
+      ${linesPanel(game, box)}
     </div>`;
 }

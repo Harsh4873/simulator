@@ -42,3 +42,8 @@ export function formatTip(iso: string): string {
     timeZoneName: 'short',
   }).format(date);
 }
+
+/** Shown above a sport's games when its file missed an update. */
+export function oldUpdateText(iso: string): string {
+  return `Last updated ${formatTip(iso)}. Newer games and scores may be missing.`;
+}

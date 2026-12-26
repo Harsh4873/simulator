@@ -1,4 +1,3 @@
-import './cbb.css';
 
 export { parseCbbSlate, renderCbbSlate, type CbbCard, type CbbSlate } from './slate.ts';
 export { cbbGameLineValues, playCbbGame, renderCbbBox, type CbbBoxResult } from './box.ts';

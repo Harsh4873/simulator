@@ -73,9 +73,7 @@ export function frozenFields(row: Row): Pick<FreezableCard, 'frozen_at' | 'rebui
 }
 
 /** The card label for a started game's forecast. */
-export function frozenTag(game: Pick<FreezableCard, 'frozen_at' | 'rebuilt'>, clock: (iso: string) => string): string {
+export function frozenNote(game: Pick<FreezableCard, 'frozen_at' | 'rebuilt'>): string | null {
   // A forecast frozen before the start is the normal case and needs no label.
-  void clock;
-  if (game.frozen_at) return '';
-  return game.rebuilt ? '<p class="tag">Rebuilt after start</p>' : '';
+  return !game.frozen_at && game.rebuilt ? 'Forecast made after the start' : null;
 }

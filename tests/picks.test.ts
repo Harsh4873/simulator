@@ -27,6 +27,7 @@ import {
   type PicksFile,
 } from '../src/picks.ts';
 import { renderPropResults } from '../src/boxscore.ts';
+import type { PropCalibrationCard } from '../src/prop-calibration.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
 import { decideVerdict, quoteProp, type PlayerSample, type PropContext } from '../src/props.ts';
 import type { Simulation } from '../src/simulate.ts';
@@ -545,19 +546,31 @@ test('a large model gap is not a lean when graded gaps of that side and size hav
   const score = { playerDraws: new Map([['p', draws]]) } as unknown as Simulation;
   const player = { minutes_weight: 1, shooting_games: 20, thin_sample: false };
   const form = { market: 'pts' as const, side: 'over' as const, line: '17.5', style: 'american' as const, odds: '-110', opposite: '' };
+  // One price can't be corrected, so his own 70% is shown and nothing is called.
   const over = renderPropResults(score, 'p', form, player, record);
-  assert.match(over, /data-verdict="pass"/);
+  assert.match(over, /data-verdict="none"/);
+  assert.match(over, /No call yet/);
+  assert.match(over, /There’s no correction for this stat right now/);
   assert.doesNotMatch(over, /Why this call/);
   assert.doesNotMatch(over, /points short of the posted price across 250 graded leans/);
   // The same rows rebuilt as replay do not attach a measured veto.
-  const replayOver = renderPropResults(score, 'p', form, player, buildRecord([file('2026-10-30', 'replay', settled)]));
-  assert.match(replayOver, /data-verdict="lean"/);
-  assert.doesNotMatch(replayOver, /points short of the posted price/);
-  // The same simulation on the side that has been winning keeps its lean, and no record means no veto.
+  const replayRecord = buildRecord([file('2026-10-30', 'replay', settled)]);
+  assert.doesNotMatch(renderPropResults(score, 'p', form, player, replayRecord), /points short of the posted price/);
+  // With a map in force and the other side's price, the corrected chance is judged on its side's record.
+  const map: PropCalibrationCard = { group: 'points', method: 'temperature', status: 'fitted', model_version: 'v', fitted_through: '2026-10-29', w: 1, params: { method: 'temperature', temperature: 1 } };
+  const panel = { table: new Map([['points' as const, map]]), modelVersion: 'v', tipDate: '2026-10-31' };
+  const both = { ...form, opposite: '-110' };
+  assert.match(renderPropResults(score, 'p', form, player, record, panel), /Add the price on the other side and it gets corrected/);
+  const losing = renderPropResults(score, 'p', both, player, record, panel);
+  assert.match(losing, /data-verdict="pass"/);
+  assert.match(losing, /Not a bet/);
   const low = { playerDraws: new Map([['p', sample(Array.from({ length: 2000 }, (_, i) => (i % 10 < 7 ? 10 : 20)))]]) } as unknown as Simulation;
-  const under = renderPropResults(low, 'p', { market: 'pts', side: 'under', line: '17.5', style: 'american', odds: '-110', opposite: '' }, player, record);
-  assert.match(under, /data-verdict="lean"/);
-  assert.match(renderPropResults(score, 'p', form, player), /data-verdict="lean"/);
+  assert.match(renderPropResults(low, 'p', { ...both, side: 'under' }, player, record, panel), /data-verdict="lean"/);
+  // No live record means no veto.
+  assert.match(renderPropResults(score, 'p', both, player, replayRecord, panel), /data-verdict="lean"/);
+  assert.match(renderPropResults(score, 'p', both, player, null, panel), /Leans this way/);
+  // A price his number doesn't clear is a plain no, corrected or not.
+  assert.match(renderPropResults(score, 'p', { ...form, odds: '-300' }, player), /Not at this price/);
 });
 
 test('buildRecord counts unmapped settled leans as uncalibrated and lists from the live tier', () => {

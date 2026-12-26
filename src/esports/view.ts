@@ -1,8 +1,10 @@
-import { histogramSvg, historyBarsSvg, propBarsSvg, sparkBarsSvg, type HistoryBarPoint } from '../charts.ts';
+import { histogramSvg, historyBarsSvg, propBarsSvg, type HistoryBarPoint } from '../charts.ts';
 import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
-import { laterTitle, tipClock } from '../feed.ts';
+import { laterTitle } from '../feed.ts';
+import { gameRow, rowClock } from '../game-row.ts';
 import { bookLine, pct, whole } from '../format.ts';
-import { escapeHtml, viewToggles } from '../slate.ts';
+import { boxHeader, keyTile } from '../box-page.ts';
+import { escapeHtml } from '../slate.ts';
 import type { EsportsDocument, EsportsMatch, EsportsPlayer, EsportsProp, EsportsStat } from './props.ts';
 import {
   boardScope,
@@ -54,12 +56,6 @@ function hasProjection(match: EsportsMatch): boolean {
   return match.players.some((player) => player.props.some((prop) => prop.projection));
 }
 
-function statusChip(match: EsportsMatch): string {
-  if (match.status === 'finished') return '<span class="chip" data-state="post">Final</span>';
-  if (match.status === 'live') return '<span class="chip" data-state="live">Live</span>';
-  return '<span class="chip" data-state="pre">Upcoming</span>';
-}
-
 /** "Final: BIG 2, GamerLegion 1", "Final: Spirit won", or null before the end. */
 export function finalText(match: EsportsMatch): string | null {
   if (match.status === 'live' && match.score) return `Live: ${match.teams[0]} ${match.score[0]}, ${match.teams[1]} ${match.score[1]}`;
@@ -70,7 +66,7 @@ export function finalText(match: EsportsMatch): string | null {
 
 function whereText(match: EsportsMatch): string | null {
   const parts = [match.competition, match.best_of ? `Best of ${match.best_of}` : null].filter(Boolean);
-  return parts.length ? parts.join(' · ') : null;
+  return parts.length ? parts.join(', ') : null;
 }
 
 function dayTitle(iso: string, now: Date): string {
@@ -81,25 +77,24 @@ function dayTitle(iso: string, now: Date): string {
   return laterTitle(day);
 }
 
-/** A team on a card: its tag and full name, as the other leagues show a side. Esports feeds carry no logos. */
-function sideMarkup(name: string): string {
-  return `<span class="side"><span class="side-copy"><span class="abbr">${escapeHtml(teamSide(name).abbreviation)}</span><span class="name">${escapeHtml(name)}</span></span></span>`;
-}
-
 function gameCard(game: EsportsGame, now: Date): string {
   const { match } = game;
-  const where = whereText(match);
-  const final = finalText(match);
-  const action = hasProjection(match)
-    ? `<div class="card-actions"><button type="button" data-esp-simulate="${escapeHtml(game.key)}">Simulate</button></div>`
-    : '<p class="status">Projections arrive once these players have earlier games in the feed.</p>';
-  return `<article class="game-card esp-card" data-esp-event="${escapeHtml(game.key)}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(`${dayTitle(match.start_time, now)} · ${tipClock(match.start_time)}`)}</span>${statusChip(match)}</div>
-    <h2 class="matchup">${sideMarkup(match.teams[0])}<span class="at">vs</span>${sideMarkup(match.teams[1])}</h2>
-    ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
-    ${final ? `<p class="status">${escapeHtml(final)}</p>` : ''}
-    ${action}
-  </article>`;
+  const side = (index: 0 | 1) => ({ logo: '', name: match.teams[index], score: match.score?.[index] ?? null });
+  const planned = hasProjection(match);
+  return gameRow({
+    attributes: `class="game-card esp-card" data-esp-event="${escapeHtml(game.key)}"`,
+    away: side(0),
+    home: side(1),
+    venue: false,
+    time: `${dayTitle(match.start_time, now)}, ${rowClock(match.start_time)}`,
+    state: match.status === 'finished' ? 'post' : match.status === 'live' ? 'live' : 'pre',
+    notes: [
+      whereText(match),
+      match.score || !match.winner ? null : `${match.winner} won`,
+      planned ? null : 'No projection yet: these players have no earlier games in the feed',
+    ],
+    actions: planned ? `<button type="button" data-esp-simulate="${escapeHtml(game.key)}">Simulate</button>` : '',
+  });
 }
 
 function titleChips(doc: EsportsDocument, selected: TitleName | null, attr: string): string {
@@ -119,7 +114,7 @@ function ordered(games: readonly EsportsGame[]): EsportsGame[] {
 
 export function renderEsportsGames(doc: EsportsDocument, now: Date, title: TitleName | null = null): string {
   const games = esportsGames(doc).filter((game) => title === null || game.title === title);
-  const meta = `Esports · ${games.length} ${games.length === 1 ? 'match' : 'matches'}`;
+  const meta = `${games.length} ${games.length === 1 ? 'match' : 'matches'}`;
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(doc.generated_at)}`)}</p></div></div>`;
   const sections = TITLES.filter((name) => title === null || name === title)
     .map((name) => {
@@ -151,47 +146,40 @@ function scoreboard(sim: SimMatch): string {
   const kills = [teamMean(sim, 0), teamMean(sim, 1)];
   const stat = STAT_LABEL[TITLE_STATS[sim.title][0]!].toLowerCase();
   const series = sim.title === 'CS2' && (sim.match.best_of ?? 1) > 1;
-  const need = series ? Math.floor(sim.match.best_of! / 2) + 1 : 1;
   let decider = 0;
   if (series) for (let draw = 0; draw < sim.draws; draw += 1) if (sim.maps[draw] === sim.match.best_of) decider += 1;
   const what = series ? 'series' : 'game';
-  const winLabel = sim.chance === null ? `${escapeHtml(a.abbreviation)} and ${escapeHtml(b.abbreviation)} are not both rated yet, so each side is even` : `Win chance, ${what}`;
+  const head = (side: ReturnType<typeof teamSide>, key: 'away' | 'home', share: number, kills: number) => `
+    <div class="team-head ${key}"><div class="head-id"><p class="abbr ${key}">${escapeHtml(side.abbreviation)}</p></div></div>
+    <p class="club-name ${key}">${escapeHtml(side.name)}</p>
+    <p class="score ${key}">${sharePct(share)}% <span class="score-label">${sim.chance === null ? 'Even' : `Win chance, ${what}`}</span></p>
+    <p class="win-pct win-${key}">${whole(kills)} ${stat}</p>`;
   return `<div class="scoreboard">
-    <div class="team-head away"><div class="head-id"><p class="abbr away">${escapeHtml(a.abbreviation)}</p></div></div>
+    ${head(a, 'away', left, kills[0]!)}
     <div class="bar-slot">
       <div class="winbar" role="img" aria-label="${escapeHtml(`${a.name} wins ${sharePct(left)}%. ${b.name} wins ${sharePct(right)}%.`)}">
         <span class="seg seg-away" style="flex-grow: ${left}"></span>
         <span class="seg seg-home" style="flex-grow: ${right}"></span>
       </div>
     </div>
-    <div class="team-head home"><div class="head-id"><p class="abbr home">${escapeHtml(b.abbreviation)}</p></div></div>
-    <p class="club-name away">${escapeHtml(a.name)}</p>
-    <p class="club-name home">${escapeHtml(b.name)}</p>
-    <p class="score away">${whole(kills[0]!)}</p>
-    <p class="score home">${whole(kills[1]!)}</p>
-    <p class="percentile-caption">Projected team ${stat}${series ? ', whole series' : ''}</p>
-    <p class="win-pct win-away">${sharePct(left)}%</p>
-    <p class="tie-line">${series ? `Goes ${sim.match.best_of} maps ${sharePct(decider / sim.draws)}%` : need === 1 ? '' : ''}</p>
-    <p class="win-pct win-home">${sharePct(right)}%</p>
-    <p class="win-caption">${winLabel}</p>
+    ${head(b, 'home', right, kills[1]!)}
+    ${series ? `<p class="tie-line">Goes ${sim.match.best_of} maps ${sharePct(decider / sim.draws)}%</p>` : ''}
+    ${sim.chance === null ? '<p class="interval-caption">These teams don’t have enough results to rate yet, so the match starts even.</p>' : ''}
   </div>`;
 }
 
 function tiles(sim: SimMatch): string {
   const teams = sim.match.teams;
-  const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${escapeHtml(label)}</p><p class="tile-value">${escapeHtml(value)}</p><p class="tile-sub">${escapeHtml(sub)}</p></div>`;
   const lead = TITLE_STATS[sim.title][0]!;
-  const favorite = sim.winShare >= 0.5 ? 0 : 1;
   const a = teamMean(sim, 0);
   const b = teamMean(sim, 1);
   const margin = a - b;
   const top = [...sim.players].filter((row) => row.draws[lead]).sort((x, y) => meanOf(y.draws[lead]!) - meanOf(x.draws[lead]!))[0];
   const maps = sim.title === 'CS2' && (sim.match.best_of ?? 1) > 1 ? meanOf(sim.maps) : null;
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('Win chance', `${teamSide(teams[favorite]).abbreviation} ${percent(Math.max(sim.winShare, 1 - sim.winShare))}`, sim.chance === null ? 'teams not rated yet' : `${sim.draws.toLocaleString('en-US')} simulations`)}
-    ${tile(`${STAT_LABEL[lead]} margin`, `${teamSide(teams[margin >= 0 ? 0 : 1]).abbreviation} +${whole(Math.abs(margin))}`, maps === null ? 'per game' : 'whole series')}
-    ${tile(`Total ${STAT_LABEL[lead].toLowerCase()}`, whole(a + b), maps === null ? 'both teams' : `both teams, ${whole(maps)} maps on average`)}
-    ${top ? tile('Top fragger', whole(meanOf(top.draws[lead]!)), top.player.name) : ''}
+    ${keyTile(`${escapeHtml(STAT_LABEL[lead])} margin`, `${escapeHtml(teamSide(teams[margin >= 0 ? 0 : 1]).abbreviation)} by ${whole(Math.abs(margin))}`)}
+    ${keyTile(`Total ${escapeHtml(STAT_LABEL[lead].toLowerCase())}`, whole(a + b), maps === null ? '' : `over ${whole(maps)} maps on average`)}
+    ${top ? keyTile(`Most ${escapeHtml(STAT_LABEL[lead].toLowerCase())}`, `${escapeHtml(top.player.name)}, ${whole(meanOf(top.draws[lead]!))}`) : ''}
   </div>`;
 }
 
@@ -243,7 +231,7 @@ function teamTable(sim: SimMatch, side: 0 | 1, key: string): string {
         .map((stat) => {
           const mean = row.perUnit[stat];
           const played = playedValue(row.player.props.find((prop) => prop.stat === stat));
-          const mark = played === null ? '' : `<span class="pct" data-actual>Played ${escapeHtml(whole(played))}</span>`;
+          const mark = played === null ? '' : `<span class="pct" data-actual>had ${escapeHtml(whole(played))}</span>`;
           return `<td data-label="${STAT_SHORT[stat]}"><span class="stat">${mean === undefined ? '—' : whole(mean)}</span>${mark}</td>`;
         })
         .join('');
@@ -264,28 +252,18 @@ export function renderEsportsBox(game: EsportsGame, sim: SimMatch): string {
   const match = game.match;
   const where = whereText(match);
   const final = finalText(match);
-  const toggles = [
-    { id: 'esp-box-score', label: 'Score' },
-    { id: 'esp-box-charts', label: 'Charts' },
-    { id: 'esp-box-players', label: 'Box scores' },
-  ];
-  const sub = [game.title, where, formatTip(match.start_time)].filter(Boolean).join(' · ');
   return `<div class="box-view esp-box" data-esp-event="${escapeHtml(game.key)}">
-      <div class="toolbar">
-        <button type="button" data-esp-back>Back to matches</button>
-        <div class="toolbar-title"><h2>${escapeHtml(`${match.teams[0]} vs ${match.teams[1]}`)}</h2><p class="toolbar-sub">${escapeHtml(sub)}</p></div>
-      </div>
-      ${viewToggles(toggles)}
+      ${boxHeader({ back: 'data-esp-back', title: `${match.teams[0]} vs ${match.teams[1]}`, sub: [game.title, where, formatTip(match.start_time)], status: match.status === 'live' ? 'live' : null })}
       <div data-block="esp-box-score">
-      <section class="hero">${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}${scoreboard(sim)}</section>
-      <p class="status-row"><span class="tip">${escapeHtml(formatTip(match.start_time))}</span><span class="status">${escapeHtml(final ?? (match.status === 'live' ? 'Live' : 'Upcoming'))}</span></p>
+      <section class="hero">${scoreboard(sim)}</section>
+      ${final ? `<p class="status-row"><span class="status">${escapeHtml(final)}</span></p>` : ''}
       ${tiles(sim)}
       </div>
-      ${charts(sim)}
       <div data-block="esp-box-players">
       ${teamTable(sim, 0, game.key)}
       ${teamTable(sim, 1, game.key)}
       </div>
+      ${charts(sim)}
     </div>`;
 }
 
@@ -378,7 +356,7 @@ const SCOPE_WORD: Record<PropScope, string> = { game: 'a game', map: 'a map', ma
 
 function subLine(row: Row): string {
   const enemy = row.player.team === row.game.match.teams[0] ? row.game.match.teams[1] : row.game.match.teams[0];
-  return `${row.player.team} vs ${enemy} · ${TITLE_SHORT[row.game.title]} · ${SCOPE_WORD[row.scope]}`;
+  return `${row.player.team} vs ${enemy}, ${TITLE_SHORT[row.game.title]}, ${SCOPE_WORD[row.scope]}`;
 }
 
 /** The value he played, on the board's scope when it can be read there. CS2 results are a map's average. */
@@ -416,7 +394,6 @@ function cardHtml(row: Row, selected: boolean): string {
           <span class="pick-stat pick-proj"><span class="pick-label">Projection</span><span class="pick-value">${whole(row.mean)}</span></span>
           <span class="pick-stat pick-line"><span class="pick-label">Line</span><span class="pick-value">${escapeHtml(lineText(row.line))}</span>${had ? `<span class="pick-open">${escapeHtml(had)}</span>` : ''}</span>
         </span>
-        <span class="pick-spark">${sparkBarsSvg(pmfValues(row.pmf, 1_000), row.line, `${row.player.name}: ${STAT_LABEL[row.prop.stat]} in simulated games`)}</span>
         <span class="pick-odds">
           <span class="pick-side" data-side="over"${lead === 'over' ? ' data-lead' : ''}><span class="pick-side-name">Over</span><span class="pick-pct">${percent(row.over)}</span></span>
           <span class="pick-meter" aria-hidden="true"><span class="pick-meter-fill" style="width:${(row.over * 100).toFixed(1)}%"></span></span>
@@ -475,7 +452,7 @@ function detailHtml(doc: EsportsDocument, row: Row, state: EsportsBoardState): s
   return `<section class="team-box projection-detail espb-detail" aria-label="${escapeHtml(row.player.name)}">
       <div class="espb-detail-head">
         ${avatar(row.player.name)}
-        <div class="pick-who"><h2 class="pick-name">${escapeHtml(row.player.name)}</h2><p class="pick-sub">${escapeHtml(subLine(row))} · ${escapeHtml(formatTip(row.game.match.start_time))}</p></div>
+        <div class="pick-who"><h2 class="pick-name">${escapeHtml(row.player.name)}</h2><p class="pick-sub">${escapeHtml(subLine(row))}, ${escapeHtml(formatTip(row.game.match.start_time))}</p></div>
         <button type="button" class="ghost mini-action" data-espb-close>Close</button>
       </div>
       <div class="market-pills" role="group" aria-label="Stat">${pills}</div>
@@ -506,7 +483,7 @@ function gameStrip(games: readonly EsportsGame[], state: EsportsBoardState): str
     .map((game) => {
       const [a, b] = game.match.teams.map((name) => teamSide(name).abbreviation);
       const when = game.match.status === 'finished' ? 'Final' : game.match.status === 'live' ? 'Live' : formatTip(game.match.start_time);
-      return `<button type="button" class="game-chip" data-espb-game="${escapeHtml(game.key)}" aria-pressed="${state.game === game.key ? 'true' : 'false'}" title="${escapeHtml(`${game.match.teams[0]} vs ${game.match.teams[1]}`)}"><span class="game-row-head"><span class="abbr">${escapeHtml(`${a} vs ${b}`)}</span></span><span class="tip">${escapeHtml(`${TITLE_SHORT[game.title]} · ${when}`)}</span></button>`;
+      return `<button type="button" class="game-chip" data-espb-game="${escapeHtml(game.key)}" aria-pressed="${state.game === game.key ? 'true' : 'false'}" title="${escapeHtml(`${game.match.teams[0]} vs ${game.match.teams[1]}`)}"><span class="game-row-head"><span class="abbr">${escapeHtml(`${a} vs ${b}`)}</span></span><span class="tip">${escapeHtml(`${TITLE_SHORT[game.title]}, ${when}`)}</span></button>`;
     })
     .join('');
   return `<nav class="game-strip" aria-label="Matches">${all}${chips}</nav>`;
@@ -540,12 +517,12 @@ export function renderEsportsBoard(doc: EsportsDocument, state: EsportsBoardStat
   const shown = rows.slice(0, SHOWN_CARDS);
   if (picked && !shown.some((row) => row.key === picked.key) && rows.some((row) => row.key === picked.key)) shown.push(picked);
   const scope = state.game ? games.find((game) => game.key === state.game) : null;
-  const title = `${STAT_LABEL[stat]} · ${scope ? `${scope.match.teams[0]} vs ${scope.match.teams[1]}` : 'every match'}`;
+  const title = `${STAT_LABEL[stat]}, ${scope ? `${scope.match.teams[0]} vs ${scope.match.teams[1]}` : 'every match'}`;
   const note = rows.length > shown.length ? `Top ${shown.length} of ${rows.length}.` : '';
   const board = `<section class="team-box projection-board"><div class="board-head"><h2>${escapeHtml(title)}</h2></div>
       <div class="board-tools">${sortBar(state.sort)}</div>
       ${note ? `<p class="board-grade-note">${escapeHtml(note)}</p>` : ''}
-      ${rows.length ? `<ul class="pick-grid">${shown.map((row) => cardHtml(row, row.key === state.player)).join('')}</ul>` : '<p class="prop-note">No player matches.</p>'}
+      ${rows.length ? `<div class="pick-columns" aria-hidden="true"><span>Player</span><span>Projection</span><span>Line</span><span>Chance</span></div><ul class="pick-grid">${shown.map((row) => cardHtml(row, row.key === state.player)).join('')}</ul>` : '<p class="prop-note">No player matches.</p>'}
     </section>`;
   return `<div class="projection-page esp-props">
       ${intro}

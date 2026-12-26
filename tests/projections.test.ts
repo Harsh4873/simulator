@@ -31,6 +31,7 @@ import {
   defaultMarketLine,
   gradedPropLine,
   leanPanelInner,
+  leanRecordNote,
   measuredNoteHtml,
   modelChanceHtml,
   nearestHook,
@@ -115,13 +116,16 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
     overrides: {},
   });
   const priced = renderPropResults(simulation, player.athlete_id, form, player);
-  const chance = /Model chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
-  const edge = /Estimated edge<\/dt><dd[^>]*>([^<]+)<\/dd>/.exec(priced)?.[1];
+  const chance = /Simulated chance<\/dt><dd>([^<]+)<\/dd>/.exec(priced)?.[1];
   assert.ok(chance);
-  assert.ok(edge);
+  assert.match(priced, /<dt>Difference<\/dt><dd class="edge-up">\+\d+%<\/dd>/);
   assert.equal(chance, percent(quote.modelProbability ?? Number.NaN));
   assert.equal(html.includes(chance), true);
-  assert.equal(html.includes(edge), true);
+  // However far his own number clears the price, an uncorrected chance is never a reason to bet.
+  assert.match(priced, /data-verdict="none"/);
+  assert.match(priced, /No call yet/);
+  assert.match(priced, /That chance is the simulation’s own, which runs too high/);
+  assert.doesNotMatch(html, /vs price/);
   const chances = html.slice(html.indexOf('data-model-chances'), html.indexOf('data-prop-results'));
   assert.equal(chances.includes(chance), true);
   assert.match(html, new RegExp(player.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -142,9 +146,8 @@ test('played means, model chances, and priced copy stay on the prop grader', () 
   const homeName = slateGame.home.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const awayAbbr = slateGame.away.abbreviation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const homeAbbr = slateGame.home.abbreviation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(html, new RegExp(`Away ${awayAbbr} @ Home ${homeAbbr}`));
-  assert.match(html, new RegExp(`At ${homeName}`));
-  assert.match(html, /data-block-toggle="proj-leans"/);
+  assert.match(html, new RegExp(`${awayAbbr} @ ${homeAbbr}`));
+  assert.match(html, new RegExp(`at ${homeName}`));
   assert.equal(html.includes('data-block-toggle="proj-leans" data-event'), false);
 
   const half = nearestHalfPoint(points);
@@ -212,14 +215,10 @@ test('search lists every matching player, and an invalid opposite hides the boar
   const open = renderProjections(view(base));
   const closed = renderProjections(view({ ...base, opposite: 'nope' }));
   const kept = renderProjections(view({ ...base, opposite: '-120' }));
-  const openEdge = /Estimated edge<\/dt><dd[^>]*>([^<]+)<\/dd>/.exec(renderPropResults(simulation, player.athlete_id, base, player))?.[1];
-  assert.ok(openEdge);
-  assert.equal(board(open).includes(openEdge), true);
-  assert.equal(board(kept).includes(openEdge), true);
-  assert.equal(board(closed).includes(openEdge), false);
-  assert.doesNotMatch(board(closed), /edge [+\-−]\d+%/);
+  // With no correction for the stat, no card says how far a chance is from the price.
+  for (const html of [open, closed, kept]) assert.doesNotMatch(board(html), /vs price/);
   assert.match(closed, /The opposite-side price is invalid/);
-  assert.equal(closed.includes('Estimated edge'), false);
+  assert.equal(closed.includes('<dt>Difference</dt>'), false);
   const idle = renderProjections({ ...view(base), simulation: null, drawing: false });
   const busy = renderProjections({ ...view(base), simulation: null, drawing: true });
   assert.equal(idle.includes('Simulating'), false);
@@ -782,9 +781,10 @@ test('DOM interactions on #projections drive search, markets, history splits, on
     const sides = () => document.querySelector('[data-model-sides]')?.textContent ?? '';
     assert.match(sides(), /Top leans/);
     assert.ok(sides().includes(star.name));
-    assert.ok(sides().includes(`Under ${starLine} PTS -110`));
+    assert.ok(sides().includes(`Under ${starLine} points, -110`));
     assert.doesNotMatch(sides(), /Leans this strong/);
-    assert.match(sides(), /No over lean clears the bar right now/);
+    assert.equal(document.querySelector('[data-lean-column="over"]'), null, 'a side with nothing to list is left out');
+    assert.match(sides(), /On its own, the simulation’s picks have hit 60\.0% since Oct 30 and needed 54\.5%\./);
     assert.doesNotMatch(sides(), /Record: 300 graded leans/);
     assert.equal(workers, 0);
     // The board opens on every game at once. With a posted line on the slate it lists the players who have one, as a
@@ -795,7 +795,7 @@ test('DOM interactions on #projections drive search, markets, history splits, on
     assert.equal(document.querySelectorAll('[data-projection-board] .pick-card').length, 1);
     assert.ok(starCard()!.querySelector('.avatar img'), 'each card carries the headshot');
     assert.equal(starCard()!.querySelector('.line-posted')?.textContent, String(starLine));
-    assert.match(document.querySelector('[data-projection-board]')?.textContent ?? '', /still loading/);
+    assert.match(document.querySelector('[data-projection-board]')?.textContent ?? '', /\d+ games still being simulated/);
     // Picking a game shows that game's whole roster, and All games brings the every-game board back.
     document.querySelector<HTMLButtonElement>(`button[data-projection-game="${domSlate.games[1]!.event_id}"]`)?.click();
     await flush();
@@ -1009,9 +1009,9 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   const overHtml = projectionBoardHtml(game, sim, open, game.event_id, null, undefined, 'over', lines);
   assert.match(overHtml, /data-board-sort="over" aria-pressed="true"/);
   assert.equal((overHtml.match(/class="line-posted"/g) ?? []).length, 2);
-  assert.match(overHtml, /DraftKings lines\./);
+  assert.match(overHtml, /Lines from DraftKings\./);
   assert.match(overHtml, /<small class="line-price">-125<\/small>/);
-  assert.match(overHtml, /(Over|Under) edge [+-]\d+%/);
+  assert.doesNotMatch(overHtml, /vs price/);
   const firstOf = (html: string) => html.match(/<span class="pick-name">([^<]+)<\/span>/)?.[1];
   assert.equal(firstOf(overHtml), roleA.name);
   assert.equal(firstOf(projectionBoardHtml(game, sim, open, game.event_id, null, undefined, 'under', lines)), roleB.name);
@@ -1037,26 +1037,31 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   const record = buildRecord([recordFile('2026-10-30', 'live', graded)]);
   assert.equal(record.settled, 600);
   const panel = leanPanelInner({ leans, waiting: 0, record, book: 'DraftKings', open: true, posted: true });
-  const [underCol, overCol] = panel.split('<h3>Over</h3>');
+  const column = (side: 'over' | 'under') => panel.split(`data-lean-column="${side}"`)[1]?.split('data-lean-column=')[0] ?? '';
+  const [underCol, overCol] = [column('under'), column('over')];
   assert.equal(underCol.includes(underLean.name), underLean.claimed >= 0.03);
   // The same lines with no calibration behind them are not leans.
-  assert.match(leanPanelInner({ leans: raw, waiting: 0, record, book: 'DraftKings', open: true, posted: true }), /No lean clears the bar right now/);
-  assert.match(overCol, /No over lean clears the bar right now/);
-  assert.equal(overCol.includes(overLean.name), false);
+  assert.match(leanPanelInner({ leans: raw, waiting: 0, record, book: 'DraftKings', open: true, posted: true }), /None right now\./);
+  assert.equal(overCol, '', 'overs that keep losing get no column');
+  assert.equal(panel.includes(overLean.name), false);
   assert.doesNotMatch(panel, /Strongest model claims that are not listed/);
   assert.doesNotMatch(panel, /Record: 600 graded leans/);
   assert.doesNotMatch(panel, /logged live before the tip/);
   assert.doesNotMatch(panel, /settled .* graded leans/);
   const replayed = buildRecord([recordFile('2026-10-30', 'replay', graded)]);
   const replayPanel = leanPanelInner({ leans, waiting: 0, record: replayed, book: 'DraftKings', open: true, posted: true });
-  assert.equal(replayPanel.split('<h3>Over</h3>')[0]?.includes(underLean.name), false);
+  assert.equal(replayPanel.includes(underLean.name), false);
   assert.doesNotMatch(replayPanel, /rebuilt from archived pre-tip inputs/);
   assert.doesNotMatch(replayPanel, /logged live before the tip/);
   if (underLean.claimed >= 0.03) {
     assert.match(underCol, new RegExp(`data-projection-player="${underLean.athlete_id}"[^>]*data-lean-market="pts" data-lean-side="under"`));
     assert.doesNotMatch(underCol, /Leans this strong/);
   }
-  assert.match(leanPanelInner({ leans: [], waiting: 2, record, book: 'DraftKings', open: true, posted: true }), /2 games are still simulating/);
+  // How its own picks did at the posted price: 300 of 600 here, against the 53.5% those prices needed.
+  assert.match(panel, /On its own, the simulation’s picks have hit 50\.0% since Oct 30 and needed 53\.5%\. A line is only listed here if it still beats the price after a correction/);
+  assert.equal(leanRecordNote(replayed), '', 'a replay is not a live record');
+  assert.equal(leanRecordNote(null), '');
+  assert.match(leanPanelInner({ leans: [], waiting: 2, record, book: 'DraftKings', open: true, posted: true }), /2 games are still being simulated/);
   assert.match(leanPanelInner({ leans: [], waiting: 0, record, book: null, open: false, posted: false }), /No posted lines yet/);
   assert.match(leanPanelInner({ leans: [], waiting: 0, record: null, book: 'DraftKings', open: false, posted: true }), /Every game with a posted line has started/);
   const note = measuredNoteHtml(sim.playerDraws.get(roleB.athlete_id)!, { market: 'pts', side: 'under', line: String(highLine), style: 'american', odds: '-120', opposite: '' }, record);
@@ -1229,17 +1234,16 @@ test('the every-game board lists the rotation as cards, fills each game in as it
   const waiting = slateBoardHtml(base);
   // No posted line anywhere: every rotation player is a card, waiting on his game's draws.
   assert.equal((waiting.match(/class="pick-card/g) ?? []).length, rotation.length);
-  assert.match(waiting, new RegExp(`${open.games.length} games still loading`));
-  assert.equal(waiting.includes('pick-spark'), false);
+  assert.match(waiting, new RegExp(`${open.games.length} games still being simulated`));
+  assert.equal((waiting.match(/class="pick-value pick-muted">…</g) ?? []).length, rotation.length);
   // A long board shows its first cards and offers the rest.
   const capped = slateBoardHtml({ ...base, boardLimit: 5 });
   assert.equal((capped.match(/class="pick-card/g) ?? []).length, 5);
   assert.match(capped, new RegExp(`data-board-more>Show all ${rotation.length} players<`));
-  // One game's draws arrive: its players get a projection and a chart, and they sort ahead of the rest.
+  // One game's draws arrive: its players get a projection, and they sort ahead of the rest.
   const drawn = simulate(game, seed, draws);
   const filled = slateBoardHtml({ ...base, simulations: new Map([[game.event_id, drawn]]) });
-  assert.match(filled, /pick-spark/);
-  assert.match(filled, new RegExp(`${open.games.length - 1} games still loading`));
+  assert.match(filled, new RegExp(`${open.games.length - 1} games? still being simulated`));
   const first = /data-projection-player="([^"]+)" data-projection-event="([^"]+)"/.exec(filled);
   assert.equal(first?.[2], game.event_id);
   const top = game.players
@@ -1294,7 +1298,7 @@ test('a defense filter keeps soft or tough matchups, a card shows its opponent a
   // Each card names its opponent's defense at his position: an away guard faces the soft home guard defense.
   const awayGuard = game.players.find((player) => player.team_id === game.away_team_id && player.position_group === 'Guard' && !player.replacement_level)!;
   const guardCard = everyone.split('<li class="pick-card').find((card) => card.includes(`data-projection-player="${awayGuard.athlete_id}"`))!;
-  assert.match(guardCard, /<span class="dvp-chip" data-tone="fav"[^>]*><small>Soft D<\/small><strong>28th<\/strong><em class="chip-tip">[^<]+<\/em><\/span>/);
+  assert.match(guardCard, /<span class="dvp-chip" data-tone="fav" title="[^"]+">Soft defense, 28th of 30<\/span>/);
   // Soft keeps away guards (home allows them the most) and home forwards (away allows them the most), and no one else.
   const soft = ids(board('soft'));
   assert.ok(soft.length > 0);
@@ -1310,7 +1314,7 @@ test('a defense filter keeps soft or tough matchups, a card shows its opponent a
   // A defense picked in the Defense view keeps only the players who face it at that position, with a way back.
   const focused = board('all', { team: g.home.team_id, slot: 'G' });
   assert.deepEqual(ids(focused).sort(), game.players.filter((player) => player.team_id === game.away_team_id && player.position_group === 'Guard').map((player) => player.athlete_id).filter((id) => ids(everyone).includes(id)).sort());
-  assert.match(focused, new RegExp(`data-dvp-clear>Facing ${g.home.abbreviation} D · guards`));
+  assert.match(focused, new RegExp(`data-dvp-clear>Facing ${g.home.abbreviation} guards`));
   // Softest D puts the softest matchups first.
   const first = ids(board('all', null, 'matchup'))[0]!;
   assert.ok(soft.includes(first));
@@ -1358,11 +1362,17 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
   const mean = playedMean(playedValues(sim.playerDraws.get(role.athlete_id)!, 'pts'))!;
   const line = (at: number, overOdds: number, underOdds: number): BookLine => ({ event_id: game.event_id, athlete_id: role.athlete_id, market: 'pts', line: at, over_odds: overOdds, under_odds: underOdds, priced_at: '2026-11-02T19:00:00Z', book: 'DraftKings' });
   const form: PropFormState = { market: 'pts', side: 'over', line: '', style: 'american', odds: '', opposite: '' };
-  const cardOf = (posted: BookLine) => projectionBoardHtml(game, sim, form, game.event_id, null, undefined, 'projection', new Map([[`${game.event_id}:${role.athlete_id}:pts`, posted]])).split('<li class="pick-card').find((html) => html.includes(`data-projection-player="${role.athlete_id}"`))!;
-  // A line far under his projection at a fair price: the over keeps an edge after anchoring, and lights.
-  const far = cardOf(line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115));
+  const corrected = calibrationForDate('2026-11-02');
+  const cardOf = (posted: BookLine, panel: PropPanelCalibration | null = corrected) => projectionBoardHtml(game, sim, form, game.event_id, null, undefined, 'projection', new Map([[`${game.event_id}:${role.athlete_id}:pts`, posted]]), panel).split('<li class="pick-card').find((html) => html.includes(`data-projection-player="${role.athlete_id}"`))!;
+  // A line far under his projection at a fair price: the over still clears it after the correction, and lights.
+  const farLine = line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115);
+  const far = cardOf(farLine);
   assert.match(far, /data-lean="over"/);
-  assert.match(far, /class="pick-edge edge-up">Over edge \+\d+%</);
+  assert.match(far, /class="pick-edge edge-up">\+\d+% vs price</);
+  // The same line with nothing to correct the chance by: it is shown, and nothing lights.
+  const own = cardOf(farLine, null);
+  assert.match(own, /title="The simulation’s own chance"/);
+  assert.doesNotMatch(own, /data-lean=|data-lead|pick-edge|vs price/);
   // The card keeps the lit side and its edge; the simulated and no-vig chances behind it are in the player breakdown.
   assert.doesNotMatch(far, /pick-anchor|no-vig over/);
   assert.doesNotMatch(far, /hit-chip/);
@@ -1375,7 +1385,7 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
   const posted = line(Math.max(0.5, Math.floor(mean) - 4.5), -105, -115);
   const lines = new Map([[`${game.event_id}:${role.athlete_id}:pts`, posted]]);
   const selectedForm = { ...form, line: String(posted.line), odds: '+200', opposite: '-300' };
-  const selected = projectionBoardHtml(game, sim, selectedForm, game.event_id, role.athlete_id, undefined, 'projection', lines);
+  const selected = projectionBoardHtml(game, sim, selectedForm, game.event_id, role.athlete_id, undefined, 'projection', lines, corrected);
   const cardEdge = (html: string) => parseHTML(html).document.querySelector(`[data-projection-player="${role.athlete_id}"] .pick-edge`)?.textContent;
   assert.equal(cardEdge(selected), cardEdge(far));
 
@@ -1389,7 +1399,7 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
     drawing: false, overrides: {}, scope: 'all', simulations: new Map([['earlier', sim], [today.event_id, sim]]), lines, calibrationForGame: (entry) => calibrationForDate(entry.date),
   };
   const chance = (html: string, eventId: string) => parseHTML(html).document.querySelector(`[data-projection-event="${eventId}"][data-projection-player="${role.athlete_id}"] [data-side="over"] .pick-pct`)?.textContent;
-  const fallback = chance(far, today.event_id);
+  const fallback = chance(own, today.event_id);
   const calibrated = chance(projectionBoardHtml(game, sim, form, game.event_id, null, undefined, 'projection', lines, calibrationForDate(today.date)), today.event_id);
   assert.ok(fallback && calibrated && fallback !== calibrated);
   for (const eventId of [null, yesterday.event_id, today.event_id]) {
@@ -1414,11 +1424,11 @@ test('a posted line uses the raw chance until its stat has an eligible fitted ma
     ]) {
       assert.ok(replay?.rawReplay);
       const result = renderPropResults(sim, role.athlete_id, selectedForm, role, null, replay);
-      assert.match(result, /Replayed chance/);
-      assert.doesNotMatch(result, /Calibrated chance/);
+      assert.match(result, /This chance comes from replaying the game/);
+      assert.doesNotMatch(result, /data-verdict="(bet|lean)"/);
       const board = projectionBoardHtml(frozen, sim, form, game.event_id, null, undefined, 'projection', lines, replay);
       assert.equal(chance(board, today.event_id), fallback);
-      assert.match(board, /Model chance, replayed/);
+      assert.match(board, /title="The simulation’s own chance, from a replay"/);
     }
     const open = gamePanelCalibration(historical, historicalRate, 'v', published, before);
     assert.equal(anchoredChance(0.75, book, 'pts', open)?.calibrated, true);

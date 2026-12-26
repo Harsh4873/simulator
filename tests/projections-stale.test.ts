@@ -12,7 +12,7 @@ test('a stale card sends Projections to the notice on Games instead of a board t
     await wait(20);
     const desk = page.document.querySelector('#desk');
     assert.notEqual(desk?.getAttribute('data-mode'), 'projections');
-    assert.match(page.document.querySelector('#slate')?.textContent ?? '', /Stale data/);
+    assert.match(page.document.querySelector('#slate')?.textContent ?? '', /too old to simulate with/);
     assert.equal(page.document.querySelector('[data-projection-board]'), null);
     assert.equal(page.asked.length, 0, 'nothing is drawn from a stale card');
   } finally {

@@ -1,7 +1,7 @@
-import { frozenFields, frozenTag } from './feed-freeze.ts';
+import { frozenFields, frozenNote } from './feed-freeze.ts';
 import { bookLine, whole } from './format.ts';
-import { chicagoDate, formatTip, shiftChicagoDate } from './date.ts';
-import { paletteStyle } from './display.ts';
+import { chicagoDate, formatTip, oldUpdateText, shiftChicagoDate } from './date.ts';
+import { gameRow, rowClock, type GameRowSide } from './game-row.ts';
 import { escapeHtml } from './slate.ts';
 import type { PublishedCalibration, TeamPlan } from './nfl/projection.ts';
 
@@ -499,27 +499,19 @@ export function logoMarkup(side: FeedSide): string {
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-export function sideMarkup(side: FeedSide, role: 'Away' | 'Home' | null): string {
-  const roleHtml = role ? `<span class="side-role">${role}</span>` : '';
-  const recordHtml = side.record ? `<span class="side-role" data-record>${escapeHtml(side.record)}</span>` : '';
-  return `<span class="side">${logoMarkup(side)}<span class="side-copy">${roleHtml}<span class="abbr">${escapeHtml(side.abbreviation)}</span><span class="name">${escapeHtml(side.name)}</span>${recordHtml}</span></span>`;
+/** What the list row calls a game that has started. */
+export function feedState(status: FeedStatus): { state: 'pre' | 'live' | 'post'; stateText: string } {
+  if (status === 'final') return { state: 'post', stateText: 'Final' };
+  if (status === 'in_progress') return { state: 'live', stateText: 'Live' };
+  return { state: 'pre', stateText: '' };
 }
 
-export function chip(status: FeedStatus): string {
-  if (status === 'final') return '<span class="chip" data-state="post">Final</span>';
-  if (status === 'in_progress') return '<span class="chip" data-state="live">In progress</span>';
-  return '<span class="chip" data-state="pre">Scheduled</span>';
+export function feedSide(side: FeedSide): GameRowSide {
+  return { logo: logoMarkup(side), name: side.name, detail: side.record, score: side.score };
 }
 
-/** On a card whose forecast comes from a model that has not passed its check yet. */
-export const BASELINE_CHIP = '<span class="chip" data-state="baseline">Baseline</span>';
-
-export function statusLine(game: FeedGame): string {
-  const raw = game.status === 'in_progress' ? 'in progress' : game.status;
-  const word = raw.charAt(0).toUpperCase() + raw.slice(1);
-  if (game.status === 'scheduled' || game.away.score === null || game.home.score === null) return word;
-  return `${word} · ${game.away.abbreviation} ${game.away.score}, ${game.home.abbreviation} ${game.home.score}`;
-}
+/** On a row whose forecast comes from a model that has not passed its check yet. */
+export const BASELINE_NOTE = 'Early model, not checked against results yet';
 
 export function tipClock(iso: string): string {
   const date = new Date(iso);
@@ -528,26 +520,23 @@ export function tipClock(iso: string): string {
 }
 
 function renderGame(game: FeedGame, baseline: boolean): string {
-  const where = game.listed
-    ? game.competition
-    : game.neutral_site
-      ? 'Neutral site'
-      : null;
-  const between = game.listed ? 'vs' : '@';
-  const leftRole = game.listed ? null : 'Away';
-  const rightRole = game.listed ? null : 'Home';
-  const whereHtml = where ? `<p class="where">${escapeHtml(where)}</p>` : '';
-  const competition = game.listed ? '' : game.competition ? `<p class="tag">${escapeHtml(game.competition)}</p>` : '';
-  const accent = (side: FeedSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  return `<article class="game-card" style="${paletteStyle(accent(game.away), accent(game.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(game.start_time))}</span>${baseline && (game.sim || game.projection) ? BASELINE_CHIP : ''}${chip(game.status)}</div>
-    ${frozenTag(game, tipClock)}
-    <h2 class="matchup">${sideMarkup(game.away, leftRole)}<span class="at">${between}</span>${sideMarkup(game.home, rightRole)}</h2>
-    ${whereHtml}
-    ${game.status === 'scheduled' ? '' : `<p class="status">${escapeHtml(statusLine(game))}</p>`}
-    ${competition}
-    ${cardBody(game)}
-  </article>`;
+  const planned = Boolean(game.sim?.plan);
+  return gameRow({
+    attributes: 'class="game-card"',
+    away: feedSide(game.away),
+    home: feedSide(game.home),
+    venue: !game.listed,
+    time: rowClock(game.start_time),
+    ...feedState(game.status),
+    notes: [
+      game.listed || !game.neutral_site ? null : 'Neutral site',
+      game.competition,
+      baseline && (game.sim || game.projection) ? BASELINE_NOTE : null,
+      frozenNote(game),
+    ],
+    actions: planned ? `<button type="button" data-nfl-simulate="${escapeHtml(game.id)}">Simulate</button>` : '',
+    extra: planned ? '' : cardBody(game),
+  });
 }
 
 /**
@@ -555,7 +544,6 @@ function renderGame(game: FeedGame, baseline: boolean): string {
  * file without a plan keeps its projection on the card, and a game with no simulation keeps its note.
  */
 function cardBody(game: FeedGame): string {
-  if (game.sim?.plan) return `<div class="card-actions"><button type="button" data-nfl-simulate="${escapeHtml(game.id)}">Simulate</button></div>`;
   if (game.sim) return simMarkup(game, game.sim);
   const projection = game.projection ? `<p class="status" data-projection>${escapeHtml(game.projection.summary)}</p>` : '';
   return projection;
@@ -596,9 +584,9 @@ function playerTiles(player: FeedPlayerSim): string {
 }
 
 function playerMarkup(player: FeedPlayerSim): string {
-  const status = player.status ? ` · ${escapeHtml(player.status)}` : '';
-  const plays = player.play < 0.99 ? ` · plays in ${Math.round(player.play * 100)}% of draws` : '';
-  return `<div class="panel-section" data-nfl-player="${escapeHtml(player.id)}"><p class="who-name">${escapeHtml(player.name)}</p><p class="who-team">${escapeHtml(player.position)}${status}${plays} · anytime TD ${Math.round(player.td * 100)}%</p><div class="tiles">${playerTiles(player)}</div></div>`;
+  const status = player.status ? `, ${escapeHtml(player.status)}` : '';
+  const plays = player.play < 0.99 ? `, plays in ${Math.round(player.play * 100)}% of the simulated games` : '';
+  return `<div class="panel-section" data-nfl-player="${escapeHtml(player.id)}"><p class="who-name">${escapeHtml(player.name)}</p><p class="who-team">${escapeHtml(player.position)}${status}${plays}, anytime TD ${Math.round(player.td * 100)}%</p><div class="tiles">${playerTiles(player)}</div></div>`;
 }
 
 function simMarkup(game: FeedGame, sim: FeedGameSim): string {
@@ -633,7 +621,7 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
   const current = slate.dates[0] === yesterday && slate.dates[1] === today;
   const stale = current
     ? ''
-    : `<p class="state" role="alert">This ${sportName} slate was published for ${escapeHtml(slate.dates[0])} and ${escapeHtml(slate.dates[1])}, not the current Chicago window.</p>`;
+    : `<p class="state" role="alert">${escapeHtml(oldUpdateText(slate.generated_at))}</p>`;
   const built = `Updated ${formatTip(slate.generated_at)}`;
   // Keep the published lists disjoint, then group the games by the dates the viewer sees now.
   const publishedLater = slate.later.filter((game) => chicagoDate(new Date(game.start_time)) > slate.dates[1]);
@@ -641,7 +629,7 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
     .filter((game) => chicagoDate(new Date(game.start_time)) >= yesterday)
     .sort((a, b) => a.start_time.localeCompare(b.start_time));
   const next = games.find((game) => game.status === 'scheduled' && Date.parse(game.start_time) > now.getTime());
-  const meta = [`${sportName} · ${games.length} ${games.length === 1 ? 'game' : 'games'}`, next ? `next kickoff ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
+  const meta = [`${games.length} ${games.length === 1 ? 'game' : 'games'}`, next ? `next kickoff ${formatTip(next.start_time)}` : ''].filter(Boolean).join(', ');
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(built)}</p></div></div>`;
   const byDate = new Map<string, FeedGame[]>();
   for (const game of games) {
@@ -655,7 +643,7 @@ export function renderFeedSlate(slate: FeedSlate, now: Date): string {
     return rows ? section(day === today ? 'Today' : 'Yesterday', rows, !slate.model.fitted) : '';
   }).join('');
   const later = [...byDate.entries()].filter(([day]) => day > today).map(([day, rows]) => section(laterTitle(day), rows, !slate.model.fitted)).join('');
-  const emptyMessage = current ? `No ${sportName} games today or yesterday.` : 'This published slate has no games for today or yesterday.';
+  const emptyMessage = current ? `No ${sportName} games today or yesterday.` : 'No games for today or yesterday in the last update.';
   const empty = `<p class="state">${emptyMessage}${later ? ' Upcoming games are below.' : ''}</p>`;
   return `${stale}${head}${windowHtml || empty}${later}`;
 }

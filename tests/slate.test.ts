@@ -227,12 +227,12 @@ test('slate copy covers the placeholder, an off day, and a card without rates', 
     columns: ['min', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'pts', 'reb', 'ast'],
     games: [],
   };
-  assert.match(renderSlate(placeholder, card, new Date('2026-10-27T18:00:00Z')), /Today's slate has not been built yet\./);
+  assert.match(renderSlate(placeholder, card, new Date('2026-10-27T18:00:00Z')), /Today’s games aren’t up yet\./);
   const offDay: Slate = { ...placeholder, generated_at: '2026-10-27T15:00:00Z', date: '2026-10-27' };
   assert.match(renderSlate(offDay, {...card,date:offDay.date,generated_at:offDay.generated_at}, new Date('2026-10-27T18:00:00Z')), /No NBA games on 2026-10-27\./);
   const ready: Slate = { ...offDay, games: [game()] };
   const html = renderSlate(ready, card, new Date('2026-10-27T18:00:00Z'));
-  assert.match(html,/Mismatched data generations/);
+  assert.match(html,/The player numbers for these games didn’t load correctly\./);
   assert.equal(html.includes('data-event='),false);
   const withRates: RateCard = {
     ...card,
@@ -241,7 +241,7 @@ test('slate copy covers the placeholder, an off day, and a card without rates', 
     games: [{ event_id: '401909877', away_team_id: '17', home_team_id: '2', players: [] }],
   };
   const enabled = renderSlate(ready, withRates, new Date('2026-10-27T18:00:00Z'));
-  assert.match(enabled,/fewer than five eligible/);
+  assert.match(enabled,/The player numbers for these games didn’t load correctly\./,'a card with no players is not a card');
   assert.equal(enabled.includes('data-event='),false);
 });
 
@@ -252,10 +252,10 @@ test('the place line names the home team, and a neutral site stays neutral', () 
   assert.equal(placeLine(game({ neutral_site: true })), 'Neutral site');
   assert.equal(placeLine(game({ home: { team_id: '2', name: '', abbreviation: 'BOS' } })), 'At BOS');
   assert.equal(placeLine(game({ home: { team_id: '2', name: ' ', abbreviation: ' ' } })), 'At Home team');
-  assert.equal(playerSideLine(sample, 'away', 'Brooklyn Nets', 'Boston Celtics'), 'Away · Brooklyn Nets at Boston Celtics');
-  assert.equal(playerSideLine(sample, 'home', 'Boston Celtics', 'Brooklyn Nets'), 'Home · Boston Celtics vs Brooklyn Nets');
+  assert.equal(playerSideLine(sample, 'away', 'Brooklyn Nets', 'Boston Celtics'), 'Brooklyn Nets at Boston Celtics');
+  assert.equal(playerSideLine(sample, 'home', 'Boston Celtics', 'Brooklyn Nets'), 'Boston Celtics vs Brooklyn Nets');
   const neutralLine = playerSideLine(game({ neutral_site: true }), 'away', 'Brooklyn Nets', 'Boston Celtics');
-  assert.equal(neutralLine, 'Away · Brooklyn Nets · Neutral site vs Boston Celtics');
+  assert.equal(neutralLine, 'Brooklyn Nets vs Boston Celtics, neutral site');
   assert.equal(neutralLine.includes(' at '), false);
 
   const card = JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/rate-card.json', 'utf8')) as RateCard;
@@ -272,7 +272,7 @@ test('the place line names the home team, and a neutral site stays neutral', () 
   neutral.games[0].neutral_site = true;
   neutral.games[0].venue = { id: 'secret-venue', latitude: 1, longitude: 2, timezone: 'America/Chicago' };
   const neutralHtml = renderSlate(neutral, card, now);
-  assert.match(neutralHtml, /class="where">Neutral site</);
+  assert.match(neutralHtml, /<p class="game-notes">Neutral site</);
   assert.equal(neutralHtml.includes('secret-venue'), false);
 });
 

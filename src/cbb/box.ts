@@ -1,9 +1,10 @@
-import { bookLine, pct, signedWhole, whole } from '../format.ts';
+import { bookLine, pct, whole } from '../format.ts';
 import { pointSummary, renderScoreboard } from '../scoreboard.ts';
 import { histogramSvg } from '../charts.ts';
 import { formatTip } from '../date.ts';
 import { cbbHeadshotUrl, paletteStyle } from '../display.ts';
-import { avatarMarkup, escapeHtml, viewToggles } from '../slate.ts';
+import { boxHeader, keyTile, lineCheck, marginText } from '../box-page.ts';
+import { avatarMarkup, escapeHtml } from '../slate.ts';
 import { cbbSeed, playCbbPlan, readCbbCalibration, PLAYER_STATS, type Calibration, type PlanPlayer, type PlayerStat, type SimulatedGame, type TeamPlan } from './model.ts';
 import type { CbbCard, CbbPlayerCard, CbbSlateSide } from './slate.ts';
 
@@ -47,9 +48,6 @@ function sortedOf(values: ArrayLike<number>): Float64Array {
   return Float64Array.from(values).sort();
 }
 
-const percent = (share: number) => pct(share).replace('%', '');
-const signed = (value: number) => signedWhole(value);
-
 function shareOf(values: ArrayLike<number>, test: (value: number) => boolean): number {
   let count = 0;
   for (let index = 0; index < values.length; index += 1) if (test(values[index]!)) count += 1;
@@ -71,7 +69,7 @@ function scoreboard(card: CbbCard, box: CbbBoxResult): string {
   const team = (side: CbbSlateSide, scores: Float64Array, mean: number) => {
     const sorted = sortedOf(scores);
     return {
-      abbreviation: side.abbreviation, heading: rankedAbbr(side), name: side.name, logo: logoMarkup(side), scores,
+      abbreviation: side.abbreviation, heading: rankedAbbr(side), name: side.record ? `${side.name} (${side.record})` : side.name, logo: logoMarkup(side), scores,
       ...pointSummary(mean, quantile(sorted, 0.05), quantile(sorted, 0.95)),
     };
   };
@@ -80,8 +78,8 @@ function scoreboard(card: CbbCard, box: CbbBoxResult): string {
     home: team(card.home, raw.homePoints, projection.home_points.mean),
     homeWin: projection.home_win,
     middle: `Overtime ${pct(projection.overtime)}`,
-    caption: 'Point ranges show the 5th to 95th percentiles. Win chances are calibrated on earlier games.',
-    margin: `Mean margin ${signed(projection.margin.mean)} home. Median margin ${signed(projection.margin.p50)}. Home by 10+ ${percent(shareOf(margins, (value) => value >= 10))}%. Home by 20+ ${percent(shareOf(margins, (value) => value >= 20))}%. Away by 10+ ${percent(shareOf(margins, (value) => value <= -10))}%. Away by 20+ ${percent(shareOf(margins, (value) => value <= -20))}%.`,
+    caption: 'The point ranges cover the middle 90% of the simulated games.',
+    margin: marginText(card.away.abbreviation, card.home.abbreviation, projection.margin.mean, 10, shareOf(margins, (value) => value <= -10), shareOf(margins, (value) => value >= 10)),
   });
 }
 
@@ -128,7 +126,7 @@ const COLUMNS: { key: PlayerStat; label: string; title: string }[] = [
 
 function playedMark(actual: CbbPlayerCard['actual'] | undefined, key: PlayerStat): string {
   const value = actual?.[key];
-  return typeof value === 'number' ? `<span class="pct" data-actual>Played ${Math.round(value)}</span>` : '';
+  return typeof value === 'number' ? `<span class="pct" data-actual>had ${Math.round(value)}</span>` : '';
 }
 
 /** Regulars play in about 98% of draws; only a real doubt about playing gets a chip. */
@@ -152,7 +150,7 @@ function teamBox(side: 'away' | 'home', card: CbbCard, plan: TeamPlan, box: CbbB
     .map((player) => ({ player, minutes: cbbBoxLine(box, player.id, 'min') }))
     .filter((row) => row.minutes.play > 0)
     .sort((a, b) => b.minutes.mean - a.minutes.mean || a.player.name.localeCompare(b.player.name));
-  const title = `<h2>${side === 'away' ? 'Away' : 'Home'} · ${escapeHtml(team.name)}</h2>`;
+  const title = `<h2>${escapeHtml(team.name)}</h2>`;
   if (!rows.length) return `<section class="team-box" data-side="${side}">${title}<p class="state">No player lines: too few box scores this season.</p></section>`;
   const head = COLUMNS.map((column) => `<th title="${escapeHtml(column.title)}">${column.label}</th>`).join('');
   const body = rows
@@ -177,19 +175,15 @@ function teamBox(side: 'away' | 'home', card: CbbCard, plan: TeamPlan, box: CbbB
 
 function keyTiles(card: CbbCard, box: CbbBoxResult): string {
   const projection = box.result.projection;
-  const home = projection.home_win;
-  const favorite = home >= 0.5 ? card.home : card.away;
   const leader = projection.margin.mean >= 0 ? card.home : card.away;
-  const tile = (label: string, value: string, sub: string) => `<div class="tile"><p class="tile-label">${label}</p><p class="tile-value">${value}</p><p class="tile-sub">${sub}</p></div>`;
   const plan = card.sim!.plan!;
   const top = [...sidePlayers(card, plan.away, 'away'), ...sidePlayers(card, plan.home, 'home')]
     .map((player) => ({ player, points: cbbBoxLine(box, player.id, 'pts').mean }))
     .sort((a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name))[0];
   return `<div class="tiles" aria-label="Key numbers">
-    ${tile('Win chance', `${escapeHtml(favorite.abbreviation)} ${percent(Math.max(home, 1 - home))}%`, `share of ${projection.draws.toLocaleString('en-US')} games, calibrated`)}
-    ${tile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`, `median home margin ${signed(projection.margin.p50)}`)}
-    ${tile('Projected total', bookLine(projection.combined.mean), `mean of ${projection.draws.toLocaleString('en-US')} games`)}
-    ${top ? tile('Top scorer', whole(top.points), escapeHtml(top.player.name)) : ''}
+    ${keyTile('Projected margin', `${escapeHtml(leader.abbreviation)} by ${bookLine(Math.abs(projection.margin.mean))}`)}
+    ${keyTile('Projected total', bookLine(projection.combined.mean))}
+    ${top ? keyTile('Top scorer', `${escapeHtml(top.player.name)}, ${whole(top.points)}`) : ''}
   </div>`;
 }
 
@@ -198,7 +192,7 @@ function chartsPanel(card: CbbCard, box: CbbBoxResult): string {
   const home = escapeHtml(card.home.abbreviation);
   return `<div class="charts" data-block="cbb-box-charts">
     <figure class="chart"><figcaption><span>Home margin</span><span class="legend-pair"><i class="key away"></i>${away} wins<i class="key home"></i>${home} wins</span></figcaption>${histogramSvg(box.margins, { label: `${home} margin (home minus away)`, binWidth: 2, split: 0, format: (value) => (value > 0 ? `+${whole(value)}` : whole(value)) })}</figure>
-    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">shaded: middle 80%</span></figcaption>${histogramSvg(box.combined, { label: 'Total points', binWidth: 4 })}</figure>
+    <figure class="chart"><figcaption><span>Total points</span><span class="legend-pair">Shaded: the middle 80% of games</span></figcaption>${histogramSvg(box.combined, { label: 'Total points', binWidth: 4 })}</figure>
   </div>`;
 }
 
@@ -207,26 +201,17 @@ export function cbbGameLineValues(box: CbbBoxResult, kind: 'total' | 'margin'): 
   return kind === 'total' ? box.combined : box.margins;
 }
 
-function linesPanel(box: CbbBoxResult): string {
-  const describe = (kind: 'total' | 'margin') => {
-    const values = sortedOf(cbbGameLineValues(box, kind));
-    let sum = 0;
-    for (const value of values) sum += value;
-    const mean = values.length ? sum / values.length : 0;
-    const name = kind === 'total' ? 'Total points' : 'Home margin';
-    return `<p>${name}: mean ${whole(mean)}; median ${whole(quantile(values, 0.5))}.</p><label>${kind} line <input type="number" step="0.5" data-game-line="${kind}"></label><p data-line-result="${kind}" role="status">Enter a line.</p>`;
-  };
-  return `<section class="dist-panel" data-block="cbb-box-lines" aria-label="Game distributions"><h3>Check a line</h3><p>Margin is home minus away.</p>${describe('total')}${describe('margin')}</section>`;
+function linesPanel(card: CbbCard, box: CbbBoxResult): string {
+  return lineCheck('cbb-box-lines', 'points', card.home.abbreviation, box.result.projection.combined.mean, box.result.projection.margin.mean);
 }
 
-function statusLine(card: CbbCard): string {
-  if (card.status === 'final' && card.away.score !== null && card.home.score !== null) return `Final: ${card.away.abbreviation} ${card.away.score}, ${card.home.abbreviation} ${card.home.score}`;
-  if (card.status === 'in_progress') return 'In progress';
-  return 'Scheduled';
+function statusLine(card: CbbCard): string | null {
+  if (card.status === 'final' && card.away.score !== null && card.home.score !== null) return `final ${card.away.abbreviation} ${card.away.score}, ${card.home.abbreviation} ${card.home.score}`;
+  return card.status === 'in_progress' ? 'in progress' : null;
 }
 
 function whereOf(card: CbbCard): string {
-  if (card.neutral_site) return card.venue ? `${card.venue} · neutral site` : 'Neutral site';
+  if (card.neutral_site) return card.venue ? `${card.venue} (neutral site)` : 'Neutral site';
   return card.venue ?? `At ${card.home.short_name}`;
 }
 
@@ -234,31 +219,19 @@ export function renderCbbBox(card: CbbCard, box: CbbBoxResult): string {
   const plan = card.sim?.plan;
   if (!plan) return '<p class="state" role="alert">This game has no simulation plan.</p>';
   const actual = new Map((card.sim?.players ?? []).map((player) => [player.id, player]));
-  const toggles = [
-    { id: 'cbb-box-score', label: 'Score' },
-    { id: 'cbb-box-charts', label: 'Charts' },
-    { id: 'cbb-box-lines', label: 'Line check' },
-    { id: 'cbb-box-players', label: 'Box scores' },
-  ];
   const where = whereOf(card);
   const accent = (side: CbbSlateSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  const recordOf = (side: CbbSlateSide) => (side.record ? ` (${side.record})` : '');
   return `<div class="box-view" data-cbb-event="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
-      <div class="toolbar">
-        <button type="button" data-cbb-back>Back to games</button>
-        <div class="toolbar-title"><h2>${escapeHtml(card.away.abbreviation)} @ ${escapeHtml(card.home.abbreviation)}</h2><p class="toolbar-sub">${escapeHtml(`Away ${card.away.name}${recordOf(card.away)} · Home ${card.home.name}${recordOf(card.home)} · ${where} · ${formatTip(card.start_time)}`)}</p></div>
-      </div>
-      ${viewToggles(toggles)}
+      ${boxHeader({ back: 'data-cbb-back', title: `${card.away.name} at ${card.home.name}`, sub: [where, formatTip(card.start_time)], status: statusLine(card) })}
       <div data-block="cbb-box-score">
-      <section class="hero"><p class="where">${escapeHtml(where)}</p>${scoreboard(card, box)}</section>
-      <p class="status-row"><span class="tip">${escapeHtml(formatTip(card.start_time))}</span><span class="status">${escapeHtml(statusLine(card))}</span></p>
+      <section class="hero">${scoreboard(card, box)}</section>
       ${keyTiles(card, box)}
       </div>
-      ${chartsPanel(card, box)}
-      ${linesPanel(box)}
       <div data-block="cbb-box-players">
       ${teamBox('away', card, plan.away, box, actual)}
       ${teamBox('home', card, plan.home, box, actual)}
       </div>
+      ${chartsPanel(card, box)}
+      ${linesPanel(card, box)}
     </div>`;
 }

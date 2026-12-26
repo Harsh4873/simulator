@@ -1,8 +1,8 @@
-import { frozenFields, frozenTag } from '../feed-freeze.ts';
+import { frozenFields, frozenNote } from '../feed-freeze.ts';
 import { bookLine } from '../format.ts';
-import { chicagoDate, formatTip, shiftChicagoDate } from '../date.ts';
-import { paletteStyle } from '../display.ts';
-import { BASELINE_CHIP } from '../feed.ts';
+import { chicagoDate, formatTip, oldUpdateText, shiftChicagoDate } from '../date.ts';
+import { BASELINE_NOTE, feedState } from '../feed.ts';
+import { gameRow, rowClock, type GameRowSide } from '../game-row.ts';
 import { escapeHtml } from '../slate.ts';
 import { PLAYER_STATS, RATE_STATS, TEAM_STATS, type LeagueRates, type PublishedCbbCalibration, type TeamPlan } from './model.ts';
 
@@ -417,23 +417,8 @@ function logoMarkup(side: CbbSlateSide): string {
   return `<span class="logo">${image}${mono}</span>`;
 }
 
-function sideMarkup(side: CbbSlateSide, role: 'Away' | 'Home'): string {
-  const rank = side.rank ? `<span class="cbb-rank">${side.rank}</span> ` : '';
-  const extra = [side.record, side.conference].filter(Boolean).join(' · ');
-  const extraHtml = extra ? `<span class="side-role" data-record>${escapeHtml(extra)}</span>` : '';
-  return `<span class="side">${logoMarkup(side)}<span class="side-copy"><span class="side-role">${role}</span><span class="abbr">${rank}${escapeHtml(side.abbreviation)}</span><span class="name">${escapeHtml(side.short_name)}</span>${extraHtml}</span></span>`;
-}
-
-function chip(status: CbbCardStatus): string {
-  if (status === 'final') return '<span class="chip" data-state="post">Final</span>';
-  if (status === 'in_progress') return '<span class="chip" data-state="live">In progress</span>';
-  return '<span class="chip" data-state="pre">Scheduled</span>';
-}
-
-function tipClock(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(date);
+function rowSide(side: CbbSlateSide): GameRowSide {
+  return { logo: logoMarkup(side), name: side.short_name, detail: [side.record, side.conference].filter(Boolean).join(', '), rank: side.rank, score: side.score };
 }
 
 function signedMargin(card: CbbCard, sim: CbbGameSim): string {
@@ -483,29 +468,25 @@ function simMarkup(card: CbbCard, sim: CbbGameSim): string {
 }
 
 function renderCard(card: CbbCard, baseline: boolean): string {
-  // The arena is not news; a neutral site is.
-  const where = card.neutral_site ? (card.venue ? `${card.venue} · neutral site` : 'Neutral site') : '';
-  const tag = card.conference_game && card.home.conference ? `<p class="tag">${escapeHtml(card.home.conference)} game</p>` : '';
-  const score =
-    card.status === 'scheduled' || card.away.score === null || card.home.score === null
-      ? ''
-      : `<p class="status">${card.status === 'final' ? 'Final' : 'In progress'} · ${escapeHtml(card.away.abbreviation)} ${card.away.score}, ${escapeHtml(card.home.abbreviation)} ${card.home.score}</p>`;
-  const accent = (side: CbbSlateSide) => ({ color: side.color ?? undefined, alternate_color: side.alternate_color ?? undefined });
-  // A game with a published plan reads like an NBA, NFL or NHL card: the matchup, then Simulate, which opens the box score.
-  const body = card.sim?.plan
-    ? `<div class="card-actions"><button type="button" data-cbb-simulate="${escapeHtml(card.id)}">Simulate</button></div>`
-    : card.sim
-      ? simMarkup(card, card.sim)
-      : '';
-  return `<article class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}" style="${paletteStyle(accent(card.away), accent(card.home))}">
-    <div class="card-top"><span class="chip chip-time">${escapeHtml(tipClock(card.start_time))}</span>${baseline && card.sim ? BASELINE_CHIP : ''}${chip(card.status)}</div>
-    ${frozenTag(card, tipClock)}
-    <h2 class="matchup">${sideMarkup(card.away, 'Away')}<span class="at">@</span>${sideMarkup(card.home, 'Home')}</h2>
-    ${where ? `<p class="where">${escapeHtml(where)}</p>` : ''}
-    ${score}
-    ${tag}
-    ${body}
-  </article>`;
+  const planned = Boolean(card.sim?.plan);
+  const { state, stateText } = feedState(card.status);
+  return gameRow({
+    attributes: `class="game-card cbb-card" data-cbb-game="${escapeHtml(card.id)}"`,
+    away: rowSide(card.away),
+    home: rowSide(card.home),
+    time: rowClock(card.start_time),
+    state,
+    stateText,
+    notes: [
+      // The arena is not news; a neutral site is.
+      card.neutral_site ? (card.venue ? `${card.venue}, neutral site` : 'Neutral site') : null,
+      card.conference_game && card.home.conference ? `${card.home.conference} game` : null,
+      baseline && card.sim ? BASELINE_NOTE : null,
+      frozenNote(card),
+    ],
+    actions: planned ? `<button type="button" data-cbb-simulate="${escapeHtml(card.id)}">Simulate</button>` : '',
+    extra: !planned && card.sim ? simMarkup(card, card.sim) : '',
+  });
 }
 
 function section(title: string, cards: readonly CbbCard[], baseline: boolean): string {
@@ -541,7 +522,7 @@ export function renderCbbSlate(slate: CbbSlate, now: Date): string {
   const current = slate.dates[0] === yesterday && slate.dates[1] === today;
   const stale = current
     ? ''
-    : `<p class="state" role="alert">This college basketball slate was published for ${escapeHtml(slate.dates[0])} and ${escapeHtml(slate.dates[1])}, not the current Chicago window.</p>`;
+    : `<p class="state" role="alert">${escapeHtml(oldUpdateText(slate.generated_at))}</p>`;
   const cards = [...slate.games, ...slate.later.filter((card) => chicagoDate(new Date(card.start_time)) > slate.dates[1])]
     .filter((card) => chicagoDate(new Date(card.start_time)) >= yesterday)
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id));
@@ -551,10 +532,10 @@ export function renderCbbSlate(slate: CbbSlate, now: Date): string {
     byDay.set(day, [...(byDay.get(day) ?? []), card]);
   }
   const next = cards.find((card) => card.status === 'scheduled' && Date.parse(card.start_time) > now.getTime());
-  const meta = [`College basketball · ${slate.conferences.join(', ')}`, next ? `next tip ${formatTip(next.start_time)}` : ''].filter(Boolean).join(' · ');
+  const meta = [`Games with an ${slate.conferences.slice(0, -1).join(', ')} or ${slate.conferences.at(-1)} team`, next ? `next tip ${formatTip(next.start_time)}` : ''].filter(Boolean).join('; ');
   const head = `<div class="feed-head"><div class="feed-titles"><p class="slate-meta">${escapeHtml(meta)}</p><p class="status captured">${escapeHtml(`Updated ${formatTip(slate.generated_at)}`)}</p></div></div>`;
   const windowHtml = [today, yesterday].map((day) => (byDay.has(day) ? section(day === today ? 'Today' : 'Yesterday', byDay.get(day)!, !slate.model.fitted) : '')).join('');
   const later = [...byDay.entries()].filter(([day]) => day > today).map(([day, rows]) => section(dayTitle(day), rows, !slate.model.fitted)).join('');
-  const empty = windowHtml ? '' : `<p class="state">${current ? 'No major-conference games today or yesterday.' : 'This published slate has no games for today or yesterday.'}${later ? ' Upcoming games are below.' : ''}</p>`;
+  const empty = windowHtml ? '' : `<p class="state">${current ? 'No major-conference games today or yesterday.' : 'No games for today or yesterday in the last update.'}${later ? ' Upcoming games are below.' : ''}</p>`;
   return `${stale}${head}${ratingsMarkup(slate)}${windowHtml}${empty}${later}`;
 }

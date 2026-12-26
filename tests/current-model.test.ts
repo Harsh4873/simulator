@@ -58,7 +58,7 @@ test('forecast panel renders aggregate expectations, not a representative score'
   const g=card.games[0],r=simulate(g,72,200),p=r.away.players.find(p=>p.expectation!.ptsMean>0)!;
   p.pts=999;p.min=999;
   const html=renderPlayerPanel(slate.games[0],g,r,p.athlete_id);
-  assert.match(html,/<h3>Expected line<\/h3>/);
+  assert.match(html,/<h3>Projection<\/h3>/);
   const shown=p.expectation!.played?.ptsMean??p.expectation!.ptsMean;
   assert.ok(html.includes(`<dd>${whole(shown)}</dd>`));
   assert.equal(html.includes('Averages from the games he plays'), false);

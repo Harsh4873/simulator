@@ -75,7 +75,7 @@ test('the lineup editor shows each player with Auto, In and Out, and the run but
  assert.match(html,new RegExp(`data-lineup-choice="${outId}"[^>]*value="out"|value="out" data-lineup-choice="${outId}" checked`));
  assert.match(html,new RegExp(`value="out" data-lineup-choice="${outId}" checked`));
  assert.match(html,/data-event="[^"]+" data-lineup-run>Simulate with my lineups</);
- assert.match(html,/1 change from the model\./);
+ assert.match(html,/role="status">1 change\.</);
  assert.equal((html.match(/value="auto"/g)??[]).length,game.players.filter(p=>!p.replacement_level).length);
  const clean=renderLineupEditor(g,game,{});
  assert.match(clean,/data-lineup-reset disabled/);
@@ -88,7 +88,6 @@ test('slate cards keep Simulate, add Lineups and flag the viewer\'s changes',()=
  assert.match(html,/>Simulate<\/button>/);
  assert.match(html,new RegExp(`data-lineup="${game.event_id}">Lineups<`));
  assert.match(html,/2 lineup changes/);
- assert.match(html,/style="--away: #[0-9a-f]{6}; --home: #[0-9a-f]{6};"/);
 });
 
 test('the score view shows the call banner, key numbers and both distributions',()=>{

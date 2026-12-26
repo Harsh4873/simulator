@@ -1,7 +1,6 @@
 import { whole } from './format.ts';
 import { paletteStyle } from './display.ts';
-import { formatTip } from './date.ts';
-import { avatarMarkup, escapeHtml, placeLine, teamLogoMarkup } from './slate.ts';
+import { avatarMarkup, escapeHtml, teamLogoMarkup } from './slate.ts';
 import { cleanOverrides, lineupIssue, type LineupChoice, type LineupOverrides } from './lineup-overrides.ts';
 import type { RateGame, RatePlayer, SlateGame, TeamSide } from './types.ts';
 
@@ -32,11 +31,11 @@ function row(player: RatePlayer, choice: LineupChoice): string {
   const share = modelPlayShare(player);
   const meta = [
     player.position ? escapeHtml(player.position) : null,
-    `${whole(player.minutes_mean)} min role`,
-    `${Math.round(share * 100)}% to play`,
+    `${whole(player.minutes_mean)} min`,
+    `${Math.round(share * 100)}% likely to play`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
   const radios = CHOICES.map(
     (c) =>
       `<label class="choice-opt choice-${c.value}"><input type="radio" name="lineup-${id}" value="${c.value}" data-lineup-choice="${id}"${choice === c.value ? ' checked' : ''}><span>${c.label}</span></label>`,
@@ -59,10 +58,10 @@ function teamColumn(side: TeamSide, players: RatePlayer[], overrides: LineupOver
     .sort((a, b) => modelPlayShare(b) * b.minutes_mean - modelPlayShare(a) * a.minutes_mean || a.name.localeCompare(b.name));
   const out = ordered.filter((p) => overrides[p.athlete_id] === 'out').length;
   const forcedIn = ordered.filter((p) => overrides[p.athlete_id] === 'in').length;
-  const changes = out + forcedIn ? ` · ${out} out, ${forcedIn} in by you` : '';
+  const changes = out + forcedIn ? `, ${out} out, ${forcedIn} in by you` : '';
   const title = side.name.trim() || side.abbreviation.trim();
   return `<section class="lineup-team ${which}" aria-label="${escapeHtml(side.name || side.abbreviation)} lineup">
-    <header class="lineup-head">${teamLogoMarkup(side)}<div><h3>${which === 'away' ? 'Away' : 'Home'} · ${escapeHtml(title)}</h3><p class="lineup-count">${whole(expectedPlayers(ordered, overrides))} expected to play${changes}</p></div></header>
+    <header class="lineup-head">${teamLogoMarkup(side)}<div><h3>${escapeHtml(title)}</h3><p class="lineup-count">${whole(expectedPlayers(ordered, overrides))} expected to play${changes}</p></div></header>
     <ul class="lineup-list">${ordered.map((p) => row(p, overrides[p.athlete_id] ?? 'auto')).join('')}</ul>
   </section>`;
 }
@@ -75,8 +74,8 @@ export function renderLineupEditor(game: SlateGame, rate: RateGame, rawOverrides
   const home = rate.players.filter((p) => p.team_id === rate.home_team_id);
   return `<div class="lineups" data-lineup-editor="${escapeHtml(game.event_id)}" style="${paletteStyle(game.away, game.home)}">
     <div class="toolbar">
-      <button type="button" data-back>Back to slate</button>
-      <div class="toolbar-title"><h2 id="lineup-title" tabindex="-1">Lineups</h2><p class="toolbar-sub">${escapeHtml(game.away.abbreviation || game.away.name)} @ ${escapeHtml(game.home.abbreviation || game.home.name)} · ${escapeHtml(placeLine(game))} · ${escapeHtml(formatTip(game.start_time))}</p></div>
+      <button type="button" data-back>Back</button>
+      <div class="toolbar-title"><h2 id="lineup-title" tabindex="-1">Lineups</h2><p class="toolbar-sub">${escapeHtml(game.away.name || game.away.abbreviation)} at ${escapeHtml(game.home.name || game.home.abbreviation)}. Rule a player in or out, then simulate.</p></div>
     </div>
     <div class="lineup-grid">
       ${teamColumn(game.away, away, overrides, 'away')}
@@ -84,8 +83,8 @@ export function renderLineupEditor(game: SlateGame, rate: RateGame, rawOverrides
     </div>
     <div class="lineup-actions">
       <button type="button" data-event="${escapeHtml(game.event_id)}" data-lineup-run${issue ? ' disabled' : ''}>${edits ? 'Simulate with my lineups' : 'Simulate'}</button>
-      <button type="button" class="ghost" data-lineup-reset${edits ? '' : ' disabled'}>Reset to model</button>
-      <p class="lineup-status" role="status">${issue ? escapeHtml(issue) : edits ? `${edits} change${edits === 1 ? '' : 's'} from the model.` : 'Using the model for every player.'}</p>
+      <button type="button" class="ghost" data-lineup-reset${edits ? '' : ' disabled'}>Undo my changes</button>
+      <p class="lineup-status" role="status">${issue ? escapeHtml(issue) : edits ? `${edits} change${edits === 1 ? '' : 's'}.` : ''}</p>
     </div>
   </div>`;
 }

@@ -697,8 +697,8 @@ test('the prop panel says when a chance is calibrated, and the leans panel says 
   const form = { market: 'pts' as const, side: 'over' as const, line: '17.5', style: 'american' as const, odds: '-110', opposite: '-110' };
   const panel = { table: new Map([['points' as const, artifact('points', 'fitted')]]), modelVersion: LEGACY_LEDGER_FAMILY, tipDate: '2026-11-20', artifacts: [artifact('points', 'fitted')], cutoff: '2026-11-20' };
   const html = renderPropResults(score, 'p', form, { minutes_weight: 1, shooting_games: 20, thin_sample: false }, null, panel);
-  assert.match(html, /Calibrated chance/);
-  assert.match(html, /Book break-even/);
+  assert.match(html, /<dt>Simulated chance<\/dt><dd>\d+%<\/dd>/);
+  assert.match(html, /<dt>The price needs<\/dt><dd>52%<\/dd>/);
   assert.doesNotMatch(html, /no-vig/);
   assert.doesNotMatch(html, /log loss/);
   assert.doesNotMatch(renderPropResults(score, 'p', form, { minutes_weight: 1, shooting_games: 20, thin_sample: false }, null, null), /no-vig/);

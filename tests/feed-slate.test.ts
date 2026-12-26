@@ -105,7 +105,7 @@ test('the feed page shows the schedule, an unfitted projection, and no line', ()
   assert.equal(/data-event=/.test(html), false);
   assert.equal(/lean|spread|moneyline|odds/i.test(html), false);
   const stale = renderFeedSlate(slate(now), new Date(now.getTime() + 3 * 86_400_000));
-  assert.match(stale, /not the current Chicago window/);
+  assert.match(stale, /Newer games and scores may be missing/);
   const empty = slate(now);
   empty.games = [];
   assert.match(renderFeedSlate(empty, now), /No NFL games today or yesterday\.<\/p>/);
@@ -144,8 +144,8 @@ test('upcoming NFL games move into the Chicago window before the next refresh', 
     { ...game, id: 'thu', start_time: '2026-11-26T18:00:00Z', away: { ...game.away, name: 'Thursday Team' } },
   ];
   const html = renderFeedSlate(week, new Date('2026-11-26T06:05:00Z'));
-  assert.match(html, /not the current Chicago window/);
-  assert.match(html, /NFL · 2 games · next kickoff Thu, Nov 26/);
+  assert.match(html, /Newer games and scores may be missing/);
+  assert.match(html, /2 games, next kickoff Thu, Nov 26/);
   assert.match(html, />Today<.*?Thursday Team.*?>Yesterday<.*?Wednesday Team/s);
   assert.doesNotMatch(html, /Monday Team|No NFL games today/);
 });
@@ -161,7 +161,8 @@ test('a finished esports game reads like the other leagues: matchup, result and 
   assert.ok(parsed);
   const html = renderEsports(parsed, now);
   assert.match(html, /data-esp-simulate="CS2\|m1"/);
-  assert.match(html, /Final: GamerLegion 1, BIG 2/);
+  assert.match(html, /<span class="name">GamerLegion<\/span><\/span><span class="game-score">1</);
+  assert.match(html, /data-won><span class="game-name"><span class="name">BIG<\/span><\/span><span class="game-score">2</);
   assert.match(html, /data-state="post">Final</);
   assert.doesNotMatch(html, /<table|>26<|>47<|p10|p90/, 'no player table and no range on the card');
   const badProjection = JSON.parse(JSON.stringify(doc));
@@ -177,7 +178,7 @@ test('a finished esports game reads like the other leagues: matchup, result and 
   badActual.titles[0].matches[0].players[0].props[0].actual = -1;
   assert.equal(parseEsportsDocument(JSON.stringify(badActual)), null);
   // Files from before the result fields still parse and read as upcoming.
-  assert.match(renderEsports(parseEsportsDocument(esportsFixture(now))!, now), /data-state="pre">Upcoming</);
+  assert.doesNotMatch(renderEsports(parseEsportsDocument(esportsFixture(now))!, now), /data-state="post"|game-score/);
 });
 
 test('the esports fixture is a player-mean document', () => {

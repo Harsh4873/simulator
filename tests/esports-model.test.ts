@@ -136,7 +136,7 @@ test('a match whose players have no history says so on its card instead of offer
     }],
   };
   const html = renderEsports(esportsDocument([blank], now, [{ title: 'Dota 2', stat: 'kills', rows: 0, coverage: 0, mae: 0, dispersion: 1.5, bias: 1 }]), now);
-  assert.match(html, /Projections arrive once these players have earlier games in the feed\./);
+  assert.match(html, /No projection yet: these players have no earlier games in the feed/);
   assert.doesNotMatch(html, /data-esp-simulate/);
   assert.doesNotMatch(html, /not fitted/);
 });
@@ -213,8 +213,9 @@ test('CS2 reads a map at a time with maps 1-2 beside it, and a result reads agai
   assert.ok(parsed);
   assert.equal(parsed.titles[0]?.matches[0]?.best_of, 3);
   const html = renderEsports(parsed, now);
-  assert.match(html, /Final: Alpha 2, Beta 0/);
-  assert.match(html, /Cup · Best of 3/);
+  assert.match(html, /data-won><span class="game-name"><span class="name">Alpha<\/span><\/span><span class="game-score">2</);
+  assert.match(html, /<span class="name">Beta<\/span><\/span><span class="game-score">0</);
+  assert.match(html, /Cup, Best of 3/);
   assert.equal(parsed.model.checks?.[0]?.coverage, 0.81);
   assert.doesNotMatch(html, /How these projections work/);
   // A maps 1-2 band on a per-game number, or a broken band, fails the file.

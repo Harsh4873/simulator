@@ -50,12 +50,12 @@ function subline(entry: SearchEntry): string {
     parts.push(entry.team);
     if (entry.position) parts.push(entry.position);
   }
-  return parts.map(escapeHtml).join(' · ');
+  return parts.map(escapeHtml).join(', ');
 }
 
 function hitMarkup(entry: SearchEntry, open: string | null): string {
   const picture = entry.kind === 'team' ? avatar(entry.logo, entry.name) : avatar(entry.headshot, entry.name, entry.logo);
-  return `<li><button type="button" class="search-hit" data-search-hit="${escapeHtml(entry.key)}" aria-pressed="${entry.key === open ? 'true' : 'false'}">${picture}<span class="search-hit-copy"><span class="search-hit-name">${escapeHtml(entry.name)}</span><span class="search-hit-sub">${subline(entry)}</span></span><span class="search-league" data-league="${entry.league}">${LEAGUE_LABEL[entry.league]}</span></button></li>`;
+  return `<li><button type="button" class="search-hit" data-search-hit="${escapeHtml(entry.key)}" aria-pressed="${entry.key === open ? 'true' : 'false'}">${picture}<span class="search-hit-copy"><span class="search-hit-name">${escapeHtml(entry.name)}</span><span class="search-hit-sub">${subline(entry)}</span></span></button></li>`;
 }
 
 function matchup(game: SearchGame): string {
@@ -80,15 +80,15 @@ function projectionLine(game: SearchGame): string {
     const opp = escapeHtml(game.opp);
     if (game.win !== null) {
       const win = Math.round(game.win * 100);
-      parts.push(`<span><em>Win chances</em> ${team} ${win}% · ${opp} ${100 - win}%</span>`);
+      parts.push(`<span><em>Win chances</em> ${team} ${win}%, ${opp} ${100 - win}%</span>`);
     }
     // The search index has scoring means, not individual simulated finals.
     if (game.projTeam !== null && game.projOpp !== null && (game.win === null || whole(game.projTeam) !== whole(game.projOpp))) {
-      parts.push(`<span><em>Rounded avg goals</em> ${team} ${whole(game.projTeam)} · ${opp} ${whole(game.projOpp)}</span>`);
+      parts.push(`<span><em>Projected goals</em> ${team} ${whole(game.projTeam)}, ${opp} ${whole(game.projOpp)}</span>`);
     }
   } else {
-    if (game.win !== null) parts.push(`<span><em>Win</em> ${percent(game.win)}</span>`);
-    if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Avg points</em> ${escapeHtml(game.team)} ${projText(game.projTeam)} · ${escapeHtml(game.opp)} ${projText(game.projOpp)}</span>`);
+    if (game.win !== null) parts.push(`<span><em>Win chance</em> ${percent(game.win)}</span>`);
+    if (game.projTeam !== null && game.projOpp !== null) parts.push(`<span><em>Projected</em> ${escapeHtml(game.team)} ${projText(game.projTeam)}, ${escapeHtml(game.opp)} ${projText(game.projOpp)}</span>`);
   }
   return parts.length ? `<p class="search-proj">${parts.join('')}</p>` : '';
 }
@@ -100,7 +100,7 @@ function gameHead(game: SearchGame): string {
 
 function openLabel(target: OpenTarget): string {
   if (target.kind === 'sport') return `Open ${LEAGUE_LABEL[target.league]}`;
-  return 'Open player sheet';
+  return 'Open his page';
 }
 
 function openButton(target: OpenTarget | null, key: string, index: number): string {
@@ -115,7 +115,7 @@ function statTable(all: readonly StatCell[], withActual: boolean): string {
   const proj = stats.map((cell) => `<td>${projText(cell.proj)}</td>`).join('');
   const hasProj = stats.some((cell) => cell.proj !== null);
   const actual = stats.map((cell) => `<td>${actualText(cell.actual)}</td>`).join('');
-  const rows = [hasProj ? `<tr><th scope="row">Sim</th>${proj}</tr>` : '', withActual ? `<tr data-actual><th scope="row">Final</th>${actual}</tr>` : ''].join('');
+  const rows = [hasProj ? `<tr><th scope="row">Projected</th>${proj}</tr>` : '', withActual ? `<tr data-actual><th scope="row">Did</th>${actual}</tr>` : ''].join('');
   if (!rows) return '';
   return `<div class="search-table-wrap"><table class="search-table"><thead><tr><th scope="col"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -138,7 +138,7 @@ function lastMarkup(player: SearchPlayer): string {
 }
 
 function playerDetail(player: SearchPlayer): string {
-  const head = `<div class="search-detail-head">${avatar(player.headshot, player.name, player.logo)}<div><h2>${escapeHtml(player.name)}</h2><p>${subline(player)} · ${escapeHtml(player.teamName)}</p></div></div>`;
+  const head = `<div class="search-detail-head">${avatar(player.headshot, player.name, player.logo)}<div><h2>${escapeHtml(player.name)}</h2><p>${subline(player)}, ${escapeHtml(player.teamName)}</p></div></div>`;
   const games = player.appearances.map((appearance, index) => appearanceMarkup(player, appearance, index)).join('');
   return `${head}${games}${lastMarkup(player)}`;
 }
@@ -165,7 +165,7 @@ function boxTable(rows: readonly BoxRow[], final: boolean): string {
           return `<tr><th scope="row">${escapeHtml(row.name)}${position}</th>${cells}</tr>`;
         })
         .join('');
-      return `<div class="search-table-wrap"><table class="search-table search-box"><thead><tr><th scope="col">${final ? 'Box score' : 'Sim'}</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      return `<div class="search-table-wrap"><table class="search-table search-box"><thead><tr><th scope="col">${final ? 'Box score' : 'Projected'}</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
     })
     .join('');
 }

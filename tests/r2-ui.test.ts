@@ -45,7 +45,7 @@ test('current sampler expected columns, bands, progress and displayed score anno
   }
  }
  const html=renderBoxScore(slate.games[0],card.games[0],sim,new Date());
- assert.ok(html.includes(`projection ${bookLine(sim.distributions!.total.mean)}`));
+ assert.match(html,new RegExp(`Projected total</p><p class="tile-value">${bookLine(sim.distributions!.total.mean)}<`));
  assert.equal(html.includes('Mid-CDF'),false);
  const p=card.games[0].players[0];
  const panel=renderPlayerPanel(slate.games[0],card.games[0],sim,p.athlete_id,'forecast');
@@ -63,10 +63,10 @@ test('all semantic theme text and probability colors clear 4.5:1 contrast',()=>{
  const contrast=(a:string,b:string)=>{const l=[lum(a),lum(b)].sort((x,y)=>x-y);return (l[1]+.05)/(l[0]+.05);};
  const vars=(block:string)=>Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[a-f0-9]{6})/g)].map(x=>[x[1],x[2]]));
  const dark=vars(css.match(/:root\s*{([^}]+)/)![1]),light={...dark,...vars(css.match(/html\[data-theme="light"\]\s*{([^}]+)/)![1])};
- for(const theme of [dark,light])for(const fg of ['text','muted','accent','blue'])for(const bg of ['bg','surface','card'])assert.ok(contrast(theme[fg],theme[bg])>=4.5,`${fg} ${bg} ${contrast(theme[fg],theme[bg])}`);
- for(const m of css.matchAll(/background:\s*(#[a-f0-9]{6}); color:\s*(#[a-f0-9]{6})/g))assert.ok(contrast(m[1],m[2])>=4.5,`tone ${m[1]}`);
- assert.ok(contrast('#00e5a0',dark['on-accent'])>=4.5);assert.ok(contrast('#ffd700',dark['on-accent'])>=4.5);
- assert.ok(contrast('#8a6a00',light.bg)>=4.5);
+ for(const theme of [dark,light]){
+  for(const fg of ['text','muted','accent','danger','gold','blue'])for(const bg of ['bg','surface','card','card-2'])assert.ok(contrast(theme[fg],theme[bg])>=4.5,`${fg} ${bg} ${contrast(theme[fg],theme[bg])}`);
+  assert.ok(contrast(theme['on-key'],theme.key)>=4.5,'the main button');
+ }
 });
 test('unreliable minute evidence remains PASS at different prices',()=>{
  const p=structuredClone(card.games[0].players.find(p=>p.minutes_weight===1)!);

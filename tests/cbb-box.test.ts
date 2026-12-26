@@ -131,7 +131,7 @@ test('the college basketball box score lays out the score, key numbers, charts, 
   const now = new Date('2026-12-05T18:00:00Z');
   const scheduled = plannedCard(now);
   const html = renderCbbBox(scheduled, playCbbGame(scheduled)!);
-  assert.match(html, /<button type="button" data-cbb-back>Back to games<\/button>/);
+  assert.match(html, /<button type="button" data-cbb-back>Back<\/button>/);
   assert.match(html, /class="scoreboard"/);
   for (const block of ['cbb-box-score', 'cbb-box-charts', 'cbb-box-lines', 'cbb-box-players']) assert.match(html, new RegExp(`data-block="${block}"`));
   const { document } = parseHTML(`<div id="root">${html}</div>`);
@@ -143,13 +143,13 @@ test('the college basketball box score lays out the score, key numbers, charts, 
   assert.equal(/odds|moneyline|sportsbook|10th|90th/i.test(html), false);
   const final = plannedCard(now, 'final');
   const finalHtml = renderCbbBox(final, playCbbGame(final)!);
-  assert.match(finalHtml, /Final: T1 70, T0 75/);
-  assert.match(finalHtml, /data-actual>Played 21</);
-  assert.match(finalHtml, /data-actual>Played 34</);
+  assert.match(finalHtml, /<p class="toolbar-sub">[^<]*, final T1 70, T0 75<\/p>/);
+  assert.match(finalHtml, /data-actual>had 21</);
+  assert.match(finalHtml, /data-actual>had 34</);
   assert.match(finalHtml, /Did not play/);
 });
 
-test('college basketball shows win chances, mean points, 5th–95th ranges and exact final frequencies', () => {
+test('college basketball shows win chances, mean points and 5th–95th ranges, and lists no final that is under 1% of games', () => {
   const card = plannedCard(new Date('2026-12-05T18:00:00Z'));
   const box = playCbbGame(card)!;
   const { raw, projection } = box.result;
@@ -171,13 +171,9 @@ test('college basketball shows win chances, mean points, 5th–95th ranges and e
     counts.set(pair, (counts.get(pair) ?? 0) + 1);
   });
   const highest = [...counts.values()].sort((a, b) => b - a).slice(0, 3);
-  const finals = [...document.querySelectorAll('.common-finals li')];
-  const scores = finals.map(row => row.querySelector('strong')!.textContent!);
-  assert.equal(new Set(scores).size, 3);
-  assert.deepEqual(scores.map(score => counts.get(score)), highest);
-  // A score occurring a few dozen times in 10,000 needs hundredths of a percent.
-  const chances = highest.map(n => `${(100 * n / projection.draws).toFixed(2)}%`);
-  assert.deepEqual(finals.map(row => row.querySelector('span')?.textContent), chances);
+  // The likeliest college score is a few dozen games in 10,000, too few to be worth naming.
+  assert.ok(highest[0]! / projection.draws < 0.01);
+  assert.equal(document.querySelectorAll('.common-finals li').length, 0);
 });
 
 test('a side seen in too few box scores shows no player lines', () => {
@@ -214,10 +210,10 @@ test('the college basketball player sheet reads a line against the draws he play
   assert.equal(form.market, 'pts');
   assert.match(form.line, /\.5$/);
   const html = renderCbbPlayerPanel(card, box, player.id, 'props', { ...form, odds: '-110' });
-  assert.match(html, /Prop Analyzer/);
+  assert.match(html, /aria-selected="true">Check a line</);
   for (const market of ['pts', 'reb', 'ast', 'tpm', 'pra', 'min']) assert.match(html, new RegExp(`data-cbb-market="${market}"`));
-  assert.match(html, /Break-even/);
-  assert.match(renderCbbPropResults(box, found, { ...form, line: '' }), /Add a line/);
+  assert.match(html, /<dt>The price needs<\/dt><dd>52%<\/dd>/);
+  assert.match(renderCbbPropResults(box, found, { ...form, line: '' }), /Type a line to see the over and under\./);
   assert.match(renderCbbPlayerPanel(card, box, 'nobody', 'forecast', form), /This player is not in the data/);
 });
 
@@ -226,11 +222,11 @@ test('a college basketball card with a plan gets the Simulate button; a broken p
   const planned = renderCbbSlate(parseCbbSlate(JSON.stringify(slateWith(plannedCard(now), now)))!, now);
   assert.match(planned, /<div class="card-actions"><button type="button" data-cbb-simulate="c1">Simulate<\/button><\/div>/);
   assert.doesNotMatch(planned, /feed-proj-score/);
-  assert.doesNotMatch(planned, /Baseline/);
+  assert.doesNotMatch(planned, /not checked against results/);
   const baseline = slateWith(plannedCard(now), now);
   baseline.model = { ...baseline.model, fitted: false };
   const unchecked = renderCbbSlate(parseCbbSlate(JSON.stringify(baseline))!, now);
-  assert.match(unchecked, /data-state="baseline">Baseline</, 'a forecast from an unchecked model is labelled');
+  assert.match(unchecked, /Early model, not checked against results yet/, 'a forecast from an unchecked model is labelled');
   assert.match(unchecked, /data-cbb-simulate="c1"/, 'and still offered');
   const older = slateWith(plannedCard(now), now);
   delete older.games[0]!.sim!.plan;
@@ -315,7 +311,7 @@ test('Simulate on a college basketball card opens its box score in place of the 
     assert.ok(name, 'each row name is a button');
     name.click();
     assert.equal(frame.hidden, false);
-    assert.match(frame.innerHTML, /Expected line/);
+    assert.match(frame.innerHTML, /<h3>Projection<\/h3>/);
     assert.ok(frame.querySelector('[data-block="cbb-panel-charts"] svg'), 'the forecast draws his distribution');
     frame.querySelector<HTMLButtonElement>('[data-panel-tab="props"]')!.click();
     assert.equal(frame.querySelector<HTMLElement>('[data-panel-view="props"]')!.hidden, false);
@@ -326,7 +322,7 @@ test('Simulate on a college basketball card opens its box score in place of the 
     const odds = frame.querySelector<HTMLInputElement>('[data-cbb-prop-odds]')!;
     odds.value = '-110';
     odds.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(frame.querySelector('[data-cbb-prop-results]')?.textContent ?? '', /Break-even\s*52%/);
+    assert.match(frame.querySelector('[data-cbb-prop-results]')?.textContent ?? '', /The price needs\s*52%/);
     frame.querySelector<HTMLButtonElement>('button[data-cbb-market="reb"]')!.click();
     assert.equal(frame.querySelector('button[data-cbb-market="reb"]')?.getAttribute('aria-pressed'), 'true');
     assert.match(frame.querySelector<HTMLInputElement>('[data-cbb-prop-line]')?.value ?? '', /\.5$/);
@@ -338,7 +334,7 @@ test('Simulate on a college basketball card opens its box score in place of the 
     const total = document.querySelector<HTMLInputElement>('#boxscore input[data-game-line="total"]')!;
     total.value = '140.5';
     total.dispatchEvent(new window.Event('input', { bubbles: true }));
-    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /Above \d+%; below \d+%/);
+    assert.match(document.querySelector('#boxscore [data-line-result="total"]')?.textContent ?? '', /^Over \d+%, under \d+%/);
 
     document.querySelector<HTMLButtonElement>('[data-cbb-back]')!.click();
     await settle();

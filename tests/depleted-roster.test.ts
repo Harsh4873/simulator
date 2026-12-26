@@ -70,8 +70,8 @@ test('a team with no listed players is catchable and does not disable the rest o
   game.simulation_error=rosterIssue(game)!.message;copy.games[0]=game;
   validateGeneration(slate,copy);
   const html=renderSlate(slate,copy,new Date(copy.generated_at!));
-  assert.match(html,/fewer than five eligible players/);
-  assert.match(html,/disabled/);
+  assert.match(html,/ has fewer than five players available, so this game can’t be simulated/);
+  assert.equal(html.includes(`data-event="${copy.games[0].event_id}"`),false,'it has no Simulate button');
   assert.ok(html.includes('>Simulate</button>'));
   copy.games[0].players[0].fga_per_min=NaN;
   assert.throws(()=>validateGeneration(slate,copy),/Invalid fga_per_min/);
