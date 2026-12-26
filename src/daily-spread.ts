@@ -105,12 +105,12 @@ export function bestSpreadOffer(game: SpreadGame, margins: readonly number[], qu
 }
 
 const NBA_RELEASED = 'The simulated margins have passed their release checks against settled games.';
-const NBA_UNRELEASED = 'Not a qualified pick: spread leans are not graded against results yet, and the simulated margins have not passed their release checks.';
+const NBA_UNRELEASED = 'Not a qualified pick: the simulated margins have not passed their release checks.';
 
 /** The NBA game's best spread, from the same draws as its box score. */
 export function dailySpreadForGame(game: SlateGame, card: RateCard, sim: Pick<Simulation, 'awayTotals' | 'homeTotals' | 'margins'>, now: Date): DailyOffer | null {
   if (!upcomingToday(game, now) || !game.spread_quotes?.length || !card.generated_at || Date.parse(card.generated_at) > now.getTime()) return null;
-  // Spread leans have no graded record, so until the margins pass their release checks a qualified spread is an unproven edge.
+  // Until the margins pass their release checks a qualified spread is an unproven edge.
   const released = calibrationIssue(card.calibration, card.model_version ?? '', 'spread', card.source_cutoff ?? card.generated_at) === null;
   return bestSpreadOffer(
     { eventId: game.event_id, start: game.start_time, home: game.home, away: game.away },

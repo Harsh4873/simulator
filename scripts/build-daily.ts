@@ -3,17 +3,18 @@
 // wrote. NFL spreads are read from the NFL scoreboard here, because the NFL slate carries no prices. The NHL and college
 // basketball slate builders leave today's simulated margins and current spreads in data/daily-lines. Each day's posted picks are kept in
 // data/daily-ledger/<date>.json, and public/data/daily.json carries the slate's two days of picks and the record over every day.
+// data/daily-ledger/spread-test.json keeps the simulation's side of every NBA game beside them, posted or not.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chicagoDate, shiftChicagoDate } from '../src/date.ts';
 import {
-  DAILY_CATEGORIES, dailyFile, emptyDay, openSlots, parseDailyDay, postDailyPicks, serializeDailyDay, settleDailyPicks, stamp,
-  type DailyCategory, type DailyFile, type DailyFinal, type DailyLedgerDay, type PostedDailyPick,
+  DAILY_CATEGORIES, DAILY_SLOTS, dailyFile, emptyDay, openSlots, parseDailyDay, postDailyPicks, serializeDailyDay, settleDailyPicks, stamp,
+  type DailyCategory, type DailyFile, type DailyFinal, type DailyLedgerDay, type DailySlots, type PostedDailyPick,
 } from '../src/daily-ledger.ts';
 import { dailyLineSpread, dailyLinesPath, dailyNhlProp, parseDailyLines, type DailyLinesFile, type LineLeague } from '../src/daily-lines.ts';
 import { dailyNflSpreadForGame } from '../src/daily-nfl.ts';
-import { nflUpcomingToday, upcomingToday, type DailyOffer } from '../src/daily-price.ts';
+import { currentDailyPrice, nflUpcomingToday, upcomingToday, type DailyOffer } from '../src/daily-price.ts';
 import { dailyPropForGame, dailyPropOffer } from '../src/daily-prop.ts';
 import { dailySpreadForGame } from '../src/daily-spread.ts';
 import { parseFeedSlate, type FeedGame } from '../src/feed.ts';
@@ -23,6 +24,8 @@ import { parsePicksFile, type PicksFile } from '../src/picks.ts';
 import { parsePublishedPropCalibration } from '../src/prop-calibration.ts';
 import { gameSeed } from '../src/rng.ts';
 import { ITERATIONS, simulate, type Simulation } from '../src/simulate.ts';
+import { marginsOf } from '../src/boxscore.ts';
+import { isSpreadTestRow, spreadTestRow, spreadTestSummary, updateSpreadTest, type SpreadTestRow } from '../src/spread-test.ts';
 import { pregameSpreadQuotes, type PregameQuotes } from '../src/spread-quotes.ts';
 import type { RateCard, RateGame, Slate } from '../src/types.ts';
 
@@ -49,6 +52,10 @@ export interface DailyInput {
   finals: ReadonlyMap<string, DailyFinal>;
   /** Every ledger day, by date. Updated in place. */
   days: Map<string, DailyLedgerDay>;
+  /** The every-game NBA spread test so far. */
+  spreadTest?: readonly SpreadTestRow[];
+  /** How many picks each category may keep open; the published limits unless a test sets its own. */
+  slots?: DailySlots;
   now: Date;
   /** Draws a game with the seed and draw count the page uses. */
   draw?: (rate: RateGame) => Simulation;
@@ -63,25 +70,29 @@ export interface DailyInput {
 }
 
 /** Pure step: posts what each category needs, grades what has finished, and builds the published file. */
-export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; settled: number; changed: string[]; file: DailyFile } {
+export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; settled: number; changed: string[]; file: DailyFile; spreadTest: SpreadTestRow[] } {
   const { slate, card, picks, calibration, events, finals, days, now } = input;
+  const slots = input.slots ?? DAILY_SLOTS;
   const draw = input.draw ?? ((rate: RateGame) => simulate(rate, gameSeed(rate, card.generated_at), ITERATIONS));
   const today = chicagoDate(now);
   const before = new Map([...days].map(([date, day]) => [date, serializeDailyDay(day)]));
   const day = days.get(today) ?? emptyDay(today);
-  const needed = DAILY_CATEGORIES.filter((category) => openSlots(day, category, now) > 0);
+  const needed = DAILY_CATEGORIES.filter((category) => openSlots(day, category, now, slots) > 0);
   const taken = (category: DailyCategory) => new Set(day.picks.filter((pick) => pick.category === category).map((pick) => pick.eventId));
   const candidates: Record<DailyCategory, DailyOffer[]> = { prop: [], spread: [], nfl_spread: [], nhl_spread: [], cbb_spread: [], nhl_prop: [] };
   const nbaNeeded = needed.filter((category) => category === 'spread' || category === 'prop');
-  if (nbaNeeded.length && slate.date === today) {
+  const reads: SpreadTestRow[] = [];
+  if (slate.date === today) {
     const takenBy = new Map(nbaNeeded.map((category) => [category, taken(category)]));
     for (const game of slate.games) {
       if (!upcomingToday(game, now)) continue;
-      // Only a game that could still be posted in some category is drawn.
       const wanted = nbaNeeded.filter((category) => !takenBy.get(category)!.has(game.event_id));
       const rate = card.games.find((item) => item.event_id === game.event_id);
-      if (!wanted.length || !rate || rate.simulation_error) continue;
+      const quote = game.spread_quotes?.find((item) => currentDailyPrice(item.captured_at, game.start_time, now));
+      if ((!wanted.length && !quote) || !rate || rate.simulation_error) continue;
       const simulation = draw(rate);
+      const read = quote ? spreadTestRow(game, marginsOf(simulation), quote, card.model_version ?? '', now) : null;
+      if (read) reads.push(read);
       if (wanted.includes('spread')) {
         const spread = dailySpreadForGame(game, card, simulation, now);
         if (spread) candidates.spread.push(spread);
@@ -122,11 +133,14 @@ export function buildDaily(input: DailyInput): { posted: PostedDailyPick[]; sett
       if (offer) candidates.nhl_prop.push(offer);
     }
   }
-  const posted = postDailyPicks(day, candidates, now);
+  const posted = postDailyPicks(day, candidates, now, slots);
   if (posted.length) days.set(today, day);
   const settled = settleDailyPicks(days.values(), finals, events, now, input.nhlBoxes);
   const changed = [...days.keys()].filter((date) => before.get(date) !== serializeDailyDay(days.get(date)!)).sort();
-  return { posted, settled, changed, file: dailyFile(days, [shiftChicagoDate(today, -1), today], now) };
+  const margins = new Map([...events.values()].map((event) => [event.event_id, event.home_pts - event.away_pts]));
+  for (const [id, final] of finals) margins.set(id, final.home - final.away);
+  const spreadTest = updateSpreadTest(input.spreadTest ?? [], reads, margins, now);
+  return { posted, settled, changed, spreadTest, file: dailyFile(days, [shiftChicagoDate(today, -1), today], now, spreadTestSummary(spreadTest)) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -252,7 +266,11 @@ async function main(): Promise<void> {
   const events = new Map((cache.events ?? []).map((event) => [event.event_id, event]));
   const ledgerDir = join(root, 'data/daily-ledger');
   const days = readDays(ledgerDir);
+  const testPath = join(ledgerDir, 'spread-test.json');
+  const testText = existsSync(testPath) ? readFileSync(testPath, 'utf8') : '';
+  const spreadTest = testText ? (JSON.parse(testText) as { rows: unknown[] }).rows.filter(isSpreadTestRow) : [];
   const nbaDates = new Set(pendingSpreadDates(days.values(), now));
+  for (const row of spreadTest) if (row.margin === undefined && Date.parse(row.tip) < now.getTime()) nbaDates.add(row.date);
   for (const day of days.values()) {
     if (day.picks.some(p => p.category === 'prop' && !p.result && Date.parse(p.tip) < now.getTime())) nbaDates.add(day.date);
   }
@@ -267,9 +285,11 @@ async function main(): Promise<void> {
   const nfl = { games: nflGames, quotes: nflWanted ? await fetchNflQuotes(today, now) : new Map<string, PregameQuotes>() };
   const lines = { nhl: parseDailyLines(optional(dailyLinesPath('nhl')), 'nhl'), cbb: parseDailyLines(optional(dailyLinesPath('cbb')), 'cbb') };
   const nhlBoxes = nhlBoxesOf(optional('data/nhl-cache.json'));
-  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl, lines, nhlBoxes });
+  const result = buildDaily({ slate, card, picks, calibration, events, finals, days, now, nfl, lines, nhlBoxes, spreadTest });
   mkdirSync(ledgerDir, { recursive: true });
   for (const date of result.changed) writeFileSync(join(ledgerDir, `${date}.json`), serializeDailyDay(days.get(date)!));
+  const nextTest = `${JSON.stringify({ rows: result.spreadTest })}\n`.replaceAll('},{"event_id"', '},\n{"event_id"');
+  if (nextTest !== testText) writeFileSync(testPath, nextTest);
   const publishedPath = join(root, 'public/data/daily.json');
   const text = publishedText(result.file, existsSync(publishedPath) ? readFileSync(publishedPath, 'utf8') : null);
   if (text) writeFileSync(publishedPath, text);

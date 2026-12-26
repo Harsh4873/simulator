@@ -5,7 +5,7 @@ import { buildPicks } from '../scripts/build-picks.ts';
 import type { BookLine } from '../src/book-lines.ts';
 import { dailyPropForGame, dailyPropOffer, unprovenEvidence, withinDailyPropOdds, type DailyPropPick } from '../src/daily-prop.ts';
 import { compareOffers, isDailyOffer } from '../src/daily-price.ts';
-import { emptyDay, postDailyPicks } from '../src/daily-ledger.ts';
+import { DAILY_SLOTS, emptyDay, postDailyPicks } from '../src/daily-ledger.ts';
 import { parsePicksFile } from '../src/picks.ts';
 import { parsePublishedPropCalibration, type PropCalibrationArtifact } from '../src/prop-calibration.ts';
 import type { RateCard, Slate } from '../src/types.ts';
@@ -13,6 +13,8 @@ import type { RateCard, Slate } from '../src/types.ts';
 const source = JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/rate-card.json', 'utf8')) as RateCard;
 const slate = JSON.parse(readFileSync('tests/fixtures/generation-2026-11-02/slate.json', 'utf8')) as Slate;
 const at = '2026-11-02T18:00:00Z';
+/** Prop picks stopped on December 25, 2026. These keep two slots open to test how they would post. */
+const SLOTS = { ...DAILY_SLOTS, prop: 2 };
 const now = new Date('2026-11-02T18:20:00Z');
 const rate = source.games[0];
 const game = { ...slate.games.find(g => g.event_id === rate.event_id)!, date: '2026-11-02', start_time: '2026-11-02T22:00:00Z', completed: false, status_state: 'pre' };
@@ -64,10 +66,9 @@ test('daily prop requires the current card, a pre-tip quote, current calibration
   assert.equal(select({ ...picks, model_hash: 'other' }), null);
   assert.equal(select({ ...picks, generated_at: null }), null);
   assert.equal(select(build([{ ...offer, priced_at: '2026-11-02T18:45:00Z' }])), null);
-  // A price stays current for six hours, then the offer drops even before the tip.
-  const lateTip = { ...game, start_time: '2026-11-03T03:00:00Z' };
-  assert.ok(select(picks, new Date('2026-11-03T00:00:00Z'), lateTip));
-  assert.equal(select(picks, new Date('2026-11-03T00:00:01Z'), lateTip), null);
+  // A price stays current for 45 minutes, then the offer drops even before the tip.
+  assert.ok(select(picks, new Date('2026-11-02T18:45:00Z')));
+  assert.equal(select(picks, new Date('2026-11-02T18:45:01Z')), null);
   assert.equal(select(picks, now, { ...game, status_state: 'in' }), null);
   assert.equal(select(picks, new Date(game.start_time)), null);
   assert.equal(select(picks, now, { ...game, date: '2026-11-01' }), null);
@@ -146,8 +147,8 @@ test('an unproven edge still needs every other check, never becomes a bet, and n
   const edge = { ...dailyPropOffer(select()!), expectedReturn: 0.4 };
   const qualified = { ...dailyPropOffer(dailyPropForGame(game, rate, simulation, build([offer]), card, calibration, now)!), eventId: 'other', expectedReturn: 0.02 };
   assert.ok(compareOffers(qualified, edge) < 0);
-  assert.deepEqual(postDailyPicks(emptyDay(game.date), { prop: [edge, qualified], spread: [] }, now).map((pick) => pick.grade), ['LEAN', 'EDGE']);
-  assert.deepEqual(postDailyPicks(emptyDay(game.date), { prop: [edge], spread: [] }, now).map((pick) => [pick.grade, pick.settle]),
+  assert.deepEqual(postDailyPicks(emptyDay(game.date), { prop: [edge, qualified], spread: [] }, now, SLOTS).map((pick) => pick.grade), ['LEAN', 'EDGE']);
+  assert.deepEqual(postDailyPicks(emptyDay(game.date), { prop: [edge], spread: [] }, now, SLOTS).map((pick) => [pick.grade, pick.settle]),
     [['EDGE', { kind: 'prop', athlete_id: player.athlete_id, market: 'pts', side: 'over', line: 15 }]]);
 });
 
@@ -170,7 +171,7 @@ test('below the edge bar a prop that returns money at its price is still posted 
   const thinOffer = dailyPropOffer(thin);
   const topOffer = { ...thinOffer, eventId: 'older', grade: 'TOP' as const, rank: thinOffer.rank - 0.01, expectedReturn: -0.02, modelProbability: thinOffer.breakEven - 0.01 };
   assert.equal(lean.grade, 'LEAN');
-  const post = (props: ReturnType<typeof dailyPropOffer>[]) => postDailyPicks(emptyDay(game.date), { prop: props, spread: [] }, now)[0]?.grade;
+  const post = (props: ReturnType<typeof dailyPropOffer>[]) => postDailyPicks(emptyDay(game.date), { prop: props, spread: [] }, now, SLOTS)[0]?.grade;
   assert.equal(post([topOffer, thinOffer, lean]), 'LEAN');
   assert.equal(post([topOffer, { ...thinOffer, expectedReturn: 0.001 }]), 'THIN');
   assert.equal(post([{ ...topOffer, rank: thinOffer.rank + 0.01 }, thinOffer]), 'TOP');
@@ -211,5 +212,5 @@ test('a prop is priced from -250 to +200 and always on the side the simulation f
   // Of two props below the bar, the one the simulation favors more is posted, even at a lower expected return.
   const strong = { ...dailyPropOffer(at(-110, -110)!), grade: 'TOP' as const, expectedReturn: -0.01, rank: 0.12 };
   const longer = { ...strong, eventId: 'other', expectedReturn: 0.02, rank: 0.03 };
-  assert.equal(postDailyPicks(emptyDay(game.date), { prop: [longer, strong] }, now)[0].eventId, strong.eventId);
+  assert.equal(postDailyPicks(emptyDay(game.date), { prop: [longer, strong] }, now, SLOTS)[0].eventId, strong.eventId);
 });

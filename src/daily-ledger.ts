@@ -13,6 +13,7 @@ import type { FeedGame } from './feed.ts';
 import type { ParsedPlayerGame } from './parse-summary.ts';
 import { boxValue, type GradingEvent } from './pick-ledger.ts';
 import { profitPerStake } from './props.ts';
+import { isSpreadTestSummary, type SpreadTestSummary } from './spread-test.ts';
 import type { Slate } from './types.ts';
 
 /**
@@ -88,6 +89,8 @@ export interface DailyFile {
   built_at: string;
   picks: PostedDailyPick[];
   record: DailyRecord;
+  /** The simulation's side of every NBA game, posted or not (see spread-test.ts). */
+  spread_test?: SpreadTestSummary;
 }
 
 export interface DailyFinal {
@@ -107,10 +110,19 @@ export function emptyDay(date: string): DailyLedgerDay {
 }
 
 /**
- * How many picks a category keeps open at once. Player props keep two, from different games, so a day with two priced
- * games always has at least two; each spread category keeps one.
+ * How many picks a category keeps open at once. NBA spreads post every game that clears its price, because they are the
+ * one market where the simulation is ahead over every game played (see spread-test.ts); the NFL and college keep one.
+ * Player props and hockey stopped on December 25, 2026: see STOPPED_NOTE.
  */
-export const DAILY_SLOTS: Readonly<Record<DailyCategory, number>> = { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1, nhl_prop: 1 };
+export type DailySlots = Readonly<Record<DailyCategory, number>>;
+export const DAILY_SLOTS: DailySlots = { spread: 15, prop: 0, nfl_spread: 1, nhl_spread: 0, cbb_spread: 1, nhl_prop: 0 };
+
+/** Why a category no longer posts. Its record stays up. */
+export const STOPPED_NOTE: Readonly<Partial<Record<DailyCategory, string>>> = {
+  prop: 'Player prop picks stopped on Dec 25. Checked against an exchange’s price on 55,778 player lines this season, the simulation knew nothing the price didn’t.',
+  nhl_spread: 'Puck line picks stopped on Dec 25. They were losing, and nothing in the model beat the price.',
+  nhl_prop: 'NHL prop picks stopped on Dec 25. The model gave them a 60% chance and they hit 44% of the time.',
+};
 
 /** The category's picks whose games have not tipped yet. */
 export function openPicks(day: DailyLedgerDay, category: DailyCategory, now: Date): PostedDailyPick[] {
@@ -123,8 +135,8 @@ export function openPick(day: DailyLedgerDay, category: DailyCategory, now: Date
 }
 
 /** How many more picks the category can post now. */
-export function openSlots(day: DailyLedgerDay, category: DailyCategory, now: Date): number {
-  return Math.max(0, DAILY_SLOTS[category] - openPicks(day, category, now).length);
+export function openSlots(day: DailyLedgerDay, category: DailyCategory, now: Date, slots: DailySlots = DAILY_SLOTS): number {
+  return Math.max(0, slots[category] - openPicks(day, category, now).length);
 }
 
 function posted(offer: DailyOffer & { settle: DailySettle }, category: DailyCategory, date: string, now: Date): PostedDailyPick {
@@ -139,10 +151,12 @@ function posted(offer: DailyOffer & { settle: DailySettle }, category: DailyCate
  * Fills each category's open slots with its best candidates, one per game. A game already posted in a category is not
  * posted in it again the same day. Returns what it posted.
  */
-export function postDailyPicks(day: DailyLedgerDay, candidates: Readonly<Partial<Record<DailyCategory, readonly DailyOffer[]>>>, now: Date): PostedDailyPick[] {
+export function postDailyPicks(
+  day: DailyLedgerDay, candidates: Readonly<Partial<Record<DailyCategory, readonly DailyOffer[]>>>, now: Date, allowed: DailySlots = DAILY_SLOTS,
+): PostedDailyPick[] {
   const added: PostedDailyPick[] = [];
   for (const category of DAILY_CATEGORIES) {
-    let slots = openSlots(day, category, now);
+    let slots = openSlots(day, category, now, allowed);
     if (!slots) continue;
     const taken = new Set(day.picks.filter((pick) => pick.category === category).map((pick) => pick.eventId));
     const ranked = (candidates[category] ?? [])
@@ -318,16 +332,19 @@ export function parseDailyFile(text: string): DailyFile | null {
         !(record.from === null || typeof record.from === 'string')) return null;
     // A file written before a league's spreads were posted has no line for them.
     const later = Object.fromEntries(LATER_CATEGORIES.map((category) => [category, record[category] ?? emptyLine()]));
-    return { schema_version: 1, built_at: file.built_at, picks: file.picks.filter(isPostedPick), record: { ...record, ...later } };
+    return {
+      schema_version: 1, built_at: file.built_at, picks: file.picks.filter(isPostedPick), record: { ...record, ...later },
+      ...(isSpreadTestSummary(file.spread_test) ? { spread_test: file.spread_test } : {}),
+    };
   } catch {
     return null;
   }
 }
 
 /** The published file: the picks of the two slate days, oldest first, and the record over every day. */
-export function dailyFile(days: ReadonlyMap<string, DailyLedgerDay>, dates: readonly string[], now: Date): DailyFile {
+export function dailyFile(days: ReadonlyMap<string, DailyLedgerDay>, dates: readonly string[], now: Date, test?: SpreadTestSummary): DailyFile {
   const picks = [...new Set(dates)].sort().flatMap((date) => days.get(date)?.picks ?? []);
-  return { schema_version: 1, built_at: stamp(now), picks, record: dailyRecord(days.values()) };
+  return { schema_version: 1, built_at: stamp(now), picks, record: dailyRecord(days.values()), ...(test ? { spread_test: test } : {}) };
 }
 
 /** Where a posted pick stands for a viewer: still to tip, playing, waiting on its final, or graded. */
@@ -358,6 +375,8 @@ export interface DailyPanelState {
   yesterday: DailyPanelPick[];
   /** Why the category has no pick today, or when its next one posts. */
   notes: string[];
+  /** NBA spreads only: the record over every game, picked or not. */
+  test?: SpreadTestSummary;
 }
 
 function unavailable(category: DailyCategory): DailyPanelState {
@@ -382,12 +401,14 @@ export function dailyPanelState(file: DailyFile | null, slate: Slate, picks: Dai
   const { today, yesterday } = categoryPicks(file, category, now);
   const upcoming = slate.games.filter((game) => upcomingToday(game, now));
   const notes: string[] = [];
-  if (upcoming.length && !today.some((pick) => pick.state === 'open')) {
+  const stopped = STOPPED_NOTE[category];
+  if (stopped) notes.push(stopped);
+  else if (upcoming.length && !today.some((pick) => pick.state === 'open')) {
     const label = category === 'prop' ? 'player prop' : 'spread';
     if (today.length) notes.push(`Another ${label} posts if a later game qualifies.`);
     else notes.push(category === 'prop' ? propNote(picks, upcoming, now) : spreadNote(upcoming, now));
   }
-  return { status: 'open', category, record: file.record[category], today, yesterday, notes };
+  return { status: 'open', category, record: file.record[category], today, yesterday, notes, ...(category === 'spread' && file.spread_test ? { test: file.spread_test } : {}) };
 }
 
 function gameDay(iso: string): string {
@@ -411,7 +432,9 @@ export function leagueDailyPanelState(
   const { name, start, bet, price } = LEAGUE[category];
   const { today, yesterday } = categoryPicks(file, category, now);
   const notes: string[] = [];
-  if (!today.some((pick) => pick.state === 'open')) {
+  const stopped = STOPPED_NOTE[category];
+  if (stopped) notes.push(stopped);
+  else if (!today.some((pick) => pick.state === 'open')) {
     if (games.some((game) => nflUpcomingToday(game, now))) {
       notes.push(today.length
         ? `Another ${name} ${bet} posts if a later game has a ${price}.`

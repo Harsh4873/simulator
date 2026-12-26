@@ -14,8 +14,10 @@ import { americanBreakEven } from './props.ts';
  *   alone scored best).
  * - NHL puck line: 22 graded games fit 0. Too few to set it to nothing, so it takes the floor used for unproven team
  *   markets, 0.15.
- * Not fitted, for want of an archive of two-sided prices beside the simulation: NBA spreads 0.35 (the one daily lane
- * ahead of its prices, 16-11), NFL spreads 0.25, college basketball spreads 0.2.
+ * NBA spreads 0.35: over the 382 games from 2026-10-30 to 2026-12-25 the side of the forecast published before the tip
+ * went 203-179, ahead of a -110 price but not by enough to raise the weight. spread-test.ts keeps the count.
+ * Not fitted, for want of an archive of two-sided prices beside the simulation: NFL spreads 0.25, college basketball
+ * spreads 0.2.
  */
 export const MODEL_WEIGHT = {
   nba_spread: 0.35,

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DAILY_SLOTS, dailyFile, dailyPanelState, dailyRecord, emptyDay, openPick, openSlots, parseDailyDay, parseDailyFile, pickState, postDailyPicks,
-  serializeDailyDay, settleDailyPick, settleDailyPicks, type DailyLedgerDay, type PostedDailyPick,
+  serializeDailyDay, settleDailyPick, settleDailyPicks, STOPPED_NOTE, type DailyLedgerDay, type DailySlots, type PostedDailyPick,
 } from '../src/daily-ledger.ts';
 import type { DailyOffer } from '../src/daily-price.ts';
 import type { CompletedEvent } from '../src/parse-summary.ts';
@@ -14,6 +14,8 @@ import { buildDaily, finalsFromScoreboard, pendingSpreadDates, publishedText, re
 import type { RateCard, Slate, SpreadQuote } from '../src/types.ts';
 
 const date = '2026-11-25';
+/** Every category open, to test how picks are posted; DAILY_SLOTS says which ones the site posts. */
+const SLOTS: DailySlots = { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1, nhl_prop: 1 };
 const offer = (eventId: string, team: string, tip: string, expectedReturn: number, changes: Partial<DailyOffer> = {}): DailyOffer => ({
   eventId, title: `${team} +3.5`, projectionLabel: 'Model spread', matchup: `${team.slice(0, 3).toUpperCase()} at HOM`, tip,
   pricedAt: '2026-11-25T06:05:00Z', book: 'DraftKings', odds: -110, modelProbability: 0.6, breakEven: 110 / 210, expectedReturn, grade: 'EDGE',
@@ -26,14 +28,14 @@ const grizzlies = offer('401909321', 'Memphis Grizzlies', '2026-11-26T01:00:00Z'
 test('a posted pick stays up until its game tips, then the next game\'s best pick is posted, and both are kept', () => {
   const day = emptyDay(date);
   // 12:05 AM: the Bulls are the best spread on the slate and are posted.
-  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [wolves, bulls, grizzlies] }, new Date('2026-11-25T06:05:00Z')).map((pick) => pick.title), ['Chicago Bulls +3.5']);
+  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [wolves, bulls, grizzlies] }, new Date('2026-11-25T06:05:00Z'), SLOTS).map((pick) => pick.title), ['Chicago Bulls +3.5']);
   // 5:30 PM: a better price elsewhere does not replace a pick that is still open, and nothing is posted twice.
-  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [{ ...wolves, expectedReturn: 0.5 }, bulls] }, new Date('2026-11-25T23:30:00Z')), []);
+  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [{ ...wolves, expectedReturn: 0.5 }, bulls] }, new Date('2026-11-25T23:30:00Z'), SLOTS), []);
   assert.equal(openPick(day, 'spread', new Date('2026-11-25T23:59:59Z'))?.eventId, bulls.eventId);
   // 6:00 PM: the Bulls tip. The best game still to play is posted next; the Bulls stay on the day and keep counting.
   const tipped = new Date('2026-11-26T00:00:00Z');
   assert.equal(openPick(day, 'spread', tipped), null);
-  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [bulls, grizzlies, wolves] }, tipped).map((pick) => pick.title), ['Minnesota Timberwolves +2.5']);
+  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [bulls, grizzlies, wolves] }, tipped, SLOTS).map((pick) => pick.title), ['Minnesota Timberwolves +2.5']);
   assert.deepEqual(day.picks.map((pick) => [pick.title, pick.posted_at]), [
     ['Chicago Bulls +3.5', '2026-11-25T06:05:00Z'],
     ['Minnesota Timberwolves +2.5', '2026-11-26T00:00:00Z'],
@@ -43,9 +45,9 @@ test('a posted pick stays up until its game tips, then the next game\'s best pic
   assert.equal(dailyRecord([day]).spread.pending, 2);
   // A game is posted once a category, a tipped game is never posted, and an offer that cannot be graded is not posted.
   const later = new Date('2026-11-26T00:30:00Z');
-  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [wolves, bulls] }, later), []);
-  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [], spread: [{ ...grizzlies, settle: undefined }] }, later), []);
-  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [grizzlies], spread: [] }, later), [], 'a spread is never posted as a prop');
+  assert.deepEqual(postDailyPicks(day, { prop: [], spread: [wolves, bulls] }, later, SLOTS), []);
+  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [], spread: [{ ...grizzlies, settle: undefined }] }, later, SLOTS), []);
+  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [grizzlies], spread: [] }, later, SLOTS), [], 'a spread is never posted as a prop');
 });
 
 const spreadPick = (changes: Partial<PostedDailyPick> = {}): PostedDailyPick => ({ ...bulls, category: 'spread', date, posted_at: '2026-11-25T06:05:00Z', settle: bulls.settle!, ...changes });
@@ -147,13 +149,8 @@ test('each tab shows its own picks together with where each stands, yesterday\'s
   // Projections: only the player props and their record, so none of the spreads above.
   const props = projections('2026-11-26T00:10:00Z');
   assert.deepEqual([props.today, props.yesterday, props.record], [[], [], file.record.prop]);
-  assert.deepEqual(props.notes, ['No prop lines yet for today’s remaining games.']);
-  const lines = { '9': [['1', 'pts', 15.5, -110, -110, '2026-11-25T22:00:00Z']] } as never;
-  const calibration = { points: { method: 'temperature', fitted_through: '2026-11-24', validated_through: '2026-11-25', ece: 0.01, status: 'fitted' as const, w: 0.2 } };
-  assert.deepEqual(dailyPanelState(file, slate, { lines, calibration }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No prop is worth a pick yet today.']);
-  // A new simulation family starts without a current map, and every posted prop needs one.
-  assert.deepEqual(dailyPanelState(file, slate, { lines }, new Date('2026-11-26T00:10:00Z'), 'prop').notes, ['No prop picks yet. The model is still being checked against finished games.']);
-  assert.deepEqual(projections('2026-11-26T03:10:00Z').notes, []);
+  assert.deepEqual(props.notes, [STOPPED_NOTE.prop]);
+  assert.deepEqual(projections('2026-11-26T03:10:00Z').notes, [STOPPED_NOTE.prop], 'a stopped category says so all day');
 
   assert.equal(pickState(posted[0], new Date('2026-11-26T03:00:01Z')), 'awaiting');
   assert.deepEqual(dailyPanelState(null, slate, null, now, 'prop'), { status: 'unavailable', category: 'prop', record: null, today: [], yesterday: [], notes: [] });
@@ -176,7 +173,7 @@ test('the refresh step posts, grades and publishes, draws only what it could pos
     return { margins, awayTotals: [], homeTotals: [], playerDraws: new Map() } as never;
   };
   const days = new Map<string, DailyLedgerDay>();
-  const first = buildDaily({ slate, card: pregame, picks: null, calibration: null, events: new Map(), finals: new Map(), days, now: clock, draw });
+  const first = buildDaily({ slate, card: pregame, picks: null, calibration: null, events: new Map(), finals: new Map(), days, now: clock, draw, slots: SLOTS });
   assert.equal(first.posted.length, 1);
   assert.equal(first.posted[0].category, 'spread');
   assert.equal(first.posted[0].eventId, games[0].event_id, 'equal offers go to the earlier tip');
@@ -184,13 +181,13 @@ test('the refresh step posts, grades and publishes, draws only what it could pos
   assert.deepEqual(drawn, games.map((game) => game.event_id));
   // The spread is open, so the next run draws games only to look for a prop.
   drawn.length = 0;
-  const second = buildDaily({ slate, card: pregame, picks: null, calibration: null, events: new Map(), finals: new Map(), days, now: new Date('2026-11-02T23:00:00Z'), draw });
+  const second = buildDaily({ slate, card: pregame, picks: null, calibration: null, events: new Map(), finals: new Map(), days, now: new Date('2026-11-02T23:00:00Z'), draw, slots: SLOTS });
   assert.deepEqual([second.posted.length, second.changed.length], [0, 0]);
   assert.equal(drawn.length, 2);
   // After both tips and the finals, the day is graded and published with its record.
   const finals = new Map(games.map((game) => [game.event_id, { home: 105, away: 100 }]));
   const late = buildDaily({ slate: { ...slate, games: games.map((game) => ({ ...game, status_state: 'post', completed: true })) }, card: pregame, picks: null, calibration: null,
-    events: new Map(), finals, days, now: new Date('2026-11-03T06:00:00Z'), draw });
+    events: new Map(), finals, days, now: new Date('2026-11-03T06:00:00Z'), draw, slots: SLOTS });
   assert.equal(late.settled, 1);
   assert.equal(late.file.record.spread.wins, 1);
   assert.deepEqual(late.file.picks.map((pick) => pick.result?.outcome), ['win']);
@@ -198,6 +195,17 @@ test('the refresh step posts, grades and publishes, draws only what it could pos
   assert.equal(publishedText({ ...late.file, built_at: '2026-11-03T07:00:00Z' }, text), null, 'an idle run does not rewrite the file');
   assert.ok(publishedText({ ...late.file, picks: [] }, text));
   assert.deepEqual(pendingSpreadDates(days.values(), new Date('2026-11-03T06:00:00Z')), []);
+});
+
+test('the site posts every NBA spread that clears its price, keeps football and college to one, and posts no props or hockey', () => {
+  assert.deepEqual(DAILY_SLOTS, { spread: 15, prop: 0, nfl_spread: 1, nhl_spread: 0, cbb_spread: 1, nhl_prop: 0 });
+  for (const category of ['prop', 'nhl_spread', 'nhl_prop'] as const) assert.match(STOPPED_NOTE[category] ?? '', /stopped on Dec 25/);
+  const day = emptyDay(date);
+  const at = new Date('2026-11-25T23:30:00Z');
+  const prop = offer('1', 'Guard Name', '2026-11-26T03:00:00Z', 0.2, { settle: { kind: 'prop', athlete_id: '7', market: 'pts', side: 'over', line: 20.5 } });
+  assert.deepEqual(postDailyPicks(day, { prop: [prop], spread: [wolves, bulls, grizzlies] }, at).map((pick) => pick.title),
+    ['Chicago Bulls +3.5', 'Minnesota Timberwolves +2.5', 'Memphis Grizzlies +3.5']);
+  assert.deepEqual(postDailyPicks(day, { spread: [bulls, wolves] }, at), [], 'a game is posted once');
 });
 
 test('scoreboard finals come only from completed games, and a malformed ledger file stops the run', () => {
@@ -225,8 +233,7 @@ test('scoreboard finals come only from completed games, and a malformed ledger f
   }
 });
 
-test('player props keep two picks up at a time, from different games, and refill a slot when its game tips', () => {
-  assert.deepEqual(DAILY_SLOTS, { spread: 1, prop: 2, nfl_spread: 1, nhl_spread: 1, cbb_spread: 1, nhl_prop: 1 });
+test('a category with two slots fills them from different games, and refills one when its game tips', () => {
   const prop = (eventId: string, tip: string, expectedReturn: number, athlete = eventId): DailyOffer => offer(eventId, 'Guard Name', tip, expectedReturn, {
     title: `Guard ${athlete} Over 20.5 points`, settle: { kind: 'prop', athlete_id: athlete, market: 'pts', side: 'over', line: 20.5 },
   });
@@ -236,16 +243,16 @@ test('player props keep two picks up at a time, from different games, and refill
   const later = prop('3', '2026-11-26T02:00:00Z', 0.005);
   const day = emptyDay(date);
   const morning = new Date('2026-11-25T15:00:00Z');
-  assert.equal(openSlots(day, 'prop', morning), 2);
+  assert.equal(openSlots(day, 'prop', morning, SLOTS), 2);
   // The best two from different games; a second prop from the first game waits behind the other game.
-  assert.deepEqual(postDailyPicks(day, { prop: [sameGame, late, early, later] }, morning).map((pick) => pick.eventId), ['1', '2']);
-  assert.equal(openSlots(day, 'prop', morning), 0);
-  assert.deepEqual(postDailyPicks(day, { prop: [later] }, morning), []);
+  assert.deepEqual(postDailyPicks(day, { prop: [sameGame, late, early, later] }, morning, SLOTS).map((pick) => pick.eventId), ['1', '2']);
+  assert.equal(openSlots(day, 'prop', morning, SLOTS), 0);
+  assert.deepEqual(postDailyPicks(day, { prop: [later] }, morning, SLOTS), []);
   // The early game tips: its slot refills from the games still to play, never the same game again.
   const tipped = new Date('2026-11-26T00:05:00Z');
-  assert.equal(openSlots(day, 'prop', tipped), 1);
-  assert.deepEqual(postDailyPicks(day, { prop: [sameGame, later] }, tipped).map((pick) => pick.eventId), ['3']);
+  assert.equal(openSlots(day, 'prop', tipped, SLOTS), 1);
+  assert.deepEqual(postDailyPicks(day, { prop: [sameGame, later] }, tipped, SLOTS).map((pick) => pick.eventId), ['3']);
   assert.equal(dailyRecord([day]).prop.picks, 3);
   // A one-game day has one prop: a second would come from the same game.
-  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [early, sameGame] }, morning).map((pick) => pick.eventId), ['1']);
+  assert.deepEqual(postDailyPicks(emptyDay(date), { prop: [early, sameGame] }, morning, SLOTS).map((pick) => pick.eventId), ['1']);
 });

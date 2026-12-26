@@ -22,9 +22,9 @@ test('spread ranking compares the actual price, counts pushes as refunds, and us
   assert.ok(winner);
   assert.equal(winner.book, 'Book B');
   assert.equal(winner.title, game.home.name + ' -3');
-  // No graded record and no released margins: the best spread is an unproven edge, never a lean.
+  // No released margins: the best spread is an unproven edge, never a lean.
   assert.equal(winner.grade, 'EDGE');
-  assert.match(winner.evidence ?? '', /^Not a qualified pick: spread leans are not graded against results yet/);
+  assert.match(winner.evidence ?? '', /^Not a qualified pick: the simulated margins have not passed their release checks/);
   // The simulation's 57.9% is pulled toward Book B's no-vig 47.6% by the NBA spread weight, then priced at +110 with
   // the 5% of pushes returned.
   const blended = blendChance(550 / 950, noVigChance(110, -110)!, MODEL_WEIGHT.nba_spread);
@@ -60,9 +60,9 @@ test('a daily spread requires a pregame card and a current offer, posts only a s
   assert.equal(thin.evidence, 'Below the edge bar: the simulation’s cover chance of 60.0% and the market’s 50.0% blend to 53.5%, 1.2 points over the 52.4% break-even, short of the 3.0 a lean needs.');
   // A model 25 points or more off the market is more likely wrong than right, so neither side is posted.
   assert.equal(dailySpreadForGame(game, pregameCard, { ...sim, margins: [...Array(800).fill(5), ...Array(200).fill(1)] }, now), null);
-  // The prop feed is checked a few times a day, so a price stays current as long as a card does: six hours.
-  assert.equal(currentDailyPrice('2026-11-02T16:30:00Z', game.start_time, now), true);
-  assert.equal(currentDailyPrice('2026-11-02T16:29:59Z', game.start_time, now), false);
+  // A price is current for 45 minutes; an older one may not have the injury news the simulation has.
+  assert.equal(currentDailyPrice('2026-11-02T21:45:00Z', game.start_time, now), true);
+  assert.equal(currentDailyPrice('2026-11-02T21:44:59Z', game.start_time, now), false);
   assert.equal(currentDailyPrice('2026-11-02T22:30:01Z', game.start_time, now), false);
   assert.equal(currentDailyPrice('not a time', game.start_time, now), false);
   assert.equal(currentDailyPrice(quote.captured_at, game.start_time, new Date(game.start_time)), false);

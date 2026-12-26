@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { buildDaily, FINALS_SCOREBOARD } from '../scripts/build-daily.ts';
-import { dailyFile, emptyDay, leagueDailyPanelState, parseDailyDay, parseDailyFile, serializeDailyDay, type DailyLedgerDay } from '../src/daily-ledger.ts';
+import {
+  DAILY_SLOTS, dailyFile, emptyDay, leagueDailyPanelState, parseDailyDay, parseDailyFile, serializeDailyDay, STOPPED_NOTE, type DailyLedgerDay,
+} from '../src/daily-ledger.ts';
 import { dailyLineSpread, expandMargins, lineGame, marginCounts, parseDailyLines, type DailyLinesFile } from '../src/daily-lines.ts';
 import { renderDailyPanel } from '../src/daily-panel.ts';
 import type { RateCard, Slate } from '../src/types.ts';
 
 const morning = new Date('2026-12-05T18:00:00Z');
+/** Hockey stopped posting on December 25, 2026. These keep its slots open to test how its picks post and grade. */
+const SLOTS = { ...DAILY_SLOTS, nhl_spread: 1, nhl_prop: 1 };
 const start = '2026-12-06T00:00:00Z';
 const team = (name: string, abbreviation: string) => ({ name, abbreviation });
 const board = {
@@ -70,7 +74,7 @@ test('the bets step posts one NHL and one college basketball team bet, grades th
   const slate = { date: '2026-12-04', games: [] } as unknown as Slate;
   const card = { games: [] } as unknown as RateCard;
   const days = new Map<string, DailyLedgerDay>();
-  const base = { slate, card, picks: null, calibration: null, events: new Map(), days, lines: { nhl, cbb } };
+  const base = { slate, card, picks: null, calibration: null, events: new Map(), days, lines: { nhl, cbb }, slots: SLOTS };
   const first = buildDaily({ ...base, finals: new Map(), now: morning });
   assert.deepEqual(first.posted.map((pick) => [pick.category, pick.title]), [['nhl_spread', 'Boston Bruins -1.5'], ['cbb_spread', 'Auburn Tigers +6.5']]);
   assert.equal(buildDaily({ ...base, finals: new Map(), now: morning }).posted.length, 0, 'an open pick holds its slot');
@@ -94,7 +98,8 @@ test('an older published file without the new leagues still reads, and each leag
   assert.equal(parsed.record.cbb_spread.picks, 0);
   const games = [{ status: 'scheduled', start_time: start }];
   const nhlState = leagueDailyPanelState(parsed, 'nhl_spread', games, morning);
-  assert.deepEqual(nhlState.notes, ['No NHL pick yet today. One posts once a game still to start has a line.']);
+  assert.deepEqual(nhlState.notes, [STOPPED_NOTE.nhl_spread]);
+  assert.deepEqual(leagueDailyPanelState(parsed, 'cbb_spread', games, morning).notes, ['No college pick yet today. One posts once a game still to tip has a line.']);
   const { document } = parseHTML(renderDailyPanel(nhlState));
   assert.equal(document.querySelector('h2')?.textContent, 'NHL game picks');
   const cbbState = leagueDailyPanelState(parsed, 'cbb_spread', [{ status: 'scheduled', start_time: '2026-12-07T01:00:00Z' }], morning);
@@ -148,7 +153,7 @@ test('the NHL player prop of the day is priced from the calibrated draws, posted
 
   const nhl: DailyLinesFile = { schema_version: 1, league: 'nhl', built_at: morning.toISOString(), games: [entry] };
   const days = new Map<string, DailyLedgerDay>();
-  const base = { slate: { date: '2026-12-04', games: [] } as unknown as Slate, card: { games: [] } as unknown as RateCard, picks: null, calibration: null, events: new Map(), days, lines: { nhl } };
+  const base = { slate: { date: '2026-12-04', games: [] } as unknown as Slate, card: { games: [] } as unknown as RateCard, picks: null, calibration: null, events: new Map(), days, lines: { nhl }, slots: SLOTS };
   const first = buildDaily({ ...base, finals: new Map(), now: morning });
   assert.deepEqual(first.posted.map((pick) => pick.category).sort(), ['nhl_prop', 'nhl_spread']);
   const later = new Date('2026-12-06T04:00:00Z');

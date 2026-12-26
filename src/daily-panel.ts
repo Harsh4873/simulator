@@ -3,6 +3,7 @@ import type { DailyCategory, DailyPanelPick, DailyPanelState, DailyRecordLine } 
 import type { DailyGrade } from './daily-price.ts';
 import { formatTip } from './date.ts';
 import { escapeHtml } from './slate.ts';
+import { SPREAD_BREAK_EVEN, SURE_CHANCE, type SpreadTestLine, type SpreadTestSummary } from './spread-test.ts';
 
 const percent = (value: number) => pct(value);
 
@@ -83,6 +84,15 @@ function recordHtml(line: DailyRecordLine | null, category: DailyCategory): stri
     <p class="daily-record-main"><span class="daily-record-label">Record</span> <strong data-record-tally>${tally(line)}</strong> <span class="daily-record-units" data-units="${line.units > 0 ? 'up' : line.units < 0 ? 'down' : 'flat'}">${formatUnits(line.units)}</span></p>
     <p class="daily-record-sub">${extra}</p>
   </div>`;
+}
+
+/** How the simulation does on every NBA game's spread, which says more than the few picks that were posted. */
+export function spreadTestText(test: SpreadTestSummary): string {
+  const line = ({ wins, losses, pushes }: SpreadTestLine) => `${wins}–${losses}${pushes ? `–${pushes}` : ''}`;
+  const tenth = (value: number) => `${(100 * value).toFixed(1)}%`;
+  const share = ({ wins, losses }: SpreadTestLine) => tenth(wins / Math.max(1, wins + losses));
+  const sure = test.sure && test.sure.games >= 20 ? ` When it’s at least ${pct(SURE_CHANCE)} sure: ${line(test.sure)} (${share(test.sure)}).` : '';
+  return `The simulation’s side of every NBA game since ${monthDay(test.all.from)}, picked or not: ${line(test.all)} (${share(test.all)}).${sure} At -110 you need ${tenth(SPREAD_BREAK_EVEN)}.`;
 }
 
 function statusText(pick: DailyPanelPick): string {
@@ -183,6 +193,7 @@ export function renderDailyPanel(state: DailyPanelState): string {
     : '';
   return `<section class="daily-picks" data-category="${state.category}" aria-labelledby="daily-picks-title-${state.category}">
     <header class="daily-head"><h2 id="daily-picks-title-${state.category}">${panel.title}</h2>${recordHtml(state.record, state.category)}</header>
+    ${state.test ? `<p class="daily-test">${escapeHtml(spreadTestText(state.test))}</p>` : ''}
     <h3 class="daily-day">Today</h3>${today}${notes}${todayEmpty}
     ${yesterday}
   </section>`;

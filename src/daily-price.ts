@@ -3,13 +3,13 @@ import type { FeedGame } from './feed.ts';
 import type { PicksFile } from './picks.ts';
 import type { PropMarket, PropSide } from './props.ts';
 import type { SlateGame } from './types.ts';
-import { MAX_CARD_AGE_MS } from './validate-card.ts';
 
 /**
- * A price can back a new pick while it is no older than a card may be. The prop feed is checked a few times a day, so
- * the last check before a tip can be hours old; each pick prints when its price was checked.
+ * A price can back a new pick for 45 minutes. Prices up to five hours old used to, and they made false edges: the
+ * simulation had the day's injury news and the old price didn't. Of the first 35 NBA props, those priced within the
+ * hour went 10-4 and the older ones 7-14.
  */
-export const DAILY_PRICE_MAX_AGE_MS = MAX_CARD_AGE_MS;
+export const DAILY_PRICE_MAX_AGE_MS = 45 * 60_000;
 
 export function currentDailyPrice(pricedAt: string, tip: string, now: Date): boolean {
   const age = now.getTime() - Date.parse(pricedAt);

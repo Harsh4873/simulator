@@ -1,7 +1,7 @@
 /** One page with every league's picks of the day and the record behind them. */
 import { chicagoDate, shiftChicagoDate } from './date.ts';
-import { pickState, type DailyCategory, type DailyFile, type DailyPanelPick, type DailyRecordLine } from './daily-ledger.ts';
-import { categoryLabel, dayTally, formatUnits, monthDay, renderPickCard, tally } from './daily-panel.ts';
+import { pickState, STOPPED_NOTE, type DailyCategory, type DailyFile, type DailyPanelPick, type DailyRecordLine } from './daily-ledger.ts';
+import { categoryLabel, dayTally, formatUnits, monthDay, renderPickCard, spreadTestText, tally } from './daily-panel.ts';
 import { escapeHtml } from './slate.ts';
 
 export type PicksLeague = 'all' | 'nba' | 'cbb' | 'nfl' | 'nhl';
@@ -84,7 +84,8 @@ export function renderPicksPage(file: DailyFile | null, now: Date, league: Picks
   const open = todays.filter((pick) => pick.state === 'open' || pick.state === 'live');
   const done = todays.filter((pick) => pick.state !== 'open' && pick.state !== 'live');
   const name = LEAGUES.find((item) => item.id === league)?.label ?? '';
-  const none = league === 'all' ? 'No picks posted yet today.' : `No ${name} picks posted yet today.`;
+  const none = league === 'all' ? 'No picks posted yet today.' : league === 'nhl' ? STOPPED_NOTE.nhl_spread! : `No ${name} picks posted yet today.`;
+  const test = file.spread_test && (league === 'all' || league === 'nba') ? `<p class="daily-test">${escapeHtml(spreadTestText(file.spread_test))}</p>` : '';
   const todayHtml = todays.length
     ? `${open.length ? `<h3 class="daily-day">Today · open</h3>${cards(open)}` : ''}${done.length ? `<h3 class="daily-day">Today · settled</h3>${cards(done)}` : ''}`
     : `<h3 class="daily-day">Today</h3><p class="picks-empty">${none}</p>`;
@@ -94,6 +95,7 @@ export function renderPicksPage(file: DailyFile | null, now: Date, league: Picks
   return `<section class="picks-view">
     ${intro}
     ${records(file, league)}
+    ${test}
     <div class="picks-filter" role="group" aria-label="League">${chips}</div>
     <div>${todayHtml}</div>
     ${past}
