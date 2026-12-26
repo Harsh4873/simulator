@@ -145,6 +145,9 @@ export function executeCalibration(
   refuseNonLive(files);
   const directory = options.directory ?? files;
   const today = chicagoDate(options.now ?? new Date());
+  // A map only applies to games after the last results it was checked on. Fitting on tonight's early finals retired it
+  // for tonight's late games, which then showed the raw simulation. Today's results wait for tomorrow's fit.
+  files = files.filter((file) => file.date < today);
   mkdirSync(options.outDir, { recursive: true });
   const reportPath = join(options.outDir, `report-${today}.md`);
   const settledNonPush = files.reduce((sum, file) => sum + describeFile(file).settled, 0);

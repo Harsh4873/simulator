@@ -747,6 +747,7 @@ test('DOM interactions on #projections drive search, markets, history splits, on
         model: underShare(starLine),
         need: 110 / 210,
         claimed: underShare(starLine) - 110 / 210,
+        calibrationMethod: 'temperature',
         projection: 20,
         minutes: 33,
         play: 0.98,
@@ -759,8 +760,14 @@ test('DOM interactions on #projections drive search, markets, history splits, on
       ]),
     ]),
   };
+  // A map that leaves the chance alone: the lean the browser works out below is a corrected one, as a listed lean must be.
+  const dayBefore = (days: number) => new Date(Date.parse(`${chicago}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const domMaps = {
+    schema_version: 1,
+    groups: { points: { group: 'points', method: 'temperature', status: 'fitted', model_version: domCard.model_version!, fitted_through: dayBefore(2), validated_through: dayBefore(1), params: { method: 'temperature', temperature: 1 }, w: 1 } },
+  };
   globals.fetch = async (url: string) => {
-    const body = url.endsWith('/slate.json') ? JSON.stringify(domSlate) : url.endsWith('/rate-card.json') ? JSON.stringify(domCard) : url.endsWith('/picks.json') ? JSON.stringify(domPicks) : '';
+    const body = url.endsWith('/slate.json') ? JSON.stringify(domSlate) : url.endsWith('/rate-card.json') ? JSON.stringify(domCard) : url.endsWith('/picks.json') ? JSON.stringify(domPicks) : url.endsWith('/prop-calibration.json') ? JSON.stringify(domMaps) : '';
     return new Response(body, { status: body ? 200 : 404 });
   };
 
@@ -1012,7 +1019,8 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   // A lean is the side whose model chance clears its own price by more. It is listed only while graded leans of
   // that side and strength have been beating the price, and the measured number is shown beside the claim.
   assert.ok(slateGame);
-  const leans = gameLeans(slateGame, game, sim.playerDraws, lines);
+  const raw = gameLeans(slateGame, game, sim.playerDraws, lines);
+  const leans = raw.map((lean) => ({ ...lean, calibrationMethod: 'temperature' }));
   assert.equal(leans.length, 2);
   const overLean = leans.find((lean) => lean.athlete_id === roleA.athlete_id)!;
   const underLean = leans.find((lean) => lean.athlete_id === roleB.athlete_id)!;
@@ -1031,6 +1039,8 @@ test('board and lean accuracy fixes: posted lines, no self-placed hooks, measure
   const panel = leanPanelInner({ leans, waiting: 0, record, book: 'DraftKings', open: true, posted: true });
   const [underCol, overCol] = panel.split('<h3>Over</h3>');
   assert.equal(underCol.includes(underLean.name), underLean.claimed >= 0.03);
+  // The same lines with no calibration behind them are not leans.
+  assert.match(leanPanelInner({ leans: raw, waiting: 0, record, book: 'DraftKings', open: true, posted: true }), /No lean clears the bar right now/);
   assert.match(overCol, /No over lean clears the bar right now/);
   assert.equal(overCol.includes(overLean.name), false);
   assert.doesNotMatch(panel, /Strongest model claims that are not listed/);

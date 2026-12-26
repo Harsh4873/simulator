@@ -283,7 +283,7 @@ test('the latest comparison is what grades a lean, and a stronger claim never sc
   assert.equal(under.n, 252);
   assert.ok(under.edge > 0.05 && over.edge < -0.05);
   assert.equal(under.units, Number((152 * (100 / 110) - 100).toFixed(2)));
-  const lean = (side: 'over' | 'under', claimed: number, play = 0.95): Lean => ({ event_id: 'e', athlete_id: `${side}${claimed}`, name: `${side} ${claimed}`, matchup: 'A @ B', tip: '2026-11-03T00:00:00Z', market: 'pts', line: 10.5, over_odds: -110, under_odds: -110, book: 'DraftKings', priced_at: '2026-11-02T20:00:00Z', side, model: 0.7, need: 0.524, claimed, projection: 12, minutes: 30, play });
+  const lean = (side: 'over' | 'under', claimed: number, play = 0.95): Lean => ({ event_id: 'e', athlete_id: `${side}${claimed}`, name: `${side} ${claimed}`, matchup: 'A @ B', tip: '2026-11-03T00:00:00Z', market: 'pts', line: 10.5, over_odds: -110, under_odds: -110, book: 'DraftKings', priced_at: '2026-11-02T20:00:00Z', side, model: 0.7, need: 0.524, claimed, calibrationMethod: 'temperature', projection: 12, minutes: 30, play });
   // Two live unders sit in this bucket. The pooled 252 is not what the list reads.
   assert.equal(listed(lean('under', 0.17), record), false);
   assert.equal(listed(lean('over', 0.17), record), false);
@@ -294,6 +294,9 @@ test('the latest comparison is what grades a lean, and a stronger claim never sc
   const enough = many('live', 220, { p: 0.3, actual: 8 });
   const liveRecord = buildRecord([file('2026-11-03', 'live', enough)]);
   assert.equal(listed(lean('under', 0.17), liveRecord), true);
+  // The raw simulation chance is never a reason, whatever its side has done.
+  assert.equal(listed({ ...lean('under', 0.17), calibrationMethod: null }, liveRecord), false);
+  assert.equal(listed({ ...lean('under', 0.17), calibrationMethod: undefined }, liveRecord), false);
   assert.equal(listed(lean('under', 0.17), buildRecord([file('2026-11-03', 'replay', enough)])), false);
   const board = rankLeans([lean('under', 0.17), lean('under', 0.19), lean('over', 0.3), lean('under', 0.01), lean('under', 0.4)], liveRecord);
   assert.deepEqual(board.listed.under.map((item) => item.claimed), [0.19, 0.17]);
@@ -582,6 +585,7 @@ test('buildRecord counts unmapped settled leans as uncalibrated and lists from t
     model: 0.4,
     need: 0.52,
     claimed: 0.16,
+    calibrationMethod: 'temperature',
     projection: 12,
     minutes: 30,
     play: 0.95,

@@ -26,6 +26,7 @@ import {
   backfillRows,
   packBackfill,
   previousHeldOutBest,
+  quoteCalibrationFor,
   recordHeldOutBest,
   rowsFromLedger,
   selectMethod,
@@ -118,6 +119,7 @@ function sampleLean(): Lean {
     model: 0.4,
     need: 0.52,
     claimed: 0.16,
+    calibrationMethod: 'temperature',
     projection: 12,
     minutes: 30,
     play: 0.95,
@@ -346,6 +348,7 @@ test('listing reads the live tier, and a passing pooled tier does not list on it
     'tiersLive',
   );
   assert.equal(listed(lean, liveOnly), true);
+  assert.equal(listed({ ...lean, calibrationMethod: null }, liveOnly), false, 'a raw chance is never listed');
   assert.equal(listed(lean, withUnderTier(liveOnly, { edge: MIN_MEASURED_EDGE - 0.001 }, 'tiersLive')), false);
   assert.equal(listed({ ...lean, play: MIN_PLAY_SHARE - 0.01 }, liveOnly), false);
 });
@@ -480,6 +483,26 @@ function syntheticLedger(days: number, perDay: number, seed: number, family?: st
   }
   return files;
 }
+
+test('tonight’s early finals do not retire the map tonight’s late games use', () => {
+  // Day 6 has results already, and its later games have not started.
+  const files = syntheticLedger(6, 120, 41, 'fam-1');
+  const outDir = mkdtempSync(join(tmpdir(), 'prop-fit-'));
+  const fit = (now: string) => {
+    const result = executeCalibration(files, { outDir, modelVersion: 'fam-1', now: new Date(now) });
+    return result.artifacts.map((path) => JSON.parse(readFileSync(path, 'utf8')) as PropCalibrationArtifact);
+  };
+  const evening = fit('2026-03-07T02:30:00Z');
+  assert.equal(evening.length, 3);
+  for (const artifact of evening) {
+    assert.equal(artifact.validated_through, '2026-03-05');
+    const panel = { table: new Map([[artifact.group, artifact]]), modelVersion: 'fam-1', tipDate: '2026-03-06' };
+    const market = artifact.group === 'points' ? 'pts' : artifact.group === 'rebAst' ? 'reb' : 'tpm';
+    assert.ok(quoteCalibrationFor(panel, market, 'over'), `${artifact.group} still applies to a game on the 6th`);
+  }
+  // After midnight in Chicago the day is complete and joins the next fit.
+  for (const artifact of fit('2026-03-07T07:00:00Z')) assert.equal(artifact.validated_through, '2026-03-06');
+});
 
 test('a fit on an overconfident ledger ships maps that pull the chance toward even, and the picks step loads them', () => {
   const files = syntheticLedger(6, 120, 41, 'fam-1');

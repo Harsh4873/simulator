@@ -492,10 +492,12 @@ export function liveTierFor(record: PickRecord | null | undefined, side: LeanSid
 
 /**
  * A lean is listed only while live graded leans of its side and strength have been beating the posted price, and
- * never while the calibration map for its stat group is red on games it was not fitted on.
+ * never while the calibration map for its stat group is red on games it was not fitted on. A raw simulation chance is
+ * never enough: from Dec 7 to Dec 25, 2,665 of the 2,666 live leans came from lines with no map in force, and they went
+ * 1,368-1,297 at prices that needed 53.2%.
  */
 export function listed(lean: Lean, record: PickRecord | null | undefined): boolean {
-  if (lean.drift === 'red') return false;
+  if (!lean.calibrationMethod || lean.drift === 'red') return false;
   const tier = liveTierFor(record, lean.side, lean.claimed);
   return Boolean(tier && lean.claimed >= 0 && lean.claimed < EXTREME_CLAIM && lean.play >= MIN_PLAY_SHARE && tier.pooled >= MIN_TIER_LEANS && tier.edge >= MIN_MEASURED_EDGE);
 }
