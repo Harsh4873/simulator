@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T00:21:41Z",
+  "generated_at": "2026-12-27T01:08:55Z",
   "date": "2026-12-26",
   "timezone": "America/Chicago",
   "games": [
@@ -241,8 +241,8 @@
       "start_time": "2026-12-26T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "11",
         "name": "Indiana Pacers",
@@ -365,17 +365,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-27T00:21:41Z",
-          "home_spread": 4.5,
-          "home_odds": -106,
-          "away_odds": -114
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910193",
@@ -408,17 +398,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-27T00:21:41Z",
-          "home_spread": -2.5,
-          "home_odds": -113,
-          "away_odds": -107
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910194",
@@ -455,8 +435,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-27T00:21:41Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-27T01:08:55Z",
           "home_spread": 9.5,
           "home_odds": -111,
           "away_odds": -109
