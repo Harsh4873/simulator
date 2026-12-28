@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T01:10:05Z",
+  "generated_at": "2026-12-28T01:39:43Z",
   "date": "2026-12-27",
   "timezone": "America/Chicago",
   "games": [
@@ -307,8 +307,8 @@
       "start_time": "2026-12-27T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "27",
         "name": "Washington Wizards",
@@ -373,8 +373,8 @@
       "start_time": "2026-12-27T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "17",
         "name": "Brooklyn Nets",
@@ -406,8 +406,8 @@
       "start_time": "2026-12-27T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "15",
         "name": "Milwaukee Bucks",
@@ -439,8 +439,8 @@
       "start_time": "2026-12-27T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "26",
         "name": "Utah Jazz",
@@ -538,7 +538,7 @@
       "start_time": "2026-12-28T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "11",
@@ -596,17 +596,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-28T01:10:05Z",
-          "home_spread": -1.5,
-          "home_odds": 100,
-          "away_odds": -121
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910205",
@@ -644,10 +634,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-28T01:10:05Z",
-          "home_spread": 10.5,
-          "home_odds": -106,
-          "away_odds": -114
+          "captured_at": "2026-12-28T01:39:43Z",
+          "home_spread": 11.5,
+          "home_odds": -117,
+          "away_odds": -104
         }
       ]
     },
@@ -687,10 +677,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-28T01:10:05Z",
-          "home_spread": 1.5,
-          "home_odds": -111,
-          "away_odds": -109
+          "captured_at": "2026-12-28T01:39:43Z",
+          "home_spread": -1.5,
+          "home_odds": -113,
+          "away_odds": -107
         }
       ]
     }
