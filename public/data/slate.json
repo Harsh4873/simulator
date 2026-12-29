@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T02:53:21Z",
+  "generated_at": "2026-12-29T04:15:16Z",
   "date": "2026-12-28",
   "timezone": "America/Chicago",
   "games": [
@@ -406,8 +406,8 @@
       "start_time": "2026-12-29T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "3",
         "name": "New Orleans Pelicans",
@@ -439,8 +439,8 @@
       "start_time": "2026-12-29T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "5",
         "name": "Cleveland Cavaliers",
@@ -505,7 +505,7 @@
       "start_time": "2026-12-29T03:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "16",
@@ -530,17 +530,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-29T02:53:21Z",
-          "home_spread": -6.5,
-          "home_odds": -113,
-          "away_odds": -107
-        }
-      ]
+      "spread_caption": null
     }
   ]
 }
