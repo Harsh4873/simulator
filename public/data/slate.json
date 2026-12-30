@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T23:32:24Z",
+  "generated_at": "2026-12-30T00:21:18Z",
   "date": "2026-12-29",
   "timezone": "America/Chicago",
   "games": [
@@ -142,7 +142,7 @@
       "start_time": "2026-12-30T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "4",
@@ -167,17 +167,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
-          "home_spread": -5.5,
-          "home_odds": -115,
-          "away_odds": -105
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910212",
@@ -185,7 +175,7 @@
       "start_time": "2026-12-30T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "19",
@@ -210,17 +200,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
-          "home_spread": -1.5,
-          "home_odds": -102,
-          "away_odds": -118
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910213",
@@ -228,7 +208,7 @@
       "start_time": "2026-12-30T00:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "12",
@@ -253,17 +233,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
-          "home_spread": -9.5,
-          "home_odds": -106,
-          "away_odds": -114
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910214",
@@ -300,8 +270,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
           "home_spread": 2.5,
           "home_odds": -111,
           "away_odds": -108
@@ -343,11 +313,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
-          "home_spread": 4.5,
-          "home_odds": -114,
-          "away_odds": -106
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
+          "home_spread": 6.5,
+          "home_odds": -118,
+          "away_odds": -103
         }
       ]
     },
@@ -386,8 +356,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
           "home_spread": -12.5,
           "home_odds": -112,
           "away_odds": -108
@@ -429,8 +399,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
           "home_spread": -9.5,
           "home_odds": -111,
           "away_odds": -109
@@ -472,8 +442,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
           "home_spread": 8.5,
           "home_odds": -109,
           "away_odds": -111
@@ -515,11 +485,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-29T23:32:24Z",
-          "home_spread": 1.5,
-          "home_odds": -106,
-          "away_odds": -114
+          "book": "DraftKings",
+          "captured_at": "2026-12-30T00:21:18Z",
+          "home_spread": 3.5,
+          "home_odds": -116,
+          "away_odds": -104
         }
       ]
     }
