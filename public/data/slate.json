@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T17:32:10Z",
+  "generated_at": "2026-12-31T18:19:19Z",
   "date": "2026-12-31",
   "timezone": "America/Chicago",
   "games": [
@@ -208,7 +208,7 @@
       "start_time": "2026-12-31T18:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "24",
@@ -233,17 +233,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
-          "home_spread": 8.5,
-          "home_odds": -105,
-          "away_odds": -115
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910227",
@@ -281,7 +271,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": -10.5,
           "home_odds": -112,
           "away_odds": -108
@@ -324,7 +314,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": -11.5,
           "home_odds": -110,
           "away_odds": -110
@@ -367,7 +357,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": -2.5,
           "home_odds": -103,
           "away_odds": -118
@@ -410,7 +400,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": 1.5,
           "home_odds": -105,
           "away_odds": -115
@@ -453,7 +443,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": 4.5,
           "home_odds": -102,
           "away_odds": -119
@@ -496,7 +486,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": 10.5,
           "home_odds": -110,
           "away_odds": -110
@@ -539,7 +529,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": -2.5,
           "home_odds": -106,
           "away_odds": -114
@@ -582,7 +572,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2026-12-31T17:32:10Z",
+          "captured_at": "2026-12-31T18:19:19Z",
           "home_spread": 2.5,
           "home_odds": -112,
           "away_odds": -108
