@@ -16,16 +16,6 @@
         document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#ffffff" : "#121417";
       })();
     </script>
-    <script>
-      (function () {
-        var stored = null;
-        try {
-          stored = localStorage.getItem("simulator.layout");
-        } catch (e) {}
-        var layout = stored === "phone" || stored === "laptop" ? stored : "laptop";
-        document.documentElement.dataset.layout = layout;
-      })();
-    </script>
     <style>
       html, body { background: #121417; color: #eceef0; }
       html[data-theme="light"], html[data-theme="light"] body { background: #ffffff; color: #16191d; }
@@ -75,7 +65,6 @@
             <summary>Options</summary>
             <div class="options-panel">
               <button type="button" data-theme-toggle aria-pressed="true"><span>Dark mode</span><span class="option-state">On</span></button>
-              <button type="button" data-layout-toggle aria-pressed="false"><span>Phone layout</span><span class="option-state">Off</span></button>
               <a href="./documentation/">Help</a>
             </div>
           </details>

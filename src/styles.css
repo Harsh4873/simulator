@@ -711,11 +711,6 @@ body.sim-open { overflow: hidden; }
   .search-back { display: inline-flex; align-items: center; justify-self: start; order: -1; }
 }
 
-/* The phone layout can be kept on a wide screen, for reading beside something else. */
-html[data-layout="phone"] :is(.topbar-inner, .sportbar-inner, .wrap) { width: min(100%, 430px); }
-html[data-layout="phone"] .topbar-inner { flex-wrap: wrap; padding-block: 0.5rem; }
-html[data-layout="phone"] .slate, html[data-layout="phone"] .projection-layout { grid-template-columns: minmax(0, 1fr); }
-
 @media (prefers-reduced-motion: no-preference) {
   .play-fill { transition: width 0.2s linear; }
 }

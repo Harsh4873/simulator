@@ -133,7 +133,6 @@ import type { RateCard, RateGame, Slate, SlateGame } from './types.ts';
 
 const DATA_BASE = '/simulator/data/';
 const THEME_KEY = 'simulator.theme';
-const LAYOUT_KEY = 'simulator.layout';
 const SPORT_KEY = 'simulator.sport';
 const SECTION_KEY = 'simulator.sections';
 const MEMORY_CACHE_LIMIT = 24;
@@ -2093,38 +2092,6 @@ function bindTheme(): void {
   });
 }
 
-type LayoutMode = 'phone' | 'laptop';
-
-function storedLayout(): LayoutMode {
-  try {
-    const stored = localStorage.getItem(LAYOUT_KEY);
-    return stored === 'phone' || stored === 'laptop' ? stored : 'laptop';
-  } catch {
-    return 'laptop';
-  }
-}
-
-function applyLayout(layout: LayoutMode): void {
-  document.documentElement.dataset.layout = layout;
-  const button = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
-  if (!button) return;
-  setOption(button, layout === 'phone');
-}
-
-function bindLayout(): void {
-  const button = document.querySelector<HTMLButtonElement>('[data-layout-toggle]');
-  if (!button) return;
-  button.addEventListener('click', () => {
-    const next: LayoutMode = document.documentElement.dataset.layout === 'phone' ? 'laptop' : 'phone';
-    try {
-      localStorage.setItem(LAYOUT_KEY, next);
-    } catch {
-      // The header still follows the click when storage is blocked.
-    }
-    applyLayout(next);
-  });
-}
-
 function storedSport(): Sport {
   try {
     return sportFromStorage(() => sessionStorage.getItem(SPORT_KEY));
@@ -3348,8 +3315,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-sport]').forEach((button) =>
 
 applyTheme(themeFromStorage(storedTheme(), window.matchMedia('(prefers-color-scheme: light)').matches));
 bindTheme();
-applyLayout(storedLayout());
-bindLayout();
 applySport(storedSport());
 void load();
 
