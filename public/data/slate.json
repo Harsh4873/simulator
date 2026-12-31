@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T20:29:46Z",
+  "generated_at": "2026-12-31T21:46:33Z",
   "date": "2026-12-31",
   "timezone": "America/Chicago",
   "games": [
@@ -340,7 +340,7 @@
       "start_time": "2026-12-31T21:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "7",
@@ -402,11 +402,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-31T21:02:12Z",
-          "home_spread": 4.5,
-          "home_odds": -102,
-          "away_odds": -119
+          "book": "DraftKings",
+          "captured_at": "2026-12-31T21:46:33Z",
+          "home_spread": 5.5,
+          "home_odds": -114,
+          "away_odds": -106
         }
       ]
     },
@@ -445,8 +445,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-31T21:02:12Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-31T21:46:33Z",
           "home_spread": 10.5,
           "home_odds": -106,
           "away_odds": -115
@@ -488,8 +488,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-31T21:02:12Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-31T21:46:33Z",
           "home_spread": -2.5,
           "home_odds": -106,
           "away_odds": -114
@@ -531,11 +531,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2026-12-31T21:02:12Z",
+          "book": "DraftKings",
+          "captured_at": "2026-12-31T21:46:33Z",
           "home_spread": -1.5,
-          "home_odds": -106,
-          "away_odds": -114
+          "home_odds": -112,
+          "away_odds": -108
         }
       ]
     }
