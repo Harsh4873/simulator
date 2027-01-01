@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T00:05:35Z",
+  "generated_at": "2027-01-01T00:31:57Z",
   "date": "2026-12-31",
   "timezone": "America/Chicago",
   "games": [
@@ -435,9 +435,9 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2027-01-01T00:05:35Z",
-          "home_spread": 10.5,
+          "book": "DraftKings",
+          "captured_at": "2027-01-01T00:31:57Z",
+          "home_spread": 11.5,
           "home_odds": -114,
           "away_odds": -106
         }
@@ -478,8 +478,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2027-01-01T00:05:35Z",
+          "book": "DraftKings",
+          "captured_at": "2027-01-01T00:31:57Z",
           "home_spread": -2.5,
           "home_odds": -106,
           "away_odds": -114
@@ -521,11 +521,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2027-01-01T00:05:35Z",
+          "book": "DraftKings",
+          "captured_at": "2027-01-01T00:31:57Z",
           "home_spread": 1.5,
-          "home_odds": -113,
-          "away_odds": -107
+          "home_odds": -111,
+          "away_odds": -109
         }
       ]
     }
