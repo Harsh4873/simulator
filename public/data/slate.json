@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T01:19:58Z",
+  "generated_at": "2027-01-01T01:39:14Z",
   "date": "2026-12-31",
   "timezone": "America/Chicago",
   "games": [
@@ -373,8 +373,8 @@
       "start_time": "2026-12-31T23:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "17",
         "name": "Brooklyn Nets",
@@ -501,8 +501,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "Draft Kings",
-          "captured_at": "2027-01-01T01:19:58Z",
+          "book": "DraftKings",
+          "captured_at": "2027-01-01T01:39:14Z",
           "home_spread": 1.5,
           "home_odds": -109,
           "away_odds": -110
