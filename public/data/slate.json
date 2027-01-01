@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T21:32:03Z",
+  "generated_at": "2027-01-01T22:19:28Z",
   "date": "2027-01-01",
   "timezone": "America/Chicago",
   "games": [
@@ -307,7 +307,7 @@
       "start_time": "2027-01-01T22:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "24",
@@ -332,17 +332,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
-          "home_spread": 11.5,
-          "home_odds": -103,
-          "away_odds": -117
-        }
-      ]
+      "spread_caption": null
     },
     {
       "event_id": "401910236",
@@ -380,7 +370,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
+          "captured_at": "2027-01-01T22:19:28Z",
           "home_spread": -6.5,
           "home_odds": -112,
           "away_odds": -108
@@ -423,7 +413,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
+          "captured_at": "2027-01-01T22:19:28Z",
           "home_spread": -9.5,
           "home_odds": -112,
           "away_odds": -108
@@ -466,10 +456,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
-          "home_spread": 12.5,
-          "home_odds": -114,
-          "away_odds": -106
+          "captured_at": "2027-01-01T22:19:28Z",
+          "home_spread": 11.5,
+          "home_odds": -110,
+          "away_odds": -110
         }
       ]
     },
@@ -509,7 +499,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
+          "captured_at": "2027-01-01T22:19:28Z",
           "home_spread": -13.5,
           "home_odds": -108,
           "away_odds": -112
@@ -552,7 +542,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "DraftKings",
-          "captured_at": "2027-01-01T21:32:03Z",
+          "captured_at": "2027-01-01T22:19:28Z",
           "home_spread": 8.5,
           "home_odds": -114,
           "away_odds": -106
