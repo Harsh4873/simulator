@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T23:17:30Z",
+  "generated_at": "2027-01-01T00:05:35Z",
   "date": "2026-12-31",
   "timezone": "America/Chicago",
   "games": [
@@ -340,8 +340,8 @@
       "start_time": "2026-12-31T21:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "7",
         "name": "Denver Nuggets",
@@ -435,11 +435,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-31T23:17:30Z",
+          "book": "Draft Kings",
+          "captured_at": "2027-01-01T00:05:35Z",
           "home_spread": 10.5,
-          "home_odds": -112,
-          "away_odds": -108
+          "home_odds": -114,
+          "away_odds": -106
         }
       ]
     },
@@ -478,8 +478,8 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-31T23:17:30Z",
+          "book": "Draft Kings",
+          "captured_at": "2027-01-01T00:05:35Z",
           "home_spread": -2.5,
           "home_odds": -106,
           "away_odds": -114
@@ -521,11 +521,11 @@
       "spread_quotes": [
         {
           "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2026-12-31T23:17:30Z",
-          "home_spread": -1.5,
-          "home_odds": -116,
-          "away_odds": -104
+          "book": "Draft Kings",
+          "captured_at": "2027-01-01T00:05:35Z",
+          "home_spread": 1.5,
+          "home_odds": -113,
+          "away_odds": -107
         }
       ]
     }
