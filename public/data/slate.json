@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T02:02:00Z",
+  "generated_at": "2027-01-02T04:18:49Z",
   "date": "2027-01-01",
   "timezone": "America/Chicago",
   "games": [
@@ -340,8 +340,8 @@
       "start_time": "2027-01-02T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "19",
         "name": "Orlando Magic",
@@ -373,8 +373,8 @@
       "start_time": "2027-01-02T00:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "12",
         "name": "LA Clippers",
@@ -406,8 +406,8 @@
       "start_time": "2027-01-02T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "20",
         "name": "Philadelphia 76ers",
@@ -439,8 +439,8 @@
       "start_time": "2027-01-02T01:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "in",
-      "completed": false,
+      "status_state": "post",
+      "completed": true,
       "away": {
         "team_id": "6",
         "name": "Dallas Mavericks",
@@ -472,7 +472,7 @@
       "start_time": "2027-01-02T02:30:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "2",
@@ -497,17 +497,7 @@
         "longitude": null,
         "timezone": null
       },
-      "spread_caption": null,
-      "spread_quotes": [
-        {
-          "source": "ESPN scoreboard",
-          "book": "DraftKings",
-          "captured_at": "2027-01-02T02:02:00Z",
-          "home_spread": 8.5,
-          "home_odds": -109,
-          "away_odds": -111
-        }
-      ]
+      "spread_caption": null
     }
   ]
 }
