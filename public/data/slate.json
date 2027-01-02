@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T01:02:46Z",
+  "generated_at": "2027-01-02T01:20:12Z",
   "date": "2027-01-01",
   "timezone": "America/Chicago",
   "games": [
@@ -406,7 +406,7 @@
       "start_time": "2027-01-02T01:00:00Z",
       "season": 2027,
       "season_type": "regular",
-      "status_state": "pre",
+      "status_state": "in",
       "completed": false,
       "away": {
         "team_id": "20",
@@ -469,10 +469,10 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2027-01-02T01:02:46Z",
+          "captured_at": "2027-01-02T01:20:12Z",
           "home_spread": -13.5,
-          "home_odds": -108,
-          "away_odds": -112
+          "home_odds": -113,
+          "away_odds": -107
         }
       ]
     },
@@ -512,7 +512,7 @@
         {
           "source": "ESPN scoreboard",
           "book": "Draft Kings",
-          "captured_at": "2027-01-02T01:02:46Z",
+          "captured_at": "2027-01-02T01:20:12Z",
           "home_spread": 8.5,
           "home_odds": -109,
           "away_odds": -111
